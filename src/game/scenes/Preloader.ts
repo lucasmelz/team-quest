@@ -56,6 +56,12 @@ export class Preloader extends Scene {
         this.load.spritesheet('gold-sandals-feet-walk', 'lpc/feet/gold-sandals/walk.png', lpcConfig);
         this.load.spritesheet('plate-feet-walk', 'lpc/feet/plate/walk.png', lpcConfig);
         this.load.spritesheet('head-walk', 'lpc/head/walk.png', lpcConfig);
+        this.load.spritesheet('bronze-helmet-walk', 'lpc/helmet/bronze/walk.png', lpcConfig);
+        this.load.spritesheet('chainmail-helmet-walk', 'lpc/helmet/chainmail/walk.png', lpcConfig);
+        this.load.spritesheet('gold-helmet-walk', 'lpc/helmet/gold/walk.png', lpcConfig);
+        this.load.spritesheet('legion-helmet-walk', 'lpc/helmet/legion/walk.png', lpcConfig);
+        this.load.spritesheet('morion-helmet-walk', 'lpc/helmet/morion/walk.png', lpcConfig);
+        this.load.spritesheet('plate-helmet-walk', 'lpc/helmet/plate/walk.png', lpcConfig);
         this.load.spritesheet('chainmail-walk', 'lpc/armour/chainmail/walk.png', lpcConfig);
         this.load.spritesheet('plate-walk', 'lpc/armour/plate/walk.png', lpcConfig);
         this.load.spritesheet('bronze-walk', 'lpc/armour/bronze/walk.png', lpcConfig);
@@ -64,7 +70,10 @@ export class Preloader extends Scene {
         this.load.spritesheet('rapier-walk', 'lpc/weapon/rapier/walk.png', lpcConfig);
         this.load.spritesheet('axe-walk', 'lpc/weapon/axe/walk.png', lpcConfig);
         this.load.spritesheet('mace-walk', 'lpc/weapon/mace/walk.png', lpcConfig);
-        this.load.spritesheet('shield-walk', 'lpc/shield/walk.png', lpcConfig);
+        this.load.spritesheet('crusader-shield-walk', 'lpc/shield/crusader/walk.png', lpcConfig);
+        this.load.spritesheet('gold-shield-walk', 'lpc/shield/gold/walk.png', lpcConfig);
+        this.load.spritesheet('spartan-shield-walk', 'lpc/shield/spartan/walk.png', lpcConfig);
+        this.load.spritesheet('wooden-shield-walk', 'lpc/shield/wooden/walk.png', lpcConfig);
         this.load.spritesheet('beard-walk', 'lpc/beard/walk.png', lpcConfig);
 
         // Load body parts - idle animation
@@ -80,6 +89,12 @@ export class Preloader extends Scene {
         this.load.spritesheet('gold-sandals-feet-idle', 'lpc/feet/gold-sandals/idle.png', lpcConfig);
         this.load.spritesheet('plate-feet-idle', 'lpc/feet/plate/idle.png', lpcConfig);
         this.load.spritesheet('head-idle', 'lpc/head/idle.png', lpcConfig);
+        this.load.spritesheet('bronze-helmet-idle', 'lpc/helmet/bronze/idle.png', lpcConfig);
+        this.load.spritesheet('chainmail-helmet-idle', 'lpc/helmet/chainmail/idle.png', lpcConfig);
+        this.load.spritesheet('gold-helmet-idle', 'lpc/helmet/gold/idle.png', lpcConfig);
+        this.load.spritesheet('legion-helmet-idle', 'lpc/helmet/legion/idle.png', lpcConfig);
+        this.load.spritesheet('morion-helmet-idle', 'lpc/helmet/morion/idle.png', lpcConfig);
+        this.load.spritesheet('plate-helmet-idle', 'lpc/helmet/plate/idle.png', lpcConfig);
         this.load.spritesheet('chainmail-idle', 'lpc/armour/chainmail/walk.png', lpcConfig);
         this.load.spritesheet('plate-idle', 'lpc/armour/plate/walk.png', lpcConfig);
         this.load.spritesheet('bronze-idle', 'lpc/armour/bronze/walk.png', lpcConfig);
@@ -88,7 +103,7 @@ export class Preloader extends Scene {
         this.load.spritesheet('rapier-idle', 'lpc/weapon/rapier/walk.png', lpcConfig);
         this.load.spritesheet('axe-idle', 'lpc/weapon/axe/idle.png', lpcConfig);
         this.load.spritesheet('mace-idle', 'lpc/weapon/mace/walk.png', lpcConfig);
-        this.load.spritesheet('shield-idle', 'lpc/shield/idle.png', lpcConfig);
+        // Shields don't need idle loading - they use walk spritesheet for idle animations
         this.load.spritesheet('beard-idle', 'lpc/beard/idle.png', lpcConfig);
 
         // Load body parts - slash animation
@@ -104,6 +119,12 @@ export class Preloader extends Scene {
         this.load.spritesheet('gold-sandals-feet-slash', 'lpc/feet/gold-sandals/slash.png', lpcConfig);
         this.load.spritesheet('plate-feet-slash', 'lpc/feet/plate/slash.png', lpcConfig);
         this.load.spritesheet('head-slash', 'lpc/head/slash.png', lpcConfig);
+        this.load.spritesheet('bronze-helmet-slash', 'lpc/helmet/bronze/slash.png', lpcConfig);
+        this.load.spritesheet('chainmail-helmet-slash', 'lpc/helmet/chainmail/slash.png', lpcConfig);
+        this.load.spritesheet('gold-helmet-slash', 'lpc/helmet/gold/slash.png', lpcConfig);
+        this.load.spritesheet('legion-helmet-slash', 'lpc/helmet/legion/slash.png', lpcConfig);
+        this.load.spritesheet('morion-helmet-slash', 'lpc/helmet/morion/slash.png', lpcConfig);
+        this.load.spritesheet('plate-helmet-slash', 'lpc/helmet/plate/slash.png', lpcConfig);
         this.load.spritesheet('chainmail-slash', 'lpc/armour/chainmail/slash.png', lpcConfig);
         this.load.spritesheet('plate-slash', 'lpc/armour/plate/slash.png', lpcConfig);
         this.load.spritesheet('bronze-slash', 'lpc/armour/bronze/slash.png', lpcConfig);
@@ -122,7 +143,10 @@ export class Preloader extends Scene {
             frameWidth: 192,
             frameHeight: 192
         });
-        this.load.spritesheet('shield-slash', 'lpc/shield/slash.png', lpcConfig);
+        this.load.spritesheet('crusader-shield-slash', 'lpc/shield/crusader/slash.png', lpcConfig);
+        this.load.spritesheet('gold-shield-slash', 'lpc/shield/gold/slash.png', lpcConfig);
+        this.load.spritesheet('spartan-shield-slash', 'lpc/shield/spartan/slash.png', lpcConfig);
+        this.load.spritesheet('wooden-shield-slash', 'lpc/shield/wooden/slash.png', lpcConfig);
         this.load.spritesheet('beard-slash', 'lpc/beard/slash.png', lpcConfig);
     }
 

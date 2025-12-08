@@ -59,12 +59,13 @@ export class Game extends Scene {
             'body-legs': 'body-legs',   // male body legs (split for independent animation)
             'body-torso': 'body-torso', // male body torso (split for independent animation)
             legs: 'plate',      // pants/leg armour (options: bronze, gold, plate, shorts)
-            feet: 'plate',      // shoes/boots (options: boot, bronze, gold, gold-sandals, plate)
+            feet: 'plate',     // shoes/boots (options: boot, bronze, gold, gold-sandals, plate)
             head: 'head',      // human male head
+            beard: 'beard',     // dark brown beard
+            helmet: 'chainmail',    // helmet (options: bronze, chainmail, gold, legion, morion, plate)
             armour: 'chainmail',  // armour (options: chainmail, plate, bronze, legion, gold)
-            weapon: 'rapier',  // weapon
-            shield: 'shield',  // wooden heater shield
-            beard: 'beard'     // dark brown beard
+            weapon: 'mace',  // weapon
+            shield: 'crusader',  // shield (options: crusader, gold, spartan, wooden)
         };
 
         // Character position on the map
@@ -84,9 +85,10 @@ export class Game extends Scene {
             feet: this.add.sprite(0, 0, `${characterConfig.feet}-feet-idle`),
             armour: this.add.sprite(0, 0, `${characterConfig.armour}-idle`),
             head: this.add.sprite(0, 0, `${characterConfig.head}-idle`),
+            beard: this.add.sprite(0, 0, `${characterConfig.beard}-idle`),
+            helmet: this.add.sprite(0, 0, `${characterConfig.helmet}-helmet-idle`),
+            shield: this.add.sprite(0, 0, `${characterConfig.shield}-shield-walk`),
             weapon: this.add.sprite(0, 0, `${characterConfig.weapon}-idle`),
-            shield: this.add.sprite(0, 0, `${characterConfig.shield}-idle`),
-            beard: this.add.sprite(0, 0, `${characterConfig.beard}-idle`)
         };
 
         // Add all sprites to the container (order determines z-index)
@@ -98,9 +100,10 @@ export class Game extends Scene {
             this.bodyParts.feet,
             this.bodyParts.armour,
             this.bodyParts.head,
+            this.bodyParts.beard,
+            this.bodyParts.helmet,
             this.bodyParts.shield,
             this.bodyParts.weapon,
-            this.bodyParts.beard
         ]);
 
         // Enable physics on the character container
@@ -129,10 +132,12 @@ export class Game extends Scene {
 
         (Object.keys(characterConfig) as Array<keyof typeof characterConfig>).forEach(part => {
             const spriteName = characterConfig[part];
-            // For legs and feet, append suffix to differentiate from torso armour
+            // For legs, feet, shield, and helmet, append suffix to differentiate from other parts
             const spriteKey = part === 'legs' ? `${spriteName}-legs`
                 : part === 'feet' ? `${spriteName}-feet`
-                    : spriteName;
+                    : part === 'shield' ? `${spriteName}-shield`
+                        : part === 'helmet' ? `${spriteName}-helmet`
+                            : spriteName;
 
             // Walk animations for all 4 directions
             this.anims.create({
@@ -234,10 +239,12 @@ export class Game extends Scene {
         // Row 3 (right): frames 18-23
         (Object.keys(characterConfig) as Array<keyof typeof characterConfig>).forEach(part => {
             const spriteName = characterConfig[part];
-            // For legs and feet, append suffix to differentiate from torso armour
+            // For legs, feet, shield, and helmet, append suffix to differentiate from other parts
             const spriteKey = part === 'legs' ? `${spriteName}-legs`
                 : part === 'feet' ? `${spriteName}-feet`
-                    : spriteName;
+                    : part === 'shield' ? `${spriteName}-shield`
+                        : part === 'helmet' ? `${spriteName}-helmet`
+                            : spriteName;
 
             this.anims.create({
                 key: `${part}-slash-down`,
