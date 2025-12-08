@@ -46,12 +46,15 @@ export class Preloader extends Scene {
         // Body is split into legs and torso for independent animation
         this.load.spritesheet('body-legs-walk', 'lpc/body/legs/walk.png', lpcConfig);
         this.load.spritesheet('body-torso-walk', 'lpc/body/torso/walk.png', lpcConfig);
-        this.load.spritesheet('legs-walk', 'lpc/legs/walk.png', lpcConfig);
         this.load.spritesheet('bronze-legs-walk', 'lpc/legs/bronze/walk.png', lpcConfig);
         this.load.spritesheet('gold-legs-walk', 'lpc/legs/gold/walk.png', lpcConfig);
         this.load.spritesheet('plate-legs-walk', 'lpc/legs/plate/walk.png', lpcConfig);
         this.load.spritesheet('shorts-legs-walk', 'lpc/legs/shorts/walk.png', lpcConfig);
-        this.load.spritesheet('feet-walk', 'lpc/feet/walk.png', lpcConfig);
+        this.load.spritesheet('boot-feet-walk', 'lpc/feet/boot/walk.png', lpcConfig);
+        this.load.spritesheet('bronze-feet-walk', 'lpc/feet/bronze/walk.png', lpcConfig);
+        this.load.spritesheet('gold-feet-walk', 'lpc/feet/gold/walk.png', lpcConfig);
+        this.load.spritesheet('gold-sandals-feet-walk', 'lpc/feet/gold-sandals/walk.png', lpcConfig);
+        this.load.spritesheet('plate-feet-walk', 'lpc/feet/plate/walk.png', lpcConfig);
         this.load.spritesheet('head-walk', 'lpc/head/walk.png', lpcConfig);
         this.load.spritesheet('chainmail-walk', 'lpc/armour/chainmail/walk.png', lpcConfig);
         this.load.spritesheet('plate-walk', 'lpc/armour/plate/walk.png', lpcConfig);
@@ -67,12 +70,15 @@ export class Preloader extends Scene {
         // Load body parts - idle animation
         this.load.spritesheet('body-legs-idle', 'lpc/body/legs/idle.png', lpcConfig);
         this.load.spritesheet('body-torso-idle', 'lpc/body/torso/idle.png', lpcConfig);
-        this.load.spritesheet('legs-idle', 'lpc/legs/idle.png', lpcConfig);
         this.load.spritesheet('bronze-legs-idle', 'lpc/legs/bronze/idle.png', lpcConfig);
         this.load.spritesheet('gold-legs-idle', 'lpc/legs/gold/idle.png', lpcConfig);
         this.load.spritesheet('plate-legs-idle', 'lpc/legs/plate/idle.png', lpcConfig);
         this.load.spritesheet('shorts-legs-idle', 'lpc/legs/shorts/idle.png', lpcConfig);
-        this.load.spritesheet('feet-idle', 'lpc/feet/idle.png', lpcConfig);
+        this.load.spritesheet('boot-feet-idle', 'lpc/feet/boot/idle.png', lpcConfig);
+        this.load.spritesheet('bronze-feet-idle', 'lpc/feet/bronze/idle.png', lpcConfig);
+        this.load.spritesheet('gold-feet-idle', 'lpc/feet/gold/idle.png', lpcConfig);
+        this.load.spritesheet('gold-sandals-feet-idle', 'lpc/feet/gold-sandals/idle.png', lpcConfig);
+        this.load.spritesheet('plate-feet-idle', 'lpc/feet/plate/idle.png', lpcConfig);
         this.load.spritesheet('head-idle', 'lpc/head/idle.png', lpcConfig);
         this.load.spritesheet('chainmail-idle', 'lpc/armour/chainmail/walk.png', lpcConfig);
         this.load.spritesheet('plate-idle', 'lpc/armour/plate/walk.png', lpcConfig);
@@ -88,12 +94,15 @@ export class Preloader extends Scene {
         // Load body parts - slash animation
         this.load.spritesheet('body-legs-slash', 'lpc/body/legs/slash.png', lpcConfig);
         this.load.spritesheet('body-torso-slash', 'lpc/body/torso/slash.png', lpcConfig);
-        this.load.spritesheet('legs-slash', 'lpc/legs/slash.png', lpcConfig);
         this.load.spritesheet('bronze-legs-slash', 'lpc/legs/bronze/slash.png', lpcConfig);
         this.load.spritesheet('gold-legs-slash', 'lpc/legs/gold/slash.png', lpcConfig);
         this.load.spritesheet('plate-legs-slash', 'lpc/legs/plate/slash.png', lpcConfig);
         this.load.spritesheet('shorts-legs-slash', 'lpc/legs/shorts/slash.png', lpcConfig);
-        this.load.spritesheet('feet-slash', 'lpc/feet/slash.png', lpcConfig);
+        this.load.spritesheet('boot-feet-slash', 'lpc/feet/boot/slash.png', lpcConfig);
+        this.load.spritesheet('bronze-feet-slash', 'lpc/feet/bronze/slash.png', lpcConfig);
+        this.load.spritesheet('gold-feet-slash', 'lpc/feet/gold/slash.png', lpcConfig);
+        this.load.spritesheet('gold-sandals-feet-slash', 'lpc/feet/gold-sandals/slash.png', lpcConfig);
+        this.load.spritesheet('plate-feet-slash', 'lpc/feet/plate/slash.png', lpcConfig);
         this.load.spritesheet('head-slash', 'lpc/head/slash.png', lpcConfig);
         this.load.spritesheet('chainmail-slash', 'lpc/armour/chainmail/slash.png', lpcConfig);
         this.load.spritesheet('plate-slash', 'lpc/armour/plate/slash.png', lpcConfig);

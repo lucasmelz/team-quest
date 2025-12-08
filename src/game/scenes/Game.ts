@@ -58,11 +58,11 @@ export class Game extends Scene {
         const characterConfig = {
             'body-legs': 'body-legs',   // male body legs (split for independent animation)
             'body-torso': 'body-torso', // male body torso (split for independent animation)
-            legs: 'plate',      // pants/leg armour (options: legs, bronze, gold, plate, shorts)
-            feet: 'feet',      // shoes
+            legs: 'plate',      // pants/leg armour (options: bronze, gold, plate, shorts)
+            feet: 'plate',      // shoes/boots (options: boot, bronze, gold, gold-sandals, plate)
             head: 'head',      // human male head
             armour: 'chainmail',  // armour (options: chainmail, plate, bronze, legion, gold)
-            weapon: 'mace',  // weapon
+            weapon: 'rapier',  // weapon
             shield: 'shield',  // wooden heater shield
             beard: 'beard'     // dark brown beard
         };
@@ -81,7 +81,7 @@ export class Game extends Scene {
             'body-legs': this.add.sprite(0, 0, `${characterConfig['body-legs']}-idle`),
             'body-torso': this.add.sprite(0, 0, `${characterConfig['body-torso']}-idle`),
             legs: this.add.sprite(0, 0, `${characterConfig.legs}-legs-idle`),
-            feet: this.add.sprite(0, 0, `${characterConfig.feet}-idle`),
+            feet: this.add.sprite(0, 0, `${characterConfig.feet}-feet-idle`),
             armour: this.add.sprite(0, 0, `${characterConfig.armour}-idle`),
             head: this.add.sprite(0, 0, `${characterConfig.head}-idle`),
             weapon: this.add.sprite(0, 0, `${characterConfig.weapon}-idle`),
@@ -129,8 +129,10 @@ export class Game extends Scene {
 
         (Object.keys(characterConfig) as Array<keyof typeof characterConfig>).forEach(part => {
             const spriteName = characterConfig[part];
-            // For legs, append '-legs' to differentiate from torso armour
-            const spriteKey = part === 'legs' ? `${spriteName}-legs` : spriteName;
+            // For legs and feet, append suffix to differentiate from torso armour
+            const spriteKey = part === 'legs' ? `${spriteName}-legs`
+                : part === 'feet' ? `${spriteName}-feet`
+                    : spriteName;
 
             // Walk animations for all 4 directions
             this.anims.create({
@@ -232,8 +234,10 @@ export class Game extends Scene {
         // Row 3 (right): frames 18-23
         (Object.keys(characterConfig) as Array<keyof typeof characterConfig>).forEach(part => {
             const spriteName = characterConfig[part];
-            // For legs, append '-legs' to differentiate from torso armour
-            const spriteKey = part === 'legs' ? `${spriteName}-legs` : spriteName;
+            // For legs and feet, append suffix to differentiate from torso armour
+            const spriteKey = part === 'legs' ? `${spriteName}-legs`
+                : part === 'feet' ? `${spriteName}-feet`
+                    : spriteName;
 
             this.anims.create({
                 key: `${part}-slash-down`,
