@@ -68,8 +68,9 @@ export class Preloader extends Scene {
         this.load.spritesheet('legion-walk', 'lpc/armour/legion/walk.png', lpcConfig);
         this.load.spritesheet('gold-walk', 'lpc/armour/gold/walk.png', lpcConfig);
         this.load.spritesheet('rapier-walk', 'lpc/weapon/rapier/walk.png', lpcConfig);
-        this.load.spritesheet('axe-walk', 'lpc/weapon/axe/walk.png', lpcConfig);
+        this.load.spritesheet('saber-walk', 'lpc/weapon/saber/walk.png', lpcConfig);
         this.load.spritesheet('mace-walk', 'lpc/weapon/mace/walk.png', lpcConfig);
+        this.load.spritesheet('sword-walk', 'lpc/weapon/sword/walk.png', lpcConfig);
         this.load.spritesheet('crusader-shield-walk', 'lpc/shield/crusader/walk.png', lpcConfig);
         this.load.spritesheet('gold-shield-walk', 'lpc/shield/gold/walk.png', lpcConfig);
         this.load.spritesheet('spartan-shield-walk', 'lpc/shield/spartan/walk.png', lpcConfig);
@@ -101,8 +102,9 @@ export class Preloader extends Scene {
         this.load.spritesheet('legion-idle', 'lpc/armour/legion/walk.png', lpcConfig);
         this.load.spritesheet('gold-idle', 'lpc/armour/gold/walk.png', lpcConfig);
         this.load.spritesheet('rapier-idle', 'lpc/weapon/rapier/walk.png', lpcConfig);
-        this.load.spritesheet('axe-idle', 'lpc/weapon/axe/idle.png', lpcConfig);
+        this.load.spritesheet('saber-idle', 'lpc/weapon/saber/walk.png', lpcConfig);
         this.load.spritesheet('mace-idle', 'lpc/weapon/mace/walk.png', lpcConfig);
+        this.load.spritesheet('sword-idle', 'lpc/weapon/sword/walk.png', lpcConfig);
         // Shields don't need idle loading - they use walk spritesheet for idle animations
         this.load.spritesheet('beard-idle', 'lpc/beard/idle.png', lpcConfig);
 
@@ -135,7 +137,7 @@ export class Preloader extends Scene {
             frameWidth: 192,
             frameHeight: 192
         });
-        this.load.spritesheet('axe-slash', 'lpc/weapon/axe/slash.png', {
+        this.load.spritesheet('saber-slash', 'lpc/weapon/saber/slash.png', {
             frameWidth: 192,
             frameHeight: 192
         });
@@ -143,11 +145,41 @@ export class Preloader extends Scene {
             frameWidth: 192,
             frameHeight: 192
         });
+        this.load.spritesheet('sword-slash', 'lpc/weapon/sword/slash.png', {
+            frameWidth: 128,
+            frameHeight: 128
+        });
         this.load.spritesheet('crusader-shield-slash', 'lpc/shield/crusader/slash.png', lpcConfig);
         this.load.spritesheet('gold-shield-slash', 'lpc/shield/gold/slash.png', lpcConfig);
         this.load.spritesheet('spartan-shield-slash', 'lpc/shield/spartan/slash.png', lpcConfig);
         this.load.spritesheet('wooden-shield-slash', 'lpc/shield/wooden/slash.png', lpcConfig);
         this.load.spritesheet('beard-slash', 'lpc/beard/slash.png', lpcConfig);
+
+        // Shoot animation
+        this.load.spritesheet('body-legs-shoot', 'lpc/body/legs/shoot.png', lpcConfig);
+        this.load.spritesheet('body-torso-shoot', 'lpc/body/torso/shoot.png', lpcConfig);
+        this.load.spritesheet('bronze-legs-shoot', 'lpc/legs/bronze/shoot.png', lpcConfig);
+        this.load.spritesheet('gold-legs-shoot', 'lpc/legs/gold/shoot.png', lpcConfig);
+        this.load.spritesheet('plate-legs-shoot', 'lpc/legs/plate/shoot.png', lpcConfig);
+        this.load.spritesheet('shorts-legs-shoot', 'lpc/legs/shorts/shoot.png', lpcConfig);
+        this.load.spritesheet('boot-feet-shoot', 'lpc/feet/boot/shoot.png', lpcConfig);
+        this.load.spritesheet('bronze-feet-shoot', 'lpc/feet/bronze/shoot.png', lpcConfig);
+        this.load.spritesheet('gold-feet-shoot', 'lpc/feet/gold/shoot.png', lpcConfig);
+        this.load.spritesheet('gold-sandals-feet-shoot', 'lpc/feet/gold-sandals/shoot.png', lpcConfig);
+        this.load.spritesheet('plate-feet-shoot', 'lpc/feet/plate/shoot.png', lpcConfig);
+        this.load.spritesheet('chainmail-shoot', 'lpc/armour/chainmail/shoot.png', lpcConfig);
+        this.load.spritesheet('plate-shoot', 'lpc/armour/plate/shoot.png', lpcConfig);
+        this.load.spritesheet('bronze-shoot', 'lpc/armour/bronze/shoot.png', lpcConfig);
+        this.load.spritesheet('legion-shoot', 'lpc/armour/legion/shoot.png', lpcConfig);
+        this.load.spritesheet('gold-shoot', 'lpc/armour/gold/shoot.png', lpcConfig);
+
+        // Bow sprites
+        this.load.spritesheet('bow-idle', 'lpc/bow/walk.png', { frameWidth: 128, frameHeight: 128 });
+        this.load.spritesheet('bow-walk', 'lpc/bow/walk.png', { frameWidth: 128, frameHeight: 128 });
+        this.load.spritesheet('bow-shoot', 'lpc/bow/shoot.png', lpcConfig);
+
+        // Arrow sprites
+        this.load.spritesheet('arrow-shoot', 'lpc/arrow/shoot.png', lpcConfig);
     }
 
     create() {
