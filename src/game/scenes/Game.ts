@@ -6,12 +6,18 @@ export class Game extends Scene {
     background: Phaser.GameObjects.Image;
     msg_text: Phaser.GameObjects.Text;
     character: Archer;
+    projectiles: Phaser.Physics.Arcade.Group;
 
     constructor() {
         super('Game');
     }
 
     create() {
+        // Create projectiles group
+        this.projectiles = this.physics.add.group({
+            classType: Phaser.Physics.Arcade.Sprite,
+            runChildUpdate: true
+        });
 
         const map = this.make.tilemap({
             key: "map",
@@ -48,12 +54,12 @@ export class Game extends Scene {
         const characterConfig: ArcherConfig = {
             'body-legs': 'body-legs',   // male body legs (split for independent animation)
             'body-torso': 'body-torso', // male body torso (split for independent animation)
-            legs: 'gold',      // pants/leg armour (options: bronze, gold, plate, shorts)
-            feet: 'gold',     // shoes/boots (options: boot, bronze, gold, gold-sandals, plate)
+            legs: 'plate',      // pants/leg armour (options: bronze, gold, plate, shorts)
+            feet: 'gold-sandals',     // shoes/boots (options: boot, bronze, gold, gold-sandals, plate)
             head: 'head',      // human male head
             beard: 'beard',     // dark brown beard
-            helmet: 'gold',    // helmet (options: bronze, chainmail, gold, legion, morion, plate)
-            armour: 'gold',  // armour (options: chainmail, plate, bronze, legion, gold)
+            helmet: 'morion',    // helmet (options: bronze, chainmail, gold, legion, morion, plate)
+            armour: 'chainmail',  // armour (options: chainmail, plate, bronze, legion, gold)
             bow: 'bow',       // bow (options: bow)
         };
 

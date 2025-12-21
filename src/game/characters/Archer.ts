@@ -1,4 +1,5 @@
 import { Scene } from 'phaser';
+import { Arrow } from '../projectiles/Arrow';
 
 export interface ArcherConfig {
     'body-legs': string;
@@ -26,6 +27,8 @@ export class Archer extends Phaser.GameObjects.Container {
     isAttacking: boolean = false;
     lastDirection: string = 'down';
     config: ArcherConfig;
+    lastFiredTime: number = 0;
+    fireRate: number = 500;
 
     constructor(scene: Scene, x: number, y: number, config: ArcherConfig) {
         super(scene, x, y);
@@ -210,9 +213,6 @@ export class Archer extends Phaser.GameObjects.Container {
                 frameRate,
                 repeat
             });
-            console.log(`Created animation: ${key} from ${texture}`);
-        } else if (!this.scene.textures.exists(texture)) {
-            console.warn(`Texture not found: ${texture} for anim ${key}`);
         }
     }
 
@@ -266,6 +266,23 @@ export class Archer extends Phaser.GameObjects.Container {
             this.lastDirection = direction;
         }
 
+        // Calculate direction based on mouse pointer for aiming
+        const pointer = this.scene.input.activePointer;
+        const worldPoint = pointer.positionToCamera(this.scene.cameras.main) as Phaser.Math.Vector2;
+
+        const dx = worldPoint.x - this.x;
+        const dy = worldPoint.y - this.y;
+
+        // Simple 4-way direction logic based on dominant axis
+        if (Math.abs(dx) > Math.abs(dy)) {
+            direction = dx > 0 ? 'right' : 'left';
+        } else {
+            direction = dy > 0 ? 'down' : 'up';
+        }
+
+        this.lastDirection = direction;
+
+
         body.velocity.normalize().scale(speed);
 
         if (this.isAttacking && moving) {
@@ -284,7 +301,51 @@ export class Archer extends Phaser.GameObjects.Container {
     triggerAttack() {
         if (this.isAttacking) return;
 
+        // Check cooldown
+        const now = this.scene.time.now;
+        if (this.lastFiredTime && now - this.lastFiredTime < this.fireRate) {
+            return;
+        }
+
         this.isAttacking = true;
+        this.lastFiredTime = now;
+
+        // Calculate direction based on mouse pointer
+        const pointer = this.scene.input.activePointer;
+        const worldPoint = pointer.positionToCamera(this.scene.cameras.main) as Phaser.Math.Vector2;
+
+        // Calculate angle and snap to 8 directions (FOR ANIMATION ONLY)
+        const angle = Phaser.Math.Angle.Between(this.x, this.y, worldPoint.x, worldPoint.y);
+        const snappedAngle = Phaser.Math.Snap.To(angle, Phaser.Math.DEG_TO_RAD * 45); // Snap to 45 degrees
+
+        // Convert snapped angle back to direction string for consistency with animation system
+        let direction = 'right';
+        const deg = Phaser.Math.RadToDeg(snappedAngle);
+
+        if (deg >= -45 && deg <= 45) direction = 'right';
+        else if (deg > 45 && deg < 135) direction = 'down';
+        else if (deg >= 135 || deg <= -135) direction = 'left';
+        else if (deg > -135 && deg < -45) direction = 'up';
+
+        this.lastDirection = direction; // Update facing direction
+
+        // Shoot the arrow
+        // Delay shooting until animation completes
+        this.bodyParts['body-torso'].once('animationcomplete', () => {
+            this.shootArrow(worldPoint.x, worldPoint.y);
+
+            this.isAttacking = false;
+            this.bodyParts.arrow.setVisible(false);
+
+            // Reset bow Z-index to bottom (behind body)
+            this.sendToBack(this.bodyParts.bow);
+        });
+
+        // Dynamic Z-indexing: Bow should be on top when shooting down
+        if (this.lastDirection === 'down') {
+            this.bringToTop(this.bodyParts.bow);
+            this.bringToTop(this.bodyParts.arrow);
+        }
 
         Object.keys(this.bodyParts).forEach(part => {
             const shootAnim = `${part}-shoot-${this.lastDirection}`;
@@ -292,23 +353,31 @@ export class Archer extends Phaser.GameObjects.Container {
             if (this.scene.anims.exists(shootAnim)) {
                 this.bodyParts[part].play(shootAnim);
                 if (part === 'arrow') {
-                    console.log('Showing arrow and playing anim:', shootAnim);
                     this.bodyParts[part].setVisible(true);
                 }
             } else {
-                // Fallback to idle for parts that don't have shoot animation (e.g. head, beard, helmet)
-                // This prevents the "undefined duration" crash
                 const idleAnim = `${part}-idle-${this.lastDirection}`;
                 if (this.scene.anims.exists(idleAnim)) {
                     this.bodyParts[part].play(idleAnim);
                 }
             }
         });
+    }
 
-        this.bodyParts['body-torso'].once('animationcomplete', () => {
-            this.isAttacking = false;
-            console.log('Attack complete, hiding arrow');
-            this.bodyParts.arrow.setVisible(false);
-        });
+    shootArrow(targetX: number, targetY: number) {
+        const game = this.scene as any; // Cast to access projectiles
+        if (game.projectiles) {
+            // Calculate angle to target for spawn offset
+            const angle = Phaser.Math.Angle.Between(this.x, this.y, targetX, targetY);
+            const offsetDist = 32;
+            const offsetX = Math.cos(angle) * offsetDist;
+            const offsetY = Math.sin(angle) * offsetDist;
+
+            // Free aim: No snapping.
+            // Just fire towards the target coordinates.
+            const arrow = new Arrow(this.scene, this.x + offsetX, this.y + offsetY);
+            game.projectiles.add(arrow);
+            arrow.fire(targetX, targetY);
+        }
     }
 }

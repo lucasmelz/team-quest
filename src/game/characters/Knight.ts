@@ -179,27 +179,36 @@ export class Knight extends Phaser.GameObjects.Container {
 
         if (this.cursors.left.isDown || this.wasd.A.isDown) {
             body.setVelocityX(-speed);
-            direction = 'left';
             moving = true;
         } else if (this.cursors.right.isDown || this.wasd.D.isDown) {
             body.setVelocityX(speed);
-            direction = 'right';
             moving = true;
         }
 
         if (this.cursors.up.isDown || this.wasd.W.isDown) {
             body.setVelocityY(-speed);
-            direction = 'up';
             moving = true;
         } else if (this.cursors.down.isDown || this.wasd.S.isDown) {
             body.setVelocityY(speed);
-            direction = 'down';
             moving = true;
         }
 
-        if (moving) {
-            this.lastDirection = direction;
+        // Determine facing direction based on mouse position
+        const pointer = this.scene.input.activePointer;
+        // World coordinates of the pointer (accounting for camera)
+        const worldPoint = this.scene.cameras.main.getWorldPoint(pointer.x, pointer.y);
+
+        const dx = worldPoint.x - this.x;
+        const dy = worldPoint.y - this.y;
+
+        // Simple 4-way direction logic based on dominant axis
+        if (Math.abs(dx) > Math.abs(dy)) {
+            direction = dx > 0 ? 'right' : 'left';
+        } else {
+            direction = dy > 0 ? 'down' : 'up';
         }
+
+        this.lastDirection = direction;
 
         body.velocity.normalize().scale(speed);
 

@@ -180,6 +180,9 @@ export class Preloader extends Scene {
 
         // Arrow sprites
         this.load.spritesheet('arrow-shoot', 'lpc/arrow/shoot.png', lpcConfig);
+
+        // Projectiles
+        this.load.image('arrow-projectile', 'lpc/arrow/arrow-facing-right.png');
     }
 
     create() {
