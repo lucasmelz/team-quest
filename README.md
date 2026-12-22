@@ -1,8 +1,8 @@
 # Team Quest
 
-A browser game for two teams of three: a small, simple take on Dota 2 and League of Legends. Play alone or with up to five friends, and bots fill the empty places. The plan is in the [v1 spec](https://github.com/lucasmelz/team-quest/issues/1).
-
 **Play it at <https://lucasmelz.github.io/team-quest/>.**
+
+A browser game for two teams of three: a small, simple take on Dota 2 and League of Legends. Play alone or with up to five friends, and bots fill the empty places. The plan is in the [v1 spec](https://github.com/lucasmelz/team-quest/issues/1).
 
 It is an early prototype. For now you can walk around as the archer and shoot:
 
