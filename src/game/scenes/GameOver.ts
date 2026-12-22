@@ -1,10 +1,10 @@
-import { Scene } from 'phaser';
+import * as Phaser from 'phaser';
 
-export class GameOver extends Scene
+export class GameOver extends Phaser.Scene
 {
-    camera: Phaser.Cameras.Scene2D.Camera;
-    background: Phaser.GameObjects.Image;
-    gameover_text : Phaser.GameObjects.Text;
+    camera!: Phaser.Cameras.Scene2D.Camera;
+    background!: Phaser.GameObjects.Image;
+    gameover_text!: Phaser.GameObjects.Text;
 
     constructor ()
     {

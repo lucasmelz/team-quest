@@ -1,4 +1,4 @@
-import { Scene } from 'phaser';
+import * as Phaser from 'phaser';
 import { Arrow } from '../projectiles/Arrow';
 
 export interface ArcherConfig {
@@ -15,22 +15,22 @@ export interface ArcherConfig {
 }
 
 export class Archer extends Phaser.GameObjects.Container {
-    bodyParts: { [key: string]: Phaser.GameObjects.Sprite };
-    cursors: Phaser.Types.Input.Keyboard.CursorKeys;
-    wasd: {
+    bodyParts: Record<keyof ArcherConfig, Phaser.GameObjects.Sprite>;
+    cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
+    wasd!: {
         W: Phaser.Input.Keyboard.Key;
         A: Phaser.Input.Keyboard.Key;
         S: Phaser.Input.Keyboard.Key;
         D: Phaser.Input.Keyboard.Key;
     };
-    spaceKey: Phaser.Input.Keyboard.Key;
+    spaceKey!: Phaser.Input.Keyboard.Key;
     isAttacking: boolean = false;
     lastDirection: string = 'down';
     config: ArcherConfig;
     lastFiredTime: number = 0;
     fireRate: number = 500;
 
-    constructor(scene: Scene, x: number, y: number, config: ArcherConfig) {
+    constructor(scene: Phaser.Scene, x: number, y: number, config: ArcherConfig) {
         super(scene, x, y);
         this.config = config;
 
@@ -217,7 +217,7 @@ export class Archer extends Phaser.GameObjects.Container {
     }
 
     playAnimation(type: string, direction: string, force: boolean = false) {
-        Object.keys(this.bodyParts).forEach(part => {
+        (Object.keys(this.bodyParts) as Array<keyof ArcherConfig>).forEach(part => {
             // For body parts that shouldn't slash when moving + attacking (not applicable in this current logic, 
             // but keeping the loop simple)
             const animKey = `${part}-${type}-${direction}`;
@@ -286,7 +286,7 @@ export class Archer extends Phaser.GameObjects.Container {
         body.velocity.normalize().scale(speed);
 
         if (this.isAttacking && moving) {
-            ['body-legs', 'legs', 'feet'].forEach(part => {
+            (['body-legs', 'legs', 'feet'] as const).forEach(part => {
                 const animKey = `${part}-walk-${direction}`;
                 if (this.bodyParts[part].anims.currentAnim?.key !== animKey) {
                     this.bodyParts[part].play(animKey, true);
@@ -347,7 +347,7 @@ export class Archer extends Phaser.GameObjects.Container {
             this.bringToTop(this.bodyParts.arrow);
         }
 
-        Object.keys(this.bodyParts).forEach(part => {
+        (Object.keys(this.bodyParts) as Array<keyof ArcherConfig>).forEach(part => {
             const shootAnim = `${part}-shoot-${this.lastDirection}`;
             // Check if animation exists before playing
             if (this.scene.anims.exists(shootAnim)) {
