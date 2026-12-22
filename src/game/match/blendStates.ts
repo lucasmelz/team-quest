@@ -1,0 +1,41 @@
+import type { HeroState, MatchState } from "../../sim/state";
+
+/**
+ * The state at a moment between two others, for drawing only: `blend` is 0 at
+ * the first and 1 at the second. Anything new is drawn where it appears.
+ */
+export const blendStates = (
+	from: MatchState,
+	to: MatchState,
+	blend: number,
+): MatchState => {
+	const mix = (a: number, b: number) => a + (b - a) * blend;
+	const byId = <T extends { id: number }>(items: readonly T[], id: number) =>
+		items.find((item) => item.id === id);
+
+	const mixAttack = (before: HeroState | undefined, { attack }: HeroState) => {
+		if (!attack) return null;
+		const elapsed = before?.attack?.elapsed ?? 0;
+		// A smaller number means that a new attack began in between.
+		const start = elapsed <= attack.elapsed ? elapsed : 0;
+		return { ...attack, elapsed: mix(start, attack.elapsed) };
+	};
+
+	return {
+		...to,
+		step: mix(from.step, to.step),
+		heroes: to.heroes.map((hero) => {
+			const before = byId(from.heroes, hero.id);
+			return {
+				...hero,
+				x: mix(before?.x ?? hero.x, hero.x),
+				y: mix(before?.y ?? hero.y, hero.y),
+				attack: mixAttack(before, hero),
+			};
+		}),
+		shots: to.shots.map((shot) => {
+			const before = byId(from.shots, shot.id) ?? shot;
+			return { ...shot, x: mix(before.x, shot.x), y: mix(before.y, shot.y) };
+		}),
+	};
+};

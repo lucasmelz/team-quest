@@ -1,0 +1,85 @@
+/** Which tiles of a map are walls. Everything outside the map is one too. */
+export type TileGrid = {
+	/** In tiles. */
+	width: number;
+	height: number;
+	/** In pixels. */
+	tileSize: number;
+	/** One entry per tile, row by row from the top left. */
+	solid: readonly boolean[];
+};
+
+export type Point = { x: number; y: number };
+
+/** The sides of a box, measured from the position it belongs to. */
+export type Box = { left: number; right: number; top: number; bottom: number };
+
+/** Touching a wall is not overlapping it, whatever the rounding. */
+const TOUCHING = 1e-6;
+
+const isSolid = (grid: TileGrid, column: number, row: number) =>
+	column < 0 ||
+	row < 0 ||
+	column >= grid.width ||
+	row >= grid.height ||
+	grid.solid[row * grid.width + column] === true;
+
+/** The first and last tile, along one axis, that a stretch of pixels covers. */
+const tilesCovered = (grid: TileGrid, from: number, to: number) => ({
+	first: Math.floor((from + TOUCHING) / grid.tileSize),
+	last: Math.ceil((to - TOUCHING) / grid.tileSize) - 1,
+});
+
+/**
+ * Where a box ends up along one axis. It checks every line of tiles on the
+ * way, so no distance is long enough to jump through a wall.
+ */
+const slide = (
+	grid: TileGrid,
+	position: number,
+	distance: number,
+	[near, far]: readonly [number, number],
+	isBlocked: (line: number) => boolean,
+) => {
+	const target = position + distance;
+	const now = tilesCovered(grid, position + near, position + far);
+	const then = tilesCovered(grid, target + near, target + far);
+	for (let line = now.last + 1; line <= then.last; line++) {
+		if (isBlocked(line)) return line * grid.tileSize - far;
+	}
+	for (let line = now.first - 1; line >= then.first; line--) {
+		if (isBlocked(line)) return (line + 1) * grid.tileSize - near;
+	}
+	return target;
+};
+
+/**
+ * Moves a box and stops it at walls. Each axis moves on its own, so a box
+ * pushed diagonally into a wall slides along it.
+ */
+export const moveBox = (
+	grid: TileGrid,
+	from: Point,
+	box: Box,
+	distance: Point,
+): Point => {
+	const anySolid = (
+		{ first, last }: { first: number; last: number },
+		isSolidAt: (tile: number) => boolean,
+	) => {
+		for (let tile = first; tile <= last; tile++) {
+			if (isSolidAt(tile)) return true;
+		}
+		return false;
+	};
+
+	const rows = tilesCovered(grid, from.y + box.top, from.y + box.bottom);
+	const x = slide(grid, from.x, distance.x, [box.left, box.right], (column) =>
+		anySolid(rows, (row) => isSolid(grid, column, row)),
+	);
+	const columns = tilesCovered(grid, x + box.left, x + box.right);
+	const y = slide(grid, from.y, distance.y, [box.top, box.bottom], (row) =>
+		anySolid(columns, (column) => isSolid(grid, column, row)),
+	);
+	return { x, y };
+};

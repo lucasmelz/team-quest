@@ -1,13 +1,13 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
-import type { LoadGame } from "./PracticeRoute";
+import type { LoadGame, OpenGame } from "./PracticeRoute";
 import { appRoutes } from "./routes";
 
 /** Stands in for Phaser, which needs a real canvas. */
 const fakeGame = () => {
 	const destroy = vi.fn();
-	const openGame = vi.fn((parent: HTMLElement) => {
+	const openGame = vi.fn<OpenGame>((parent) => {
 		parent.append(document.createElement("canvas"));
 		return { destroy };
 	});
@@ -64,6 +64,37 @@ describe("practice", () => {
 			expect(destroy).toHaveBeenCalledTimes(visit);
 			expect(document.querySelectorAll("canvas")).toHaveLength(0);
 		}
+	});
+
+	it("changes the player's class and gear without reopening the game", async () => {
+		const { openGame, loadGame } = fakeGame();
+		renderApp("/practice", loadGame);
+		await screen.findByRole("button", { name: "Archer", pressed: true });
+		const getLoadout = openGame.mock.calls[0]?.[1];
+		const press = (name: string) =>
+			fireEvent.click(screen.getByRole("button", { name }));
+
+		expect(getLoadout?.()).toMatchObject({
+			heroClass: "archer",
+			gear: { armour: "chainmail", weapon: "bow" },
+		});
+		press("Armour: chainmail");
+		expect(getLoadout?.().gear.armour).toBe("plate");
+		// There is only one bow to choose.
+		expect(screen.queryByRole("button", { name: /Weapon/ })).toBeNull();
+
+		press("Knight");
+		expect(getLoadout?.()).toMatchObject({
+			heroClass: "knight",
+			gear: { armour: "chainmail", weapon: "mace" },
+		});
+		press("Weapon: mace");
+		expect(getLoadout?.().gear.weapon).toBe("saber");
+
+		// Each class keeps its own gear.
+		press("Archer");
+		expect(getLoadout?.().gear.armour).toBe("plate");
+		expect(openGame).toHaveBeenCalledOnce();
 	});
 
 	it("opens no game when the player leaves while it is loading", async () => {
