@@ -1,12 +1,12 @@
-import { Scene } from 'phaser';
+import * as Phaser from 'phaser';
 import { Archer, ArcherConfig } from '../characters/Archer';
 
-export class Game extends Scene {
-    camera: Phaser.Cameras.Scene2D.Camera;
-    background: Phaser.GameObjects.Image;
-    msg_text: Phaser.GameObjects.Text;
-    character: Archer;
-    projectiles: Phaser.Physics.Arcade.Group;
+export class Game extends Phaser.Scene {
+    camera!: Phaser.Cameras.Scene2D.Camera;
+    background!: Phaser.GameObjects.Image;
+    msg_text!: Phaser.GameObjects.Text;
+    character!: Archer;
+    projectiles!: Phaser.Physics.Arcade.Group;
 
     constructor() {
         super('Game');

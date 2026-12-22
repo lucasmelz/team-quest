@@ -1,9 +1,9 @@
-import { Scene } from 'phaser';
+import * as Phaser from 'phaser';
 
 export class Arrow extends Phaser.Physics.Arcade.Sprite {
     speed: number = 400;
 
-    constructor(scene: Scene, x: number, y: number) {
+    constructor(scene: Phaser.Scene, x: number, y: number) {
         super(scene, x, y, 'arrow-projectile');
 
         scene.add.existing(this);

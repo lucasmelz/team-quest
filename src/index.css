@@ -1,0 +1,66 @@
+body {
+	margin: 0;
+	color: rgba(255, 255, 255, 0.87);
+	background-color: #000;
+	font-family: system-ui, sans-serif;
+}
+
+a:focus-visible {
+	outline: 3px solid #fff;
+	outline-offset: 3px;
+}
+
+.start-menu {
+	min-height: 100vh;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	gap: 2rem;
+	background-color: #1f3d2b;
+}
+
+.start-menu h1 {
+	margin: 0;
+	font-size: 4rem;
+}
+
+.button {
+	padding: 0.75rem 2rem;
+	border-radius: 0.5rem;
+	background-color: #b45309;
+	color: #fff;
+	font-size: 1.25rem;
+	font-weight: bold;
+	text-decoration: none;
+}
+
+.button:hover {
+	background-color: #92400e;
+}
+
+/* The game fills the window; Phaser sizes its canvas to this element. */
+.game {
+	position: fixed;
+	inset: 0;
+	overflow: hidden;
+}
+
+.game-message {
+	position: fixed;
+	inset: 0;
+	display: grid;
+	place-content: center;
+	margin: 0;
+}
+
+.leave-game {
+	position: fixed;
+	top: 0.75rem;
+	left: 0.75rem;
+	padding: 0.25rem 0.75rem;
+	border-radius: 0.25rem;
+	background-color: rgba(0, 0, 0, 0.6);
+	color: #fff;
+	text-decoration: none;
+}
