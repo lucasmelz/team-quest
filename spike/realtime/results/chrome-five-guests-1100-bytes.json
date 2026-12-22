@@ -1,0 +1,456 @@
+{
+	"label": "Chrome, one computer, five Guest windows, 1100 bytes",
+	"startedAt": "2026-12-22T23:43:02.683Z",
+	"userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+	"seconds": 60.03,
+	"stateBytes": 1100,
+	"relayForced": false,
+	"visibility": [
+		{
+			"atSecond": 0,
+			"state": "visible"
+		}
+	],
+	"skippedSteps": 0,
+	"host": {
+		"visible": {
+			"steps": {
+				"seconds": 60,
+				"perSecond": 30,
+				"gapMs": {
+					"count": 1800,
+					"mean": 33.33,
+					"p50": 33.2,
+					"p95": 36.7,
+					"p99": 37.8,
+					"max": 38.1
+				},
+				"gapsOver100ms": 0,
+				"gapsOver250ms": 0,
+				"gapsOver1000ms": 0
+			},
+			"sends": {
+				"seconds": 59.95,
+				"perSecond": 20,
+				"gapMs": {
+					"count": 1199,
+					"mean": 50,
+					"p50": 50.1,
+					"p95": 53,
+					"p99": 54.1,
+					"max": 55
+				},
+				"gapsOver100ms": 0,
+				"gapsOver250ms": 0,
+				"gapsOver1000ms": 0
+			},
+			"workerSteps": {
+				"seconds": 60,
+				"perSecond": 30,
+				"gapMs": {
+					"count": 1800,
+					"mean": 33.33,
+					"p50": 33.1,
+					"p95": 36.7,
+					"p99": 37.8,
+					"max": 38.1
+				},
+				"gapsOver100ms": 0,
+				"gapsOver250ms": 0,
+				"gapsOver1000ms": 0
+			},
+			"workerToPageMs": {
+				"count": 1801,
+				"mean": 0.04,
+				"p50": 0,
+				"p95": 0.1,
+				"p99": 0.2,
+				"max": 3
+			},
+			"pageTimerForComparison": {
+				"seconds": 60.03,
+				"perSecond": 30.3,
+				"gapMs": {
+					"count": 1819,
+					"mean": 33,
+					"p50": 33,
+					"p95": 33.9,
+					"p99": 34.3,
+					"max": 34.9
+				},
+				"gapsOver100ms": 0,
+				"gapsOver250ms": 0,
+				"gapsOver1000ms": 0
+			},
+			"payloadBytesPerSecond": 110092
+		}
+	},
+	"upload": {
+		"transportBytesPerSecond": 118424,
+		"transportMbps": 0.95
+	},
+	"guests": [
+		{
+			"route": {
+				"local": "host/udp",
+				"remote": "host",
+				"relayProtocol": null,
+				"browserRttMs": 0
+			},
+			"statesSent": 1200,
+			"statesSkippedBackedUp": 0,
+			"bufferedAmount": {
+				"count": 1200,
+				"mean": 0,
+				"p50": 0,
+				"p95": 0,
+				"p99": 0,
+				"max": 0
+			},
+			"transportBytesPerSecond": 23680,
+			"packetsPerState": 1.5,
+			"inputsReceived": 1801,
+			"lateInputs": 0,
+			"guest": {
+				"userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+				"guestVisibility": [
+					"visible"
+				],
+				"phases": {
+					"hostVisible": {
+						"updates": {
+							"seconds": 59.95,
+							"perSecond": 20,
+							"gapMs": {
+								"count": 1199,
+								"mean": 50,
+								"p50": 50.1,
+								"p95": 52.9,
+								"p99": 54.1,
+								"max": 54.9
+							},
+							"gapsOver100ms": 0,
+							"gapsOver250ms": 0,
+							"gapsOver1000ms": 0
+						},
+						"lateOrOutOfOrder": 0,
+						"neverCameOrSkipped": 0,
+						"rttMs": {
+							"count": 1200,
+							"mean": 0.62,
+							"p50": 0.6,
+							"p95": 0.9,
+							"p99": 1.2,
+							"max": 2.5
+						},
+						"inputToStateMs": {
+							"count": 1200,
+							"mean": 21.81,
+							"p50": 18.5,
+							"p95": 32.1,
+							"p99": 33.6,
+							"max": 34.4
+						}
+					}
+				}
+			}
+		},
+		{
+			"route": {
+				"local": "host/udp",
+				"remote": "host",
+				"relayProtocol": null,
+				"browserRttMs": 0
+			},
+			"statesSent": 1200,
+			"statesSkippedBackedUp": 0,
+			"bufferedAmount": {
+				"count": 1200,
+				"mean": 0,
+				"p50": 0,
+				"p95": 0,
+				"p99": 0,
+				"max": 0
+			},
+			"transportBytesPerSecond": 23666,
+			"packetsPerState": 1.5,
+			"inputsReceived": 1801,
+			"lateInputs": 0,
+			"guest": {
+				"userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+				"guestVisibility": [
+					"visible"
+				],
+				"phases": {
+					"hostVisible": {
+						"updates": {
+							"seconds": 59.95,
+							"perSecond": 20,
+							"gapMs": {
+								"count": 1199,
+								"mean": 50,
+								"p50": 50.1,
+								"p95": 53,
+								"p99": 54.2,
+								"max": 54.8
+							},
+							"gapsOver100ms": 0,
+							"gapsOver250ms": 0,
+							"gapsOver1000ms": 0
+						},
+						"lateOrOutOfOrder": 0,
+						"neverCameOrSkipped": 0,
+						"rttMs": {
+							"count": 1200,
+							"mean": 0.63,
+							"p50": 0.6,
+							"p95": 0.9,
+							"p99": 1.2,
+							"max": 1.9
+						},
+						"inputToStateMs": {
+							"count": 1200,
+							"mean": 15.36,
+							"p50": 19.2,
+							"p95": 25.8,
+							"p99": 26.8,
+							"max": 28.5
+						}
+					}
+				}
+			}
+		},
+		{
+			"route": {
+				"local": "host/udp",
+				"remote": "host",
+				"relayProtocol": null,
+				"browserRttMs": 0
+			},
+			"statesSent": 1200,
+			"statesSkippedBackedUp": 0,
+			"bufferedAmount": {
+				"count": 1200,
+				"mean": 0,
+				"p50": 0,
+				"p95": 0,
+				"p99": 0,
+				"max": 0
+			},
+			"transportBytesPerSecond": 23666,
+			"packetsPerState": 1.5,
+			"inputsReceived": 1801,
+			"lateInputs": 0,
+			"guest": {
+				"userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+				"guestVisibility": [
+					"visible"
+				],
+				"phases": {
+					"hostVisible": {
+						"updates": {
+							"seconds": 59.95,
+							"perSecond": 20,
+							"gapMs": {
+								"count": 1199,
+								"mean": 50,
+								"p50": 50.1,
+								"p95": 53,
+								"p99": 54.1,
+								"max": 54.9
+							},
+							"gapsOver100ms": 0,
+							"gapsOver250ms": 0,
+							"gapsOver1000ms": 0
+						},
+						"lateOrOutOfOrder": 0,
+						"neverCameOrSkipped": 0,
+						"rttMs": {
+							"count": 1200,
+							"mean": 0.71,
+							"p50": 0.7,
+							"p95": 1,
+							"p99": 1.3,
+							"max": 2.4
+						},
+						"inputToStateMs": {
+							"count": 1200,
+							"mean": 19.98,
+							"p50": 24.1,
+							"p95": 30.2,
+							"p99": 32,
+							"max": 33.1
+						}
+					}
+				}
+			}
+		},
+		{
+			"route": {
+				"local": "host/udp",
+				"remote": "host",
+				"relayProtocol": null,
+				"browserRttMs": 0
+			},
+			"statesSent": 1200,
+			"statesSkippedBackedUp": 0,
+			"bufferedAmount": {
+				"count": 1200,
+				"mean": 0,
+				"p50": 0,
+				"p95": 0,
+				"p99": 0,
+				"max": 0
+			},
+			"transportBytesPerSecond": 23689,
+			"packetsPerState": 1.5,
+			"inputsReceived": 1801,
+			"lateInputs": 0,
+			"guest": {
+				"userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+				"guestVisibility": [
+					"visible"
+				],
+				"phases": {
+					"hostVisible": {
+						"updates": {
+							"seconds": 59.95,
+							"perSecond": 20,
+							"gapMs": {
+								"count": 1199,
+								"mean": 50,
+								"p50": 50.1,
+								"p95": 53,
+								"p99": 54.1,
+								"max": 54.8
+							},
+							"gapsOver100ms": 0,
+							"gapsOver250ms": 0,
+							"gapsOver1000ms": 0
+						},
+						"lateOrOutOfOrder": 0,
+						"neverCameOrSkipped": 0,
+						"rttMs": {
+							"count": 1200,
+							"mean": 0.75,
+							"p50": 0.7,
+							"p95": 1,
+							"p99": 1.3,
+							"max": 2
+						},
+						"inputToStateMs": {
+							"count": 1200,
+							"mean": 21.21,
+							"p50": 16.5,
+							"p95": 33.5,
+							"p99": 34.5,
+							"max": 35.8
+						}
+					}
+				}
+			}
+		},
+		{
+			"route": {
+				"local": "host/udp",
+				"remote": "host",
+				"relayProtocol": null,
+				"browserRttMs": 0
+			},
+			"statesSent": 1200,
+			"statesSkippedBackedUp": 0,
+			"bufferedAmount": {
+				"count": 1200,
+				"mean": 0,
+				"p50": 0,
+				"p95": 0,
+				"p99": 0,
+				"max": 0
+			},
+			"transportBytesPerSecond": 23723,
+			"packetsPerState": 1.5,
+			"inputsReceived": 1801,
+			"lateInputs": 0,
+			"guest": {
+				"userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+				"guestVisibility": [
+					"visible"
+				],
+				"phases": {
+					"hostVisible": {
+						"updates": {
+							"seconds": 59.95,
+							"perSecond": 20,
+							"gapMs": {
+								"count": 1199,
+								"mean": 50,
+								"p50": 50,
+								"p95": 53,
+								"p99": 54.1,
+								"max": 54.8
+							},
+							"gapsOver100ms": 0,
+							"gapsOver250ms": 0,
+							"gapsOver1000ms": 0
+						},
+						"lateOrOutOfOrder": 0,
+						"neverCameOrSkipped": 0,
+						"rttMs": {
+							"count": 1200,
+							"mean": 0.79,
+							"p50": 0.8,
+							"p95": 1.1,
+							"p99": 1.5,
+							"max": 2.2
+						},
+						"inputToStateMs": {
+							"count": 1200,
+							"mean": 19.82,
+							"p50": 16.7,
+							"p95": 35.7,
+							"p99": 38.3,
+							"max": 38.9
+						}
+					}
+				}
+			}
+		}
+	],
+	"timelinePer10s": [
+		{
+			"state": "visible",
+			"steps": 300,
+			"sends": 200
+		},
+		{
+			"state": "visible",
+			"steps": 300,
+			"sends": 200
+		},
+		{
+			"state": "visible",
+			"steps": 300,
+			"sends": 200
+		},
+		{
+			"state": "visible",
+			"steps": 300,
+			"sends": 200
+		},
+		{
+			"state": "visible",
+			"steps": 300,
+			"sends": 200
+		},
+		{
+			"state": "visible",
+			"steps": 300,
+			"sends": 200
+		},
+		{
+			"state": "visible",
+			"steps": 1,
+			"sends": 0
+		}
+	]
+}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>Real-time spike</title>
+		<style>
+			body { font: 14px system-ui; max-width: 40rem; margin: 1rem; }
+			label { display: block; margin: 0.4rem 0; }
+			input:not([type="checkbox"]), textarea { width: 100%; box-sizing: border-box; }
+			#status { font-size: 1.1rem; font-weight: 600; }
+		</style>
+	</head>
+	<body>
+		<p id="status">Not started.</p>
+		<button id="host">Start as Host</button>
+		<button id="guest">Join as Guest</button>
+		<label>Room (the same on every computer) <input id="room" /></label>
+		<label>What this run is, e.g. "Safari, Host minimised" <input id="label" /></label>
+		<label>Guests to wait for (Host) <input id="guests" value="5" /></label>
+		<label>Seconds to record (Host) <input id="seconds" value="60" /></label>
+		<label>Bytes per state message (Host) <input id="bytes" value="1200" /></label>
+		<details>
+			<summary>Relay (optional, never saved)</summary>
+			<label>Metered domain <input id="domain" placeholder="example.metered.live" autocomplete="off" /></label>
+			<label>Metered API key <input id="key" type="password" autocomplete="off" /></label>
+			<label><input id="force" type="checkbox" /> Force the relay (tick it on every computer)</label>
+		</details>
+		<label>Results <textarea id="result" rows="12" readonly></textarea></label>
+		<button id="save" disabled>Save results</button>
+		<script type="module" src="./main.ts"></script>
+	</body>
+</html>

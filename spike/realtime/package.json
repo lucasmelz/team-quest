@@ -1,0 +1,13 @@
+{
+	"name": "team-quest-realtime-spike",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "vite --port 5183 --strictPort",
+		"build": "vite build",
+		"typecheck": "tsc"
+	},
+	"dependencies": {
+		"peerjs": "1.5.5"
+	}
+}
