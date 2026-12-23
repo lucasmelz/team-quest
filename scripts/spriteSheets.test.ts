@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { characterSheets } from "../src/game/characters/animations.ts";
+import { minionSheets } from "../src/game/minions/minionSheets.ts";
 
 const assets = join(import.meta.dirname, "..", "public", "assets");
 
@@ -17,6 +18,16 @@ it.each(characterSheets.map((sheet) => [sheet.key, sheet] as const))(
 		expect(pngSize(join(assets, `${key}.png`))).toEqual({
 			width: columns * frameSize,
 			height: rows * frameSize,
+		});
+	},
+);
+
+it.each(minionSheets.map((sheet) => [sheet.key, sheet] as const))(
+	"%s has the size that its frames expect",
+	(key, { columns, rows, frameWidth, frameHeight }) => {
+		expect(pngSize(join(assets, `${key}.png`))).toEqual({
+			width: columns * frameWidth,
+			height: rows * frameHeight,
 		});
 	},
 );

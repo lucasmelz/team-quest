@@ -1,5 +1,5 @@
 import { balance } from "./balance";
-import type { HeroState, Team } from "./state";
+import type { HeroState, MinionState, Team } from "./state";
 import {
 	type Box,
 	type Point,
@@ -8,13 +8,16 @@ import {
 	distanceToWall,
 } from "./tileGrid";
 
+/** Anyone who can be attacked. */
+export type Fighter = HeroState | MinionState;
+
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
 /**
  * Where something stands. Positions are at chest height, but walls and bases
  * are areas of the ground.
  */
-const groundBelow = ({ x, y }: Point): Point => {
+export const groundBelow = ({ x, y }: Point): Point => {
 	const { left, right, top, bottom } = balance.hero.body;
 	return { x: x + (left + right) / 2, y: y + (top + bottom) / 2 };
 };
@@ -29,19 +32,24 @@ export const isInBase = (position: Point, base: Rect) => {
 	);
 };
 
-const isEnemy = (hero: HeroState, team: Team) => hero.team !== team && !hero.death;
+/** Whether a fighter is alive and on the other side. */
+export const isEnemy = (fighter: Fighter, team: Team) =>
+	fighter.team !== team && fighter.health > 0;
+
+const targetBox = (fighter: Fighter) =>
+	"heroClass" in fighter ? balance.hero.target : balance.minion.target;
 
 /** Everyone that a Knight's swing hits. */
 export const swingTargets = (
 	knight: HeroState,
 	aim: number,
-	heroes: readonly HeroState[],
+	fighters: readonly Fighter[],
 ) => {
 	const { range, arc } = balance.knight;
-	return heroes.filter((hero) => {
-		if (!isEnemy(hero, knight.team)) return false;
-		const x = hero.x - knight.x;
-		const y = hero.y - knight.y;
+	return fighters.filter((fighter) => {
+		if (!isEnemy(fighter, knight.team)) return false;
+		const x = fighter.x - knight.x;
+		const y = fighter.y - knight.y;
 		const distance = Math.hypot(x, y);
 		// How far away the enemy is, counting only the direction of the aim.
 		const ahead = x * Math.cos(aim) + y * Math.sin(aim);
@@ -77,22 +85,22 @@ type Flight = Point & { team: Team; angle: number; travelled: number };
  */
 export const flyShot = <Shot extends Flight>(
 	grid: TileGrid,
-	heroes: readonly HeroState[],
+	fighters: readonly Fighter[],
 	shot: Shot,
 	distance: number,
 	range: number,
-): { shot: Shot; ended: boolean; hit: HeroState | null } => {
+): { shot: Shot; ended: boolean; hit: Fighter | null } => {
 	const wanted = Math.min(distance, range - shot.travelled);
 	const free = distanceToWall(grid, groundBelow(shot), shot.angle, wanted);
 
 	let flown = free;
-	let hit: HeroState | null = null;
-	for (const hero of heroes) {
-		if (!isEnemy(hero, shot.team)) continue;
-		const away = distanceToBox(shot, shot.angle, hero, balance.hero.target);
+	let hit: Fighter | null = null;
+	for (const fighter of fighters) {
+		if (!isEnemy(fighter, shot.team)) continue;
+		const away = distanceToBox(shot, shot.angle, fighter, targetBox(fighter));
 		if (away < flown || (away === flown && !hit)) {
 			flown = away;
-			hit = hero;
+			hit = fighter;
 		}
 	}
 

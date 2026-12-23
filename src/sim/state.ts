@@ -35,19 +35,44 @@ export type HeroState = {
 	death: { elapsed: number; duration: number } | null;
 };
 
-/** What flies: an Archer shoots arrows, and a Mage magic bolts. */
-export type ShotKind = "arrow" | "bolt";
+export type MinionKind = "melee" | "ranged";
 
-/** An arrow or bolt in flight. */
+export type MinionState = {
+	/** No Hero and no other minion of the match ever has the same one. */
+	id: number;
+	team: Team;
+	kind: MinionKind;
+	/** Like a Hero's: at chest height, 32 px above the feet. */
+	x: number;
+	y: number;
+	moving: boolean;
+	/** Where it walks or attacks, in radians. */
+	aim: number;
+	/** How far to the right of the lane's line it walks, seen from its Core. */
+	laneOffset: number;
+	/** Multiplies its health and damage. It depends on when the minion came. */
+	strength: number;
+	/** Always more than 0. A minion without health is gone. */
+	health: number;
+	/** Steps until it can attack again. */
+	cooldown: number;
+};
+
+/** An Archer shoots arrows, a Mage magic bolts and a ranged minion orbs. */
+export type ShotKind = "arrow" | "bolt" | "orb";
+
+/** An arrow, bolt or orb in flight. */
 export type ShotState = {
 	id: number;
 	kind: ShotKind;
-	heroId: number;
+	/** The Hero or minion that shot it. */
+	attackerId: number;
 	team: Team;
+	damage: number;
 	x: number;
 	y: number;
 	angle: number;
-	/** How far it is from where the Hero stood when it was shot. */
+	/** How far it is from where the attacker stood when it was shot. */
 	travelled: number;
 };
 
@@ -60,14 +85,21 @@ export type MatchState = {
 	/** The random generator. See `nextRandom`. */
 	random: number;
 	nextShotId: number;
+	nextMinionId: number;
 	heroes: readonly HeroState[];
+	minions: readonly MinionState[];
 	shots: readonly ShotState[];
 };
 
-/** Something that happened during a step, for sounds and effects. */
+/**
+ * Something that happened during a step, for sounds and effects. Attackers and
+ * killers are Heroes or minions.
+ */
 export type MatchEvent =
 	| { type: "attack-started"; heroId: number }
-	| { type: "shot-fired"; heroId: number; shotId: number }
+	| { type: "shot-fired"; attackerId: number; shotId: number }
 	| { type: "hero-hit"; heroId: number; attackerId: number; damage: number }
 	| { type: "hero-died"; heroId: number; killerId: number }
-	| { type: "hero-respawned"; heroId: number };
+	| { type: "hero-respawned"; heroId: number }
+	| { type: "minion-hit"; minionId: number; attackerId: number; damage: number }
+	| { type: "minion-died"; minionId: number; killerId: number };

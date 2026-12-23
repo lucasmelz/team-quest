@@ -35,6 +35,17 @@ export const blendStates = (
 				attack: mixAttack(before, hero),
 			};
 		}),
+		minions: to.minions.map((minion) => {
+			const before = byId(from.minions, minion.id) ?? minion;
+			// A larger number means that it attacked in between.
+			const cooldown = Math.max(before.cooldown, minion.cooldown);
+			return {
+				...minion,
+				x: mix(before.x, minion.x),
+				y: mix(before.y, minion.y),
+				cooldown: mix(cooldown, minion.cooldown),
+			};
+		}),
 		shots: to.shots.map((shot) => {
 			const before = byId(from.shots, shot.id) ?? shot;
 			return { ...shot, x: mix(before.x, shot.x), y: mix(before.y, shot.y) };

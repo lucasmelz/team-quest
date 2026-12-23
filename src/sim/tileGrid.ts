@@ -20,7 +20,7 @@ export type Box = { left: number; right: number; top: number; bottom: number };
 /** Touching a wall is not overlapping it, whatever the rounding. */
 const TOUCHING = 1e-6;
 
-const isSolid = (grid: TileGrid, column: number, row: number) =>
+export const isSolid = (grid: TileGrid, column: number, row: number) =>
 	column < 0 ||
 	row < 0 ||
 	column >= grid.width ||
@@ -115,4 +115,22 @@ export const distanceToWall = (
 		travelled = Math.min(throughSide, throughEnd);
 	}
 	return distance;
+};
+
+/**
+ * Whether a box can go straight from one place to another without meeting a
+ * wall. The box must be smaller than a tile: then nothing fits between the lines
+ * that its corners draw.
+ */
+export const isWayClear = (grid: TileGrid, from: Point, to: Point, box: Box) => {
+	const [x, y] = [to.x - from.x, to.y - from.y];
+	const [angle, distance] = [Math.atan2(y, x), Math.hypot(x, y)];
+	// A little inside the corners, because touching a wall is fine.
+	const inside = 0.01;
+	return [box.left + inside, box.right - inside].every((cornerX) =>
+		[box.top + inside, box.bottom - inside].every((cornerY) => {
+			const corner = { x: from.x + cornerX, y: from.y + cornerY };
+			return distanceToWall(grid, corner, angle, distance) >= distance;
+		}),
+	);
 };

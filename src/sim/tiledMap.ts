@@ -26,11 +26,6 @@ export type TiledMap = {
 };
 
 export type LaneMap = MatchMap & {
-	/**
-	 * The way along the lane for a Hero or minion, from the Blue Core to the Red
-	 * one. Red's own way is the same line backwards.
-	 */
-	lane: readonly Point[];
 	/** The ground that each building will stand on. */
 	buildings: Record<Team, { tower: Rect; core: Rect }>;
 };

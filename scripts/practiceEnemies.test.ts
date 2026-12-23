@@ -37,7 +37,7 @@ const practise = (
 		seed: 1,
 		heroes: [
 			{ id: PLAYER, heroClass, team: "blue", ...spawn },
-			...placeEnemies(teams),
+			...placeEnemies(),
 		],
 	});
 	const events: MatchEvent[] = [];
@@ -55,7 +55,7 @@ const practise = (
 			...play(playerOf(), step),
 		};
 		const result = simulation.step(state, {
-			...enemyInputs(state, teams),
+			...enemyInputs(state),
 			[PLAYER]: input,
 		});
 		state = result.state;
@@ -73,8 +73,8 @@ describe("practice enemies", () => {
 
 	it("kill a player who stands in front of them, who respawns in base", () => {
 		const { player, events } = practise("archer", 25, ({ x, y }) => ({
-			moveX: x < 700 ? 1 : 0,
-			moveY: y < 656 ? 1 : 0,
+			moveX: x < 400 ? 1 : 0,
+			moveY: y < 1100 ? 1 : 0,
 		}));
 		const deaths = events.filter((event) => event.type === "hero-died");
 
@@ -85,7 +85,7 @@ describe("practice enemies", () => {
 
 	it.each(["knight", "archer"] as const)("can be killed as the %s", (heroClass) => {
 		// The one that stands still, from the left of it.
-		const target = placeEnemies(teams)[0];
+		const target = placeEnemies()[0];
 		if (!target) throw new Error("there are no enemies");
 		const { events } = practise(heroClass, 25, ({ x, y }) => ({
 			moveX: x < target.x - 45 ? 1 : 0,
@@ -102,14 +102,29 @@ describe("practice enemies", () => {
 	});
 
 	it("stand outside both bases", () => {
-		for (const { x } of placeEnemies(teams)) {
-			expect(x).toBeGreaterThan(teams.blue.base.x + teams.blue.base.width);
-			expect(x).toBeLessThan(teams.red.base.x);
+		const { base } = teams.blue;
+		for (const { y } of placeEnemies()) {
+			expect(y).toBeGreaterThan(base.y + base.height);
+		}
+	});
+
+	it("leave the minions alone, and are left alone", () => {
+		const { state, events } = practise("archer", 100, () => ({}));
+		const heroIds = new Set(state.heroes.map(({ id }) => id));
+
+		expect(state.minions.length).toBeGreaterThan(0);
+		for (const event of events) {
+			expect(event.type).not.toBe("hero-hit");
+			if (event.type === "minion-hit") {
+				expect(heroIds).not.toContain(event.attackerId);
+			}
 		}
 	});
 
 	it("walk back to their posts after they die and respawn", () => {
-		const start = simulation.start({ seed: 1, heroes: placeEnemies(teams) });
+		// Without minions, who would attack them on the way.
+		const simulation = createSimulation({ ...map, lane: [] });
+		const start = simulation.start({ seed: 1, heroes: placeEnemies() });
 		let state: MatchState = {
 			...start,
 			heroes: start.heroes.map((hero) => ({
@@ -122,10 +137,10 @@ describe("practice enemies", () => {
 		expect(state.heroes.map(({ x, y }) => ({ x, y }))).toEqual(teams.red.spawns);
 
 		// Just before the one that walks leaves its first post again.
-		while (state.step < 21.9 * STEPS_PER_SECOND) {
-			state = simulation.step(state, enemyInputs(state, teams)).state;
+		while (state.step < 29.9 * STEPS_PER_SECOND) {
+			state = simulation.step(state, enemyInputs(state)).state;
 		}
-		for (const [index, { x, y }] of placeEnemies(teams).entries()) {
+		for (const [index, { x, y }] of placeEnemies().entries()) {
 			const hero = state.heroes[index];
 			expect(Math.abs((hero?.x ?? 0) - x)).toBeLessThan(6);
 			expect(Math.abs((hero?.y ?? 0) - y)).toBeLessThan(6);

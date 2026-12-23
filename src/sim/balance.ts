@@ -60,4 +60,51 @@ export const balance = {
 		/** How far from the Mage a bolt appears. */
 		startDistance: 32,
 	},
+	wave: {
+		/** From one wave to the next. The first comes as the match starts. */
+		interval: 25,
+		/** How many of each kind a team gets. */
+		melee: 3,
+		ranged: 1,
+		/** The most minions that a team can have alive. */
+		limit: 20,
+		/** How far apart the minions of a wave start and walk. */
+		spacing: 40,
+	},
+	minion: {
+		speed: 80,
+		/** How often new minions get stronger than the last, and how much. */
+		growth: { factor: 1.2, every: 180 },
+		/** How far away a minion notices an enemy. */
+		sight: 250,
+		/** It only runs after enemies who are this close to the lane's line. */
+		leash: 200,
+		/**
+		 * Up to this far from the lane's line, a minion walks on along the lane.
+		 * From further away it goes back first. The map must have no walls or
+		 * buildings this close to the line.
+		 */
+		laneWidth: 100,
+		/** Measured from its position, like a Hero's. */
+		body: { left: -12, right: 12, top: 4, bottom: 28 },
+		target: { left: -12, right: 12, top: -8, bottom: 28 },
+		melee: {
+			health: 250,
+			damage: 15,
+			attackTime: 1,
+			/** Between the two positions, so that the bodies just touch. */
+			range: 36,
+		},
+		ranged: {
+			health: 150,
+			damage: 20,
+			attackTime: 1.2,
+			range: 250,
+		},
+	},
+	/** What a ranged minion shoots. */
+	orb: {
+		speed: 300,
+		startDistance: 16,
+	},
 } as const;
