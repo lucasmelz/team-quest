@@ -119,7 +119,7 @@ const input = (moveX: number, moveY: number): HeroInput => ({
 	moveX: Math.sign(moveX) as HeroInput["moveX"],
 	moveY: Math.sign(moveY) as HeroInput["moveY"],
 	aim: 0,
-	buttons: { attack: false },
+	buttons: { attack: false, q: false, e: false },
 });
 
 /** Drives a Hero through some points like a player would, and times it. */

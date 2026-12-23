@@ -14,7 +14,7 @@ export type Fighter = HeroState | MinionState | BuildingState;
 export const isBuilding = (fighter: Fighter): fighter is BuildingState =>
 	"ground" in fighter;
 
-const radians = (degrees: number) => (degrees * Math.PI) / 180;
+export const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
 /**
  * Where something stands. Positions are at chest height, but walls and bases
@@ -107,8 +107,21 @@ export const swingTargets = (
 	});
 };
 
+/** Everyone on the other side within some distance of a place. */
+export const areaTargets = (
+	centre: Point,
+	radius: number,
+	team: Team,
+	fighters: readonly Fighter[],
+) =>
+	fighters.filter((fighter) => {
+		if (!isEnemy(fighter, team)) return false;
+		const { x, y } = aimPoint(fighter, centre);
+		return Math.hypot(x - centre.x, y - centre.y) <= radius;
+	});
+
 /** How far along a line an area begins, or Infinity if the line misses it. */
-const distanceToArea = (from: Point, angle: number, area: Box) => {
+export const distanceToArea = (from: Point, angle: number, area: Box) => {
 	let enters = 0;
 	let leaves = Infinity;
 	for (const [start, direction, near, far] of [

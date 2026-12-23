@@ -6,6 +6,7 @@ import {
 	isBuilding,
 	isEnemy,
 } from "./combat";
+import { hasEffect, nextEffects, speedFactor } from "./effects";
 import { type Route, createRoute } from "./route";
 import type { MinionKind, MinionState, Team } from "./state";
 import { STEPS_PER_SECOND } from "./time";
@@ -116,9 +117,13 @@ export const createMinionRules = (grid: TileGrid, lane: readonly Point[]) => {
 		return wayBack(minion) ?? minion;
 	};
 
-	const walkTo = (minion: MinionState, place: Point): MinionState => {
+	const walkTo = (
+		minion: MinionState,
+		place: Point,
+		speed: number,
+	): MinionState => {
 		const distance = distanceTo(minion, place);
-		const stride = Math.min(rules.speed / STEPS_PER_SECOND, distance);
+		const stride = Math.min(speed / STEPS_PER_SECOND, distance);
 		// So close that it has arrived, give or take the rounding.
 		if (stride < 0.01) return { ...minion, moving: false };
 		const aim = angleTo(minion, place);
@@ -176,6 +181,7 @@ export const createMinionRules = (grid: TileGrid, lane: readonly Point[]) => {
 							strength,
 							health: minionMaxHealth({ kind, strength }),
 							cooldown: 0,
+							effects: [],
 						};
 					});
 			});
@@ -191,16 +197,19 @@ export const createMinionRules = (grid: TileGrid, lane: readonly Point[]) => {
 			fighters: readonly Fighter[],
 		): { minion: MinionState; target: Fighter | null } => {
 			const cooldown = Math.max(minion.cooldown - 1, 0);
+			const next = { ...minion, cooldown, effects: nextEffects(minion) };
+			if (hasEffect(minion, "stun")) {
+				return { minion: { ...next, moving: false }, target: null };
+			}
 			const target = chooseTarget(minion, fighters);
 			if (!target?.inRange) {
 				const place = target?.place ?? placeToGo(minion);
-				return { minion: walkTo({ ...minion, cooldown }, place), target: null };
+				const speed = rules.speed * speedFactor(minion);
+				return { minion: walkTo(next, place, speed), target: null };
 			}
 			const aim = angleTo(minion, target.place);
-			const standing = { ...minion, aim, moving: false };
-			if (cooldown > 0) {
-				return { minion: { ...standing, cooldown }, target: null };
-			}
+			const standing = { ...next, aim, moving: false };
+			if (cooldown > 0) return { minion: standing, target: null };
 			return {
 				minion: { ...standing, cooldown: minionAttackSteps(minion.kind) },
 				target: target.fighter,

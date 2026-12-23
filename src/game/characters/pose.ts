@@ -1,3 +1,4 @@
+import { dashSteps } from "../../sim/abilities";
 import { HIT_STEPS, STEPS_PER_SECOND, attackSteps } from "../../sim/simulation";
 import type { HeroClass, HeroState } from "../../sim/state";
 import {
@@ -84,6 +85,14 @@ const attackFrame = (heroClass: HeroClass, elapsed: number) => {
 				after,
 				(elapsed - HIT_STEPS) / (attackSteps(heroClass) - HIT_STEPS),
 			);
+};
+
+/** How far a rolling Hero has turned. A Roll is one full turn, head first. */
+export const rollAngle = ({ dash }: Pick<HeroState, "dash">) => {
+	if (dash?.ability !== "roll") return 0;
+	// There is no dash any more after the last step, so it is done one earlier.
+	const done = Math.min(dash.elapsed / (dashSteps("roll") - 1), 1);
+	return done * Math.PI * 2 * (Math.cos(dash.angle) < 0 ? -1 : 1);
 };
 
 /** `seconds` is how long the Hero has been walking or standing this way. */

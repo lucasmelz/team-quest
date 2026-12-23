@@ -59,10 +59,10 @@ const input = (changes: Partial<HeroInput> = {}): HeroInput => ({
 	moveX: 0,
 	moveY: 0,
 	aim: 0,
-	buttons: { attack: false },
+	buttons: { attack: false, q: false, e: false },
 	...changes,
 });
-const attack = (aim = 0) => input({ aim, buttons: { attack: true } });
+const attack = (aim = 0) => input({ aim, buttons: { attack: true, q: false, e: false } });
 
 const start = (
 	simulation: Simulation,
@@ -133,7 +133,11 @@ const erraticInputs = (seed: number, steps: number): HeroInput[] => {
 		return {
 			...current,
 			aim: (nextRandom(generator) * 2 - 1) * Math.PI,
-			buttons: { attack: nextRandom(generator) < 0.2 },
+			buttons: {
+				attack: nextRandom(generator) < 0.2,
+				q: nextRandom(generator) < 0.05,
+				e: nextRandom(generator) < 0.05,
+			},
 		};
 	});
 };

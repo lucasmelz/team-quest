@@ -35,6 +35,10 @@ export const balance = {
 		range: 70,
 		/** How wide a swing is, with the aim in the middle. */
 		arc: 100,
+		/** Dashes at the first enemy Hero in the way, and stuns that Hero. */
+		charge: { distance: 160, time: 0.25, damage: 60, stun: 0.75, cooldown: 8 },
+		/** `reduction` is the part of all damage that the Knight doesn't take. */
+		guard: { reduction: 0.6, time: 2, cooldown: 12 },
 	},
 	archer: {
 		health: 450,
@@ -42,6 +46,9 @@ export const balance = {
 		attackTime: 1,
 		/** How far an arrow flies, from the Archer's position. */
 		range: 350,
+		/** `arc` is from the first arrow to the last, with the aim in the middle. */
+		volley: { arrows: 5, arc: 40, damage: 30, cooldown: 8 },
+		roll: { distance: 140, time: 0.25, cooldown: 7 },
 	},
 	mage: {
 		health: 400,
@@ -49,6 +56,10 @@ export const balance = {
 		attackTime: 1.1,
 		/** How far a magic bolt flies, from the Mage's position. */
 		range: 280,
+		/** Explodes at the end of its way. `radius` is how far that reaches. */
+		fireball: { damage: 110, range: 350, radius: 80, cooldown: 8 },
+		/** `slow` is the part of their speed that enemies around the Mage lose. */
+		frost: { damage: 30, slow: 0.4, time: 2, radius: 140, cooldown: 12 },
 	},
 	arrow: {
 		speed: 400,
@@ -58,6 +69,10 @@ export const balance = {
 	bolt: {
 		speed: 400,
 		/** How far from the Mage a bolt appears. */
+		startDistance: 32,
+	},
+	fireball: {
+		speed: 400,
 		startDistance: 32,
 	},
 	wave: {

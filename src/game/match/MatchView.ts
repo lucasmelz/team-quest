@@ -3,6 +3,7 @@ import { STEPS_PER_SECOND } from "../../sim/simulation";
 import type {
 	BuildingState,
 	HeroState,
+	MatchEvent,
 	MatchState,
 	MinionState,
 	ShotState,
@@ -11,9 +12,11 @@ import { BuildingView } from "../buildings/BuildingView";
 import { CharacterView } from "../characters/CharacterView";
 import type { GearList } from "../characters/gear";
 import { MinionView } from "../minions/MinionView";
+import { showExplosion, showFrost } from "./EffectsView";
 import { teamColors } from "./teamColors";
 
 const ORB_RADIUS = 4;
+const FIREBALL_RADIUS = 9;
 
 /** Removes and forgets everything whose id is no longer in the match. */
 const removeMissing = (
@@ -30,7 +33,7 @@ const removeMissing = (
 
 type ShotView = Phaser.GameObjects.Image | Phaser.GameObjects.Arc;
 
-/** What Heroes shoot. Both face right, so they only need turning to fly. */
+/** Shots with a picture of their own. Both face right, so they only need turning to fly. */
 const SHOT_TEXTURES = {
 	arrow: "arrow-projectile",
 	bolt: "bolt-projectile",
@@ -74,6 +77,19 @@ export class MatchView {
 		removeMissing(this.shots, state.shots);
 	}
 
+	/** Shows what happened in the step that ended in `state`, once. */
+	play(events: readonly MatchEvent[], state: MatchState) {
+		for (const event of events) {
+			if (event.type === "fireball-exploded") {
+				showExplosion(this.scene, this.shotLayer, event);
+			}
+			if (event.type === "ability-used" && event.ability === "frost") {
+				const mage = state.heroes.find(({ id }) => id === event.heroId);
+				if (mage) showFrost(this.scene, this.groundLayer, mage);
+			}
+		}
+	}
+
 	/** Keeps the camera on a Hero. */
 	follow(camera: Phaser.Cameras.Scene2D.Camera, heroId: number) {
 		camera.startFollow(this.characterOf(heroId).container, true);
@@ -83,6 +99,7 @@ export class MatchView {
 		let character = this.characters.get(id);
 		if (!character) {
 			character = new CharacterView(this.scene, {
+				ground: this.groundLayer,
 				characters: this.characterLayer,
 				healthBars: this.healthBarLayer,
 			});
@@ -95,6 +112,7 @@ export class MatchView {
 		let minion = this.minions.get(id);
 		if (!minion) {
 			minion = new MinionView(this.scene, team, kind, {
+				ground: this.groundLayer,
 				characters: this.characterLayer,
 				healthBars: this.healthBarLayer,
 			});
@@ -120,15 +138,27 @@ export class MatchView {
 	private shotOf({ id, kind, team }: ShotState) {
 		let shot = this.shots.get(id);
 		if (!shot) {
-			shot =
-				kind === "orb"
-					? new Phaser.GameObjects.Arc(this.scene, 0, 0, ORB_RADIUS)
-							.setFillStyle(teamColors[team])
-							.setStrokeStyle(1.5, 0xffffff)
-					: this.scene.make.image({ key: SHOT_TEXTURES[kind] }, false);
+			shot = this.createShot(kind, team);
 			this.shotLayer.add(shot);
 			this.shots.set(id, shot);
 		}
 		return shot;
+	}
+
+	private createShot(kind: ShotState["kind"], team: ShotState["team"]): ShotView {
+		const ball = (radius: number) =>
+			new Phaser.GameObjects.Arc(this.scene, 0, 0, radius);
+		switch (kind) {
+			case "orb":
+				return ball(ORB_RADIUS)
+					.setFillStyle(teamColors[team])
+					.setStrokeStyle(1.5, 0xffffff);
+			case "fireball":
+				return ball(FIREBALL_RADIUS)
+					.setFillStyle(0xfef08a)
+					.setStrokeStyle(5, 0xf97316);
+			default:
+				return this.scene.make.image({ key: SHOT_TEXTURES[kind] }, false);
+		}
 	}
 }

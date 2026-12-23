@@ -82,6 +82,7 @@ const minion = (
 	strength: 1,
 	health: minionMaxHealth({ kind: "melee", strength: 1 }),
 	cooldown: 0,
+	effects: [],
 	...changes,
 });
 
@@ -122,7 +123,7 @@ const attack = (aim = 0): HeroInput => ({
 	moveX: 0,
 	moveY: 0,
 	aim,
-	buttons: { attack: true },
+	buttons: { attack: true, q: false, e: false },
 });
 
 const buildingOf = (state: MatchState, team: Team, kind: BuildingKind) => {
@@ -169,7 +170,7 @@ describe("buildings", () => {
 			health: { blue: { tower: health } },
 		});
 		const { state: after } = run(state, seconds(1), {
-			[BLUE]: { ...attack(), moveX: 1, buttons: { attack: false } },
+			[BLUE]: { ...attack(), moveX: 1, buttons: { attack: false, q: false, e: false } },
 		});
 
 		// The Tower begins at 448 px, and a Hero's body is 16 px to each side.

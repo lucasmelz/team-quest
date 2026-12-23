@@ -1,3 +1,9 @@
+import {
+	ABILITY_KEYS,
+	abilitiesOf,
+	cooldownSteps,
+	moveDash,
+} from "./abilities";
 import { balance } from "./balance";
 import {
 	type BuildingPlaces,
@@ -7,12 +13,30 @@ import {
 	placeBuildings,
 	withBuildings,
 } from "./buildings";
-import { type Fighter, flyShot, isInBase, swingTargets } from "./combat";
+import {
+	type Fighter,
+	areaTargets,
+	flyShot,
+	isInBase,
+	radians,
+	swingTargets,
+} from "./combat";
+import {
+	damageFactor,
+	damageReduction,
+	hasEffect,
+	nextEffects,
+	slow,
+	speedFactor,
+	stun,
+} from "./effects";
 import { createMinionRules, isWaveStep, minionDamage } from "./minions";
 import { nextRandom } from "./random";
 import { resultOf } from "./result";
 import type {
+	Ability,
 	BuildingState,
+	Effect,
 	HeroClass,
 	HeroInput,
 	HeroInputs,
@@ -96,6 +120,7 @@ const SHOTS: Record<
 > = {
 	arrow: { ...balance.arrow, range: balance.archer.range },
 	bolt: { ...balance.bolt, range: balance.mage.range },
+	fireball: { ...balance.fireball, range: balance.mage.fireball.range },
 	orb: { ...balance.orb, range: balance.minion.ranged.range },
 };
 
@@ -123,13 +148,117 @@ const nextAttack = (hero: HeroState, input: HeroInput): HeroState["attack"] => {
 	if (hero.attack && elapsed < attackSteps(hero.heroClass)) {
 		return { ...hero.attack, elapsed };
 	}
-	return input.buttons.attack ? { elapsed: 0, aim: input.aim } : null;
+	return input.buttons.attack
+		? { elapsed: 0, aim: input.aim, ability: null }
+		: null;
+};
+
+const nextCooldowns = ({ cooldowns }: HeroState): HeroState["cooldowns"] => ({
+	q: Math.max(cooldowns.q - 1, 0),
+	e: Math.max(cooldowns.e - 1, 0),
+});
+
+/** What a Hero did in a step, for what comes after everyone has moved. */
+type HeroAct = {
+	hero: HeroState;
+	used: readonly Ability[];
+	/** The enemy Hero that its Charge ran into. */
+	reached: number | null;
+};
+
+/**
+ * What a living Hero does in one step. `heroes` is everyone as they were before
+ * it.
+ */
+const actHero = (
+	grid: TileGrid,
+	hero: HeroState,
+	input: HeroInput,
+	heroes: readonly HeroState[],
+): HeroAct => {
+	const cooldowns = nextCooldowns(hero);
+	const effects = nextEffects(hero);
+	if (hasEffect(hero, "stun")) {
+		const stunned = { moving: false, attack: null, dash: null };
+		return {
+			hero: { ...hero, ...stunned, cooldowns, effects },
+			used: [],
+			reached: null,
+		};
+	}
+
+	// No two abilities of a class get in each other's way, so it can use both.
+	const keys = ABILITY_KEYS.filter(
+		(key) => input.buttons[key] && cooldowns[key] === 0,
+	);
+	const used = keys.map((key) => abilitiesOf[hero.heroClass][key]);
+	const { aim, moveX, moveY } = input;
+	let attack = nextAttack(hero, input);
+	let { dash } = hero;
+	const gained: Effect[] = [];
+	for (const ability of used) {
+		switch (ability) {
+			case "charge":
+				dash = { ability, angle: aim, elapsed: 0 };
+				break;
+			case "roll": {
+				const walking = moveX !== 0 || moveY !== 0;
+				const angle = walking ? Math.atan2(moveY, moveX) : aim;
+				dash = { ability, angle, elapsed: 0 };
+				break;
+			}
+			case "volley":
+			case "fireball":
+				attack = { elapsed: 0, aim, ability };
+				break;
+			case "guard": {
+				const { reduction, time } = balance.knight.guard;
+				gained.push(damageReduction(reduction, time));
+				break;
+			}
+			case "frost":
+				// It only does something to others.
+				break;
+		}
+	}
+
+	const speed =
+		balance.hero.speed *
+		(attack ? balance.hero.attackingSpeed : 1) *
+		speedFactor(hero);
+	const { reached, ...moved } = dash
+		? moveDash(grid, hero, dash, heroes)
+		: { ...moveHero(grid, hero, input, speed), dash: null, reached: null };
+	return {
+		hero: {
+			...hero,
+			...moved,
+			moving: dash !== null || moveX !== 0 || moveY !== 0,
+			aim,
+			attack,
+			cooldowns: {
+				...cooldowns,
+				...Object.fromEntries(
+					keys.map((key) => [
+						key,
+						cooldownSteps(abilitiesOf[hero.heroClass][key]),
+					]),
+				),
+			},
+			effects: [...effects, ...gained],
+		},
+		used,
+		reached,
+	};
 };
 
 type Hit = {
 	targetId: number;
 	attackerId: number;
+	/** Before anything that the target has against damage. */
 	damage: number;
+	/** What else it does to a Hero or minion who survives it. */
+	effect?: Effect;
 	/** The health it really took, which is less if there was less left. */
 	lost?: number;
 };
@@ -138,17 +267,31 @@ type Hit = {
  * What a step's hits leave of a fighter's health, and which of them were taken.
  * If they were too many, the last one taken is the one that killed.
  */
-const takeHits = ({ id, health }: Fighter, hits: readonly Hit[]) => {
+const takeHits = (fighter: Fighter, hits: readonly Hit[]) => {
+	const { id } = fighter;
+	let { health } = fighter;
+	const factor = "effects" in fighter ? damageFactor(fighter) : 1;
+	/** With the damage that is left after the target's own reduction. */
 	const taken: Hit[] = [];
 	for (const hit of hits) {
 		if (health <= 0) break;
 		if (hit.targetId !== id) continue;
-		hit.lost = Math.min(hit.damage, health);
-		taken.push(hit);
-		health -= hit.damage;
+		const damage = hit.damage * factor;
+		hit.lost = Math.min(damage, health);
+		taken.push({ ...hit, damage });
+		health -= damage;
 	}
 	return { health: Math.max(health, 0), taken };
 };
+
+/** A fighter's effects, with those of the hits it took. */
+const withEffectsOf = (
+	{ effects }: HeroState | MinionState,
+	taken: readonly Hit[],
+): readonly Effect[] => [
+	...effects,
+	...taken.flatMap(({ effect }) => effect ?? []),
+];
 
 /** Adds what happened in a step to a Hero's kills, deaths and damage. */
 const withScore = (
@@ -210,6 +353,8 @@ export const createSimulation = ({
 				...hero,
 				moving: false,
 				attack: null,
+				dash: null,
+				effects: [],
 				health: 0,
 				death: { elapsed: 0, duration: respawnSteps(step) },
 			};
@@ -219,7 +364,7 @@ export const createSimulation = ({
 			const healed = (full * balance.hero.healing) / STEPS_PER_SECOND;
 			health = Math.min(health + healed, full);
 		}
-		return { ...hero, health };
+		return { ...hero, health, effects: withEffectsOf(hero, taken) };
 	};
 
 	/** The minion after the hits of one step, or nothing if it died. */
@@ -233,7 +378,9 @@ export const createSimulation = ({
 			events.push({ type: "minion-hit", minionId: minion.id, attackerId, damage });
 		}
 		const last = taken.at(-1);
-		if (health > 0 || !last) return [{ ...minion, health }];
+		if (health > 0 || !last) {
+			return [{ ...minion, health, effects: withEffectsOf(minion, taken) }];
+		}
 		events.push({
 			type: "minion-died",
 			minionId: minion.id,
@@ -279,6 +426,9 @@ export const createSimulation = ({
 				moving: false,
 				aim: DOWN,
 				attack: null,
+				dash: null,
+				cooldowns: { q: 0, e: 0 },
+				effects: [],
 				health: maxHealth(heroClass),
 				death: null,
 				kills: 0,
@@ -304,36 +454,38 @@ export const createSimulation = ({
 
 			// First everyone moves, so the order of the Heroes makes no difference.
 			// Minions go by where the others were before the step, for that reason.
-			const heroes = state.heroes.map((hero): HeroState => {
+			const heroActs = state.heroes.map((hero): HeroAct => {
 				if (hero.death) {
+					const waiting = { ...hero, cooldowns: nextCooldowns(hero) };
 					const elapsed = hero.death.elapsed + 1;
-					if (elapsed < hero.death.duration) {
-						return { ...hero, death: { ...hero.death, elapsed } };
-					}
-					events.push({ type: "hero-respawned", heroId: hero.id });
-					return respawn(hero, state.heroes);
+					const isBack = elapsed >= hero.death.duration;
+					if (isBack) events.push({ type: "hero-respawned", heroId: hero.id });
+					return {
+						hero: isBack
+							? respawn(waiting, state.heroes)
+							: { ...waiting, death: { ...hero.death, elapsed } },
+						used: [],
+						reached: null,
+					};
 				}
 
 				const input: HeroInput = inputs[hero.id] ?? {
 					moveX: 0,
 					moveY: 0,
 					aim: hero.aim,
-					buttons: { attack: false },
+					buttons: { attack: false, q: false, e: false },
 				};
-				const attack = nextAttack(hero, input);
-				if (attack?.elapsed === 0) {
+				const act = actHero(grid, hero, input, state.heroes);
+				const { attack } = act.hero;
+				if (attack?.elapsed === 0 && !attack.ability) {
 					events.push({ type: "attack-started", heroId: hero.id });
 				}
-				const speed =
-					balance.hero.speed * (attack ? balance.hero.attackingSpeed : 1);
-				return {
-					...hero,
-					...moveHero(grid, hero, input, speed),
-					moving: input.moveX !== 0 || input.moveY !== 0,
-					aim: input.aim,
-					attack,
-				};
+				for (const ability of act.used) {
+					events.push({ type: "ability-used", heroId: hero.id, ability });
+				}
+				return act;
 			});
+			const heroes = heroActs.map(({ hero }) => hero);
 
 			const open = state.buildings.filter(
 				(building) => !isProtected(building, state.buildings),
@@ -362,8 +514,16 @@ export const createSimulation = ({
 				const { range } = SHOTS[shot.kind];
 				const flight = flyShot(grid, fighters, shot, distance, range);
 				if (!flight.ended) shots.push(flight.shot);
-				if (flight.hit) {
-					const { attackerId, damage } = shot;
+				const { attackerId, damage } = shot;
+				if (shot.kind === "fireball" && flight.ended) {
+					const { x, y } = flight.shot;
+					const shotId = shot.id;
+					events.push({ type: "fireball-exploded", attackerId, shotId, x, y });
+					const { radius } = balance.mage.fireball;
+					for (const { id } of areaTargets({ x, y }, radius, shot.team, fighters)) {
+						hits.push({ targetId: id, attackerId, damage });
+					}
+				} else if (flight.hit) {
 					hits.push({ targetId: flight.hit.id, attackerId, damage });
 				}
 			};
@@ -383,13 +543,38 @@ export const createSimulation = ({
 			for (const shot of state.shots) {
 				fly(shot, SHOTS[shot.kind].speed / STEPS_PER_SECOND);
 			}
-			for (const hero of heroes) {
+			for (const { hero, used, reached } of heroActs) {
+				const attackerId = hero.id;
+				if (reached !== null) {
+					const { damage, stun: time } = balance.knight.charge;
+					hits.push({ targetId: reached, attackerId, damage, effect: stun(time) });
+				}
+				if (used.includes("frost")) {
+					const { damage, radius, slow: amount, time } = balance.mage.frost;
+					for (const { id } of areaTargets(hero, radius, hero.team, fighters)) {
+						const effect = slow(amount, time);
+						hits.push({ targetId: id, attackerId, damage, effect });
+					}
+				}
+
 				if (hero.attack?.elapsed !== HIT_STEPS) continue;
-				const { aim } = hero.attack;
+				const { aim, ability } = hero.attack;
+				if (ability === "volley") {
+					const { arrows, arc, damage } = balance.archer.volley;
+					for (let arrow = 0; arrow < arrows; arrow++) {
+						const side = arrow / (arrows - 1) - 0.5;
+						shoot("arrow", hero, aim + radians(arc * side), damage);
+					}
+					continue;
+				}
+				if (ability === "fireball") {
+					shoot("fireball", hero, aim, balance.mage.fireball.damage);
+					continue;
+				}
 				if (hero.heroClass === "knight") {
 					for (const { id } of swingTargets(hero, aim, fighters)) {
 						const { damage } = balance.knight;
-						hits.push({ targetId: id, attackerId: hero.id, damage });
+						hits.push({ targetId: id, attackerId, damage });
 					}
 					continue;
 				}

@@ -22,6 +22,12 @@ export const blendStates = (
 		return { ...attack, elapsed: mix(start, attack.elapsed) };
 	};
 
+	const mixDash = (before: HeroState | undefined, { dash }: HeroState) =>
+		dash && {
+			...dash,
+			elapsed: mix(before?.dash?.elapsed ?? 0, dash.elapsed),
+		};
+
 	return {
 		...to,
 		step: mix(from.step, to.step),
@@ -33,6 +39,7 @@ export const blendStates = (
 				x: mix(before?.x ?? hero.x, hero.x),
 				y: mix(before?.y ?? hero.y, hero.y),
 				attack: mixAttack(before, hero),
+				dash: mixDash(before, hero),
 			};
 		}),
 		minions: to.minions.map((minion) => {

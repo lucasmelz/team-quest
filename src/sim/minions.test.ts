@@ -85,6 +85,7 @@ const minion = (changes: Partial<MinionState> & { id: number }): MinionState => 
 		laneOffset: 0,
 		health: minionMaxHealth({ kind, strength }),
 		cooldown: 0,
+		effects: [],
 		...changes,
 		kind,
 		strength,
@@ -104,7 +105,7 @@ const attack = (aim = 0): HeroInput => ({
 	moveX: 0,
 	moveY: 0,
 	aim,
-	buttons: { attack: true },
+	buttons: { attack: true, q: false, e: false },
 });
 
 const minionOf = (state: MatchState, id: number) => {
@@ -422,7 +423,7 @@ describe("a minion's attack", () => {
 		expect(minionOf(shot.state, 1).x).toBe(640);
 		expect(hitsIn(run(shot.state, seconds(1)).events)).toEqual([[HERO, 1, 20]]);
 
-		const down: HeroInput = { ...attack(), moveY: 1, buttons: { attack: false } };
+		const down: HeroInput = { ...attack(), moveY: 1, buttons: { attack: false, q: false, e: false } };
 		const dodged = run(shot.state, seconds(1), { [HERO]: down });
 		expect(hitsIn(dodged.events)).toEqual([]);
 	});

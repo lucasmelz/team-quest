@@ -5,6 +5,7 @@ import {
 	enemyInputs,
 	placeEnemies,
 } from "../src/game/scenes/practiceEnemies.ts";
+import { balance } from "../src/sim/balance.ts";
 import {
 	STEPS_PER_SECOND,
 	createSimulation,
@@ -51,7 +52,7 @@ const practise = (
 			moveX: 0,
 			moveY: 0,
 			aim: 0,
-			buttons: { attack: false },
+			buttons: { attack: false, q: false, e: false },
 			...play(playerOf(), step),
 		};
 		const result = simulation.step(state, {
@@ -91,13 +92,32 @@ describe("practice enemies", () => {
 			moveX: x < target.x - 45 ? 1 : 0,
 			moveY: y < target.y - 5 ? 1 : 0,
 			aim: Math.atan2(target.y - y, target.x - x),
-			buttons: { attack: true },
+			buttons: { attack: true, q: false, e: false },
 		}));
 
 		expect(events).toContainEqual({
 			type: "hero-died",
 			heroId: target.id,
 			killerId: PLAYER,
+		});
+	});
+
+	it("stun a player who stands in the way of the one that charges", () => {
+		const { events } = practise("knight", 12, ({ x, y }) => ({
+			moveX: x < 400 ? 1 : 0,
+			moveY: y < 970 ? 1 : 0,
+		}));
+
+		expect(events).toContainEqual({
+			type: "hero-hit",
+			heroId: PLAYER,
+			attackerId: 103,
+			damage: balance.knight.charge.damage,
+		});
+		expect(events).toContainEqual({
+			type: "ability-used",
+			heroId: 103,
+			ability: "charge",
 		});
 	});
 
@@ -163,7 +183,7 @@ describe("arrows on the map", () => {
 				moveX: 0,
 				moveY: 0,
 				aim,
-				buttons: { attack: step === 0 },
+				buttons: { attack: step === 0, q: false, e: false },
 			};
 			state = simulation.step(state, { [PLAYER]: input }).state;
 			furthest = Math.max(furthest, state.shots[0]?.travelled ?? 0);

@@ -2,6 +2,27 @@ import type { Rect } from "./tileGrid";
 
 export type HeroClass = "knight" | "archer" | "mage";
 
+/** Moves a Hero quickly in a straight line. */
+export type DashAbility = "charge" | "roll";
+/** Takes the place of an attack, with the same wait before it shoots. */
+export type ShotAbility = "volley" | "fireball";
+export type Ability = DashAbility | ShotAbility | "guard" | "frost";
+/** Each class has one ability on each of these. */
+export type AbilityKey = "q" | "e";
+
+/**
+ * Something that a Hero or minion suffers or enjoys for a while. `remaining` is
+ * in steps, and always more than 0. `amount` is the part that is taken off, from
+ * 0 to 1. See `effects.ts` for how several of them work together.
+ */
+export type Effect =
+	/** Can't move, attack or use abilities. */
+	| { kind: "stun"; remaining: number }
+	/** Walks more slowly. Dashes are as fast as ever. */
+	| { kind: "slow"; amount: number; remaining: number }
+	/** Takes less damage. */
+	| { kind: "damage-reduction"; amount: number; remaining: number };
+
 /** Blue starts on the left of the map, Red on the right. */
 export type Team = "blue" | "red";
 
@@ -13,7 +34,7 @@ export type HeroInput = {
 	moveY: -1 | 0 | 1;
 	/** In radians: 0 is right, and a quarter turn (π/2) is down. */
 	aim: number;
-	buttons: { attack: boolean };
+	buttons: { attack: boolean } & Record<AbilityKey, boolean>;
 };
 
 /** Inputs by Hero id. A Hero without one stands still. */
@@ -29,8 +50,16 @@ export type HeroState = {
 	/** Trying to walk, even if a wall is in the way. */
 	moving: boolean;
 	aim: number;
-	/** `elapsed` is in steps. `aim` stays as it was when the attack began. */
-	attack: { elapsed: number; aim: number } | null;
+	/**
+	 * `elapsed` is in steps. `aim` stays as it was when the attack began.
+	 * `ability` is what it shoots instead of a plain attack, if anything.
+	 */
+	attack: { elapsed: number; aim: number; ability: ShotAbility | null } | null;
+	/** `elapsed` is in steps, and `angle` in radians. */
+	dash: { ability: DashAbility; angle: number; elapsed: number } | null;
+	/** Steps until it can use each ability again. They go on after death. */
+	cooldowns: Readonly<Record<AbilityKey, number>>;
+	effects: readonly Effect[];
 	/** Not always a whole number. It is 0 only for a dead Hero. */
 	health: number;
 	/** Both are in steps. The Hero respawns when `elapsed` reaches `duration`. */
@@ -63,6 +92,7 @@ export type MinionState = {
 	health: number;
 	/** Steps until it can attack again. */
 	cooldown: number;
+	effects: readonly Effect[];
 };
 
 export type BuildingKind = "tower" | "core";
@@ -97,10 +127,13 @@ export type MatchResult = {
 	| { winner: null; decidedBy: null }
 );
 
-/** An Archer shoots arrows, a Mage magic bolts and a ranged minion orbs. */
-export type ShotKind = "arrow" | "bolt" | "orb";
+/**
+ * An Archer shoots arrows, a Mage magic bolts and fireballs, and a ranged minion
+ * orbs.
+ */
+export type ShotKind = "arrow" | "bolt" | "fireball" | "orb";
 
-/** An arrow, bolt or orb in flight. */
+/** Anything shot, while it is in flight. */
 export type ShotState = {
 	id: number;
 	kind: ShotKind;
@@ -140,7 +173,16 @@ export type MatchState = {
  */
 export type MatchEvent =
 	| { type: "attack-started"; heroId: number }
+	| { type: "ability-used"; heroId: number; ability: Ability }
 	| { type: "shot-fired"; attackerId: number; shotId: number }
+	/** At the place where a fireball ended, whether or not it hit anyone. */
+	| {
+			type: "fireball-exploded";
+			attackerId: number;
+			shotId: number;
+			x: number;
+			y: number;
+	  }
 	| { type: "hero-hit"; heroId: number; attackerId: number; damage: number }
 	| { type: "hero-died"; heroId: number; killerId: number }
 	| { type: "hero-respawned"; heroId: number }
