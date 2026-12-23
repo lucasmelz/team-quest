@@ -1,10 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import {
-	characterSheets,
-	facings,
-} from "../src/game/characters/animations.ts";
+import { characterSheets } from "../src/game/characters/animations.ts";
 
 const assets = join(import.meta.dirname, "..", "public", "assets");
 
@@ -16,10 +13,10 @@ const pngSize = (path: string) => {
 
 it.each(characterSheets.map((sheet) => [sheet.key, sheet] as const))(
 	"%s has the size that its animations expect",
-	(key, { columns, frameSize }) => {
+	(key, { columns, rows, frameSize }) => {
 		expect(pngSize(join(assets, `${key}.png`))).toEqual({
 			width: columns * frameSize,
-			height: facings.length * frameSize,
+			height: rows * frameSize,
 		});
 	},
 );

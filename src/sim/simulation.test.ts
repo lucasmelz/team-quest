@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { balance } from "./balance";
 import { nextRandom } from "./random";
 import {
+	type MatchMap,
+	type MatchSetup,
 	STEPS_PER_SECOND,
 	type Simulation,
-	attackSteps,
-	createSimulation,
+	createSimulation as createSimulationWithTeams,
 } from "./simulation";
 import type {
 	HeroClass,
@@ -14,9 +15,11 @@ import type {
 	MatchEvent,
 	MatchState,
 } from "./state";
-import type { TileGrid } from "./tileGrid";
+import { type TileGrid, distanceToWall } from "./tileGrid";
 
 const HERO = 0;
+const ENEMY = 1;
+const ALLY = 2;
 const { body } = balance.hero;
 
 /** A map drawn with `#` for walls and `.` for open ground, in 32 px tiles. */
@@ -28,6 +31,28 @@ const drawMap = (...rows: string[]): TileGrid => ({
 });
 
 const openField = drawMap(...Array.from({ length: 40 }, () => ".".repeat(40)));
+
+/** Bases in the corners of the open field, away from where the tests fight. */
+const teams: MatchMap["teams"] = {
+	blue: {
+		base: { x: 0, y: 0, width: 200, height: 200 },
+		spawns: [
+			{ x: 100, y: 40 },
+			{ x: 100, y: 80 },
+			{ x: 100, y: 120 },
+		],
+	},
+	red: {
+		base: { x: 1080, y: 1080, width: 200, height: 200 },
+		spawns: [
+			{ x: 1180, y: 1100 },
+			{ x: 1180, y: 1140 },
+			{ x: 1180, y: 1180 },
+		],
+	},
+};
+const createSimulation = ({ grid }: { grid: TileGrid }) =>
+	createSimulationWithTeams({ grid, teams });
 
 const input = (changes: Partial<HeroInput> = {}): HeroInput => ({
 	moveX: 0,
@@ -60,8 +85,8 @@ const run = (
 	return { state, events };
 };
 
-const heroOf = (state: MatchState) => {
-	const hero = state.heroes.find(({ id }) => id === HERO);
+const heroOf = (state: MatchState, heroId = HERO) => {
+	const hero = state.heroes.find(({ id }) => id === heroId);
 	if (!hero) throw new Error("the Hero is gone");
 	return hero;
 };
@@ -224,76 +249,438 @@ describe("map edges", () => {
 	});
 });
 
-describe("attacks", () => {
-	const middle = { x: 640, y: 640 };
+const MIDDLE = { x: 640, y: 640 };
 
-	it("send an Archer's arrow where they aimed, once the shot is drawn", () => {
-		const simulation = createSimulation({ grid: openField });
+/** A place some way from the middle of the field. */
+const away = (angle: number, distance: number) => ({
+	x: MIDDLE.x + Math.cos(angle) * distance,
+	y: MIDDLE.y + Math.sin(angle) * distance,
+});
+const degrees = (value: number) => (value * Math.PI) / 180;
+const seconds = (value: number) => Math.round(value * STEPS_PER_SECOND);
+
+/** The player's Hero in the middle of the field, with others around it. */
+const fight = (
+	heroClass: HeroClass,
+	others: readonly (Partial<MatchSetup["heroes"][number]> & { x: number; y: number })[],
+	grid = openField,
+) => {
+	const simulation = createSimulation({ grid });
+	const state = simulation.start({
+		seed: 1,
+		heroes: [
+			{ id: HERO, heroClass, team: "blue", ...MIDDLE },
+			...others.map((other) => ({
+				id: ENEMY,
+				heroClass: "knight" as const,
+				team: "red" as const,
+				...other,
+			})),
+		],
+	});
+	return {
+		state,
+		run: (from: MatchState, steps: number, inputs?: HeroInputs) =>
+			run(simulation, from, steps, inputs),
+	};
+};
+
+/** Attacks once with nobody moving, and says who lost how much health. */
+const attackOnce = (
+	heroClass: HeroClass,
+	others: Parameters<typeof fight>[1],
+	{ aim = 0, grid = openField } = {},
+) => {
+	const { state, run } = fight(heroClass, others, grid);
+	const clicked = run(state, 1, { [HERO]: attack(aim) });
+	const { events } = run(clicked.state, 2 * STEPS_PER_SECOND);
+	return events.flatMap((event) =>
+		event.type === "hero-hit" ? [[event.heroId, event.damage]] : [],
+	);
+};
+
+describe("attack timing", () => {
+	/** The steps, counted from the click, in which something happened. */
+	const stepsOf = (
+		heroClass: HeroClass,
+		type: MatchEvent["type"],
+		inputAt: (step: number) => HeroInput,
+		steps: number,
+	) => {
+		const { state: start, run } = fight(heroClass, [away(0, 60)]);
+		let state = start;
+		return Array.from({ length: steps }, (_, step) => step).filter((step) => {
+			const result = run(state, 1, { [HERO]: inputAt(step) });
+			state = result.state;
+			return result.events.some((event) => event.type === type);
+		});
+	};
+	const once = (step: number) => (step === 0 ? attack() : input());
+
+	it("hits or shoots once, about 0.25 s after the click", () => {
+		for (const [heroClass, type] of [
+			["knight", "hero-hit"],
+			["archer", "shot-fired"],
+		] as const) {
+			const steps = stepsOf(heroClass, type, once, 60);
+
+			expect(steps).toHaveLength(1);
+			expect((steps[0] ?? 0) / STEPS_PER_SECOND).toBeCloseTo(0.25, 1);
+		}
+	});
+
+	it("repeats at the class's pace while the button is held", () => {
+		expect(stepsOf("knight", "hero-hit", () => attack(), 90)).toEqual([
+			7,
+			7 + seconds(0.8),
+			7 + seconds(1.6),
+			7 + seconds(2.4),
+		]);
+		expect(stepsOf("archer", "shot-fired", () => attack(), 90)).toEqual([
+			7,
+			7 + seconds(1),
+			7 + seconds(2),
+		]);
+	});
+
+	it("is no faster with many clicks", () => {
+		const clicking = (step: number) => (step % 3 === 0 ? attack() : input());
+
+		expect(stepsOf("knight", "attack-started", clicking, 50)).toEqual([
+			0, 24, 48,
+		]);
+	});
+
+	it("aims where the Hero faced at the click", () => {
+		const { state, run } = fight("archer", []);
+		const clicked = run(state, 1, { [HERO]: attack(0.6) });
+		const turned = run(clicked.state, 10, { [HERO]: input({ aim: 3 }) });
+
+		expect(turned.state.shots).toMatchObject([{ heroId: HERO, angle: 0.6 }]);
+	});
+
+	it("slows the Hero down to 60% until the attack is over", () => {
+		const { state, run } = fight("archer", []);
+		const walking = { moveX: 1 } as const;
+		const slow = run(state, STEPS_PER_SECOND, {
+			[HERO]: { ...attack(), ...walking },
+		});
+		expect(heroOf(slow.state).x).toBeCloseTo(MIDDLE.x + 150 * 0.6);
+
+		const after = run(slow.state, STEPS_PER_SECOND, { [HERO]: input(walking) });
+		expect(heroOf(after.state).x).toBeCloseTo(MIDDLE.x + 150 * 0.6 + 150);
+	});
+});
+
+describe("a Knight's swing", () => {
+	it("takes 60 health from every enemy in reach", () => {
+		expect(
+			attackOnce("knight", [
+				{ id: 11, ...away(0, 30) },
+				{ id: 12, ...away(0.5, 60) },
+			]),
+		).toEqual([
+			[11, 60],
+			[12, 60],
+		]);
+	});
+
+	it("reaches 70 px", () => {
+		for (const aim of [0, 1, 2, -2]) {
+			expect(attackOnce("knight", [away(aim, 69.9)], { aim })).toHaveLength(1);
+			expect(attackOnce("knight", [away(aim, 70.1)], { aim })).toEqual([]);
+		}
+	});
+
+	it("covers 100° around the aim", () => {
+		// The last one aims across the line where angles jump from π to -π.
+		for (const aim of [0, 1, Math.PI]) {
+			for (const side of [-1, 1]) {
+				const at = (angle: number) => [away(aim + side * degrees(angle), 50)];
+
+				expect(attackOnce("knight", at(49), { aim })).toHaveLength(1);
+				expect(attackOnce("knight", at(51), { aim })).toEqual([]);
+			}
+		}
+	});
+
+	it("hits an enemy who stands in the same place", () => {
+		expect(attackOnce("knight", [MIDDLE])).toHaveLength(1);
+	});
+
+	it("does not hurt allies", () => {
+		expect(
+			attackOnce("knight", [{ id: ALLY, team: "blue", ...away(0, 30) }]),
+		).toEqual([]);
+	});
+});
+
+describe("an Archer's arrow", () => {
+	it("takes 50 health from the first enemy on its way, and no other", () => {
+		expect(
+			attackOnce("archer", [
+				{ id: 12, ...away(0, 250) },
+				{ id: 11, ...away(0, 150) },
+			]),
+		).toEqual([[11, 50]]);
+	});
+
+	it("hits enemies closer than where it appears", () => {
+		expect(attackOnce("archer", [away(0, 20)])).toEqual([[ENEMY, 50]]);
+		expect(attackOnce("archer", [MIDDLE])).toEqual([[ENEMY, 50]]);
+	});
+
+	it("flies straight, in the direction of the aim", () => {
+		const { state, run } = fight("archer", []);
 		const aim = 0.6;
-		const steps = attackSteps("archer");
-		const drawn = run(simulation, start(simulation, middle, "archer"), 1, {
-			[HERO]: attack(aim),
-		});
-		expect(drawn.events).toEqual([{ type: "attack-started", heroId: HERO }]);
+		const clicked = run(state, 1, { [HERO]: attack(aim) });
+		const distance = balance.arrow.startDistance + balance.arrow.speed / 2;
+		const flying = run(clicked.state, 7 + seconds(0.5)).state.shots;
 
-		// Turning away afterwards does not move the shot.
-		const turned = { [HERO]: input({ aim: 3 }) };
-		const waiting = run(simulation, drawn.state, steps - 1, turned);
-		expect(waiting.state.shots).toEqual([]);
-
-		const fired = run(simulation, waiting.state, 1, turned);
-		expect(fired.events).toEqual([
-			{ type: "shot-fired", heroId: HERO, shotId: 1 },
-		]);
-		expect(heroOf(fired.state).attack).toBeNull();
-
-		const flying = run(simulation, fired.state, STEPS_PER_SECOND).state.shots[0];
-		const distance = balance.arrow.startDistance + balance.arrow.speed;
-		expect(flying?.x).toBeCloseTo(middle.x + Math.cos(aim) * distance);
-		expect(flying?.y).toBeCloseTo(middle.y + Math.sin(aim) * distance);
+		expect(flying).toHaveLength(1);
+		expect(flying[0]?.x).toBeCloseTo(away(aim, distance).x);
+		expect(flying[0]?.y).toBeCloseTo(away(aim, distance).y);
 	});
 
-	it("ignore the button until the last one is over", () => {
-		const simulation = createSimulation({ grid: openField });
-		const steps = attackSteps("archer");
-		const { events } = run(
-			simulation,
-			start(simulation, middle, "archer"),
-			steps + 1,
-			{ [HERO]: attack() },
-		);
+	it("flies 350 px", () => {
+		const { left } = balance.hero.target;
 
-		expect(events.map(({ type }) => type)).toEqual([
-			"attack-started",
-			"shot-fired",
-			"attack-started",
-		]);
+		expect(attackOnce("archer", [away(0, 349 - left)])).toHaveLength(1);
+		expect(attackOnce("archer", [away(0, 351 - left)])).toEqual([]);
+
+		const { state, run } = fight("archer", []);
+		let now = run(state, 8, { [HERO]: attack() }).state;
+		let furthest = 0;
+		while (now.shots.length > 0) {
+			furthest = now.shots[0]?.x ?? 0;
+			now = run(now, 1).state;
+		}
+		const lastStep = balance.arrow.speed / STEPS_PER_SECOND;
+		expect(furthest).toBeLessThanOrEqual(MIDDLE.x + 350);
+		expect(furthest).toBeGreaterThanOrEqual(MIDDLE.x + 350 - lastStep);
 	});
 
-	it("end an arrow at its range", () => {
-		const simulation = createSimulation({ grid: openField });
-		const { state } = run(simulation, start(simulation, middle, "archer"), 1, {
+	it("misses an enemy next to its line, or one who steps aside", () => {
+		expect(attackOnce("archer", [{ x: 800, y: 700 }])).toEqual([]);
+
+		const { state, run } = fight("archer", [away(0, 300)]);
+		const { events } = run(state, STEPS_PER_SECOND, {
 			[HERO]: attack(),
+			[ENEMY]: input({ moveY: 1 }),
 		});
-		const flight = Math.ceil(
-			(balance.arrow.range / balance.arrow.speed) * STEPS_PER_SECOND,
-		);
-		const almost = run(simulation, state, attackSteps("archer") + flight - 1);
-
-		expect(almost.state.shots).toHaveLength(1);
-		expect(run(simulation, almost.state, 1).state.shots).toEqual([]);
+		expect(events.map(({ type }) => type)).not.toContain("hero-hit");
 	});
 
-	it("of a Knight send nothing flying", () => {
-		const simulation = createSimulation({ grid: openField });
-		const swing = run(simulation, start(simulation, middle), 1, {
-			[HERO]: attack(),
-		});
-		expect(heroOf(swing.state).attack).not.toBeNull();
+	it("flies through allies and the dead", () => {
+		expect(
+			attackOnce("archer", [
+				{ id: ALLY, team: "blue", ...away(0, 100) },
+				away(0, 200),
+			]),
+		).toEqual([[ENEMY, 50]]);
 
-		const after = run(simulation, swing.state, attackSteps("knight"));
-		expect(heroOf(after.state).attack).toBeNull();
-		expect(after.state.shots).toEqual([]);
+		const { state, run } = fight("archer", [away(0, 100), { id: 11, ...away(0, 200) }]);
+		const dead = {
+			...state,
+			heroes: state.heroes.map((hero) =>
+				hero.id === ENEMY
+					? { ...hero, health: 0, death: { elapsed: 0, duration: 300 } }
+					: hero,
+			),
+		};
+		const { events } = run(dead, STEPS_PER_SECOND, { [HERO]: attack() });
+		expect(events).toContainEqual({
+			type: "hero-hit",
+			heroId: 11,
+			attackerId: HERO,
+			damage: 50,
+		});
+	});
+
+	it("stops at walls", () => {
+		/** The open field with one wall tile, by its column and row. */
+		const wallAt = (column: number, row: number) => ({
+			...openField,
+			solid: openField.solid.map((_, tile) => tile === row * 40 + column),
+		});
+		const enemy = away(0, 200);
+		// The middle of the ground they stand on, half a tile below them.
+		const row = Math.floor((MIDDLE.y + 16) / 32);
+
+		expect(attackOnce("archer", [enemy], { grid: wallAt(23, row) })).toEqual([]);
+		// Behind the enemy, or beside the line, it is not in the way.
+		expect(
+			attackOnce("archer", [enemy], { grid: wallAt(27, row) }),
+		).toHaveLength(1);
+		expect(
+			attackOnce("archer", [enemy], { grid: wallAt(23, row - 1) }),
+		).toHaveLength(1);
+	});
+});
+
+describe("death", () => {
+	/** A fight where the enemy has only a little health left. */
+	const lastHit = (step = 0) => {
+		const { state, run } = fight("knight", [
+			{ id: 11, x: 900, y: 900 },
+			away(0, 50),
+		]);
+		const weak = {
+			...state,
+			step,
+			heroes: state.heroes.map((hero) =>
+				hero.id === ENEMY ? { ...hero, health: 60 } : hero,
+			),
+		};
+		return { ...run(weak, 8, { [HERO]: attack() }), run };
+	};
+
+	it("comes when the health runs out", () => {
+		const { state, events } = lastHit();
+
+		expect(heroOf(state, ENEMY)).toMatchObject({ health: 0, attack: null });
+		expect(heroOf(state, ENEMY).death).not.toBeNull();
+		expect(events.slice(-2)).toEqual([
+			{ type: "hero-hit", heroId: ENEMY, attackerId: HERO, damage: 60 },
+			{ type: "hero-died", heroId: ENEMY, killerId: HERO },
+		]);
+	});
+
+	it("takes 12 swings or 9 arrows for a healthy Knight and Archer", () => {
+		for (const [attacker, target, hits] of [
+			["knight", "knight", 12],
+			["archer", "archer", 9],
+		] as const) {
+			const { state, run } = fight(attacker, [
+				{ heroClass: target, ...away(0, 50) },
+			]);
+			let [now, taken] = [state, 0];
+			while (!heroOf(now, ENEMY).death) {
+				const result = run(now, 1, { [HERO]: attack() });
+				now = result.state;
+				taken += result.events.filter(({ type }) => type === "hero-hit").length;
+			}
+			expect(taken).toBe(hits);
+		}
+	});
+
+	it("leaves a Hero unable to act or be hit", () => {
+		const { state, run } = lastHit();
+		const { x, y } = heroOf(state, ENEMY);
+		const { state: later, events } = run(state, 60, {
+			[HERO]: attack(),
+			[ENEMY]: { ...attack(Math.PI), moveX: 1 },
+		});
+
+		expect(heroOf(later, ENEMY)).toMatchObject({ x, y, moving: false, health: 0 });
+		expect(new Set(events.map(({ type }) => type))).toEqual(
+			new Set(["attack-started"]),
+		);
+		expect(heroOf(later).health).toBe(700);
+	});
+
+	it("can come to both Heroes at once", () => {
+		const { state, run } = fight("knight", [away(0, 50)]);
+		const weak = {
+			...state,
+			heroes: state.heroes.map((hero) => ({ ...hero, health: 10 })),
+		};
+		const { state: after } = run(weak, 8, {
+			[HERO]: attack(),
+			[ENEMY]: attack(Math.PI),
+		});
+
+		expect(after.heroes.every(({ death }) => death !== null)).toBe(true);
+	});
+
+	it("lasts from 5 s at the start to 20 s at 12:00, then respawns in base", () => {
+		for (const [minute, wait] of [
+			[0, 5],
+			[6, 12.5],
+			[12, 20],
+			[13, 20],
+		] as const) {
+			const { state, run } = lastHit(minute * 60 * STEPS_PER_SECOND);
+			const almost = run(state, seconds(wait) - 1);
+			expect(heroOf(almost.state, ENEMY).health).toBe(0);
+
+			const { state: back, events } = run(almost.state, 1);
+			expect(events).toEqual([{ type: "hero-respawned", heroId: ENEMY }]);
+			expect(heroOf(back, ENEMY)).toMatchObject({
+				// The second place, for the second Hero of the team.
+				...teams.red.spawns[1],
+				health: 700,
+				death: null,
+			});
+		}
+	});
+});
+
+describe("healing", () => {
+	const healed = (place: { x: number; y: number }, health: number) => {
+		const { state, run } = fight("archer", []);
+		const hurt = {
+			...state,
+			heroes: state.heroes.map((hero) => ({ ...hero, ...place, health })),
+		};
+		return heroOf(run(hurt, STEPS_PER_SECOND).state).health;
+	};
+
+	it("gives back a tenth of the maximum health per second in your base", () => {
+		expect(healed({ x: 100, y: 100 }, 100)).toBeCloseTo(145);
+	});
+
+	it("stops at the maximum", () => {
+		expect(healed({ x: 100, y: 100 }, 440)).toBe(450);
+	});
+
+	it("does not happen outside, or in the enemy base", () => {
+		expect(healed({ x: 220, y: 100 }, 100)).toBe(100);
+		expect(healed({ x: 1180, y: 1100 }, 100)).toBe(100);
+	});
+
+	it("counts the middle of the ground that the Hero stands on", () => {
+		expect(healed({ x: 100, y: 180 }, 100)).toBeGreaterThan(100);
+		expect(healed({ x: 100, y: 190 }, 100)).toBe(100);
+	});
+});
+
+describe("Heroes", () => {
+	it("pass through each other", () => {
+		const { state, run } = fight("knight", [
+			away(0, 60),
+			{ id: ALLY, team: "blue", ...away(0, 100) },
+		]);
+		const { state: after } = run(state, STEPS_PER_SECOND, {
+			[HERO]: input({ moveX: 1 }),
+		});
+
+		expect(heroOf(after).x).toBeCloseTo(MIDDLE.x + balance.hero.speed);
+	});
+});
+
+describe("distanceToWall", () => {
+	const room = drawMap("#####", "#...#", "#...#", "#...#", "#####");
+
+	it("measures along a line in any direction", () => {
+		const from = { x: 80, y: 80 };
+
+		expect(distanceToWall(room, from, 0, 500)).toBeCloseTo(48);
+		expect(distanceToWall(room, from, Math.PI, 500)).toBeCloseTo(48);
+		expect(distanceToWall(room, from, -Math.PI / 2, 500)).toBeCloseTo(48);
+		expect(distanceToWall(room, from, degrees(30), 500)).toBeCloseTo(
+			48 / Math.cos(degrees(30)),
+		);
+	});
+
+	it("is no more than the distance asked about", () => {
+		expect(distanceToWall(room, { x: 80, y: 80 }, 0, 20)).toBe(20);
+	});
+
+	it("ends at the edge of the map", () => {
+		const open = drawMap("...", "...");
+
+		expect(distanceToWall(open, { x: 10, y: 10 }, 0, 500)).toBeCloseTo(86);
 	});
 });
 
@@ -303,7 +690,7 @@ describe("replays", () => {
 	const setup = {
 		seed: 42,
 		heroes: [
-			{ id: HERO, team: "blue", heroClass: "archer", x: 200, y: 200 },
+			{ id: HERO, team: "blue", heroClass: "archer", x: 500, y: 600 },
 			{ id: OTHER, team: "red", heroClass: "knight", x: 600, y: 600 },
 		],
 	} as const;
@@ -324,6 +711,8 @@ describe("replays", () => {
 
 		expect(play(simulation.start(setup), 0, 600)).toEqual(end);
 		expect(end.nextShotId).toBeGreaterThan(5);
+		// They did fight.
+		expect(end.heroes.map(({ health }) => health)).not.toEqual([450, 700]);
 	});
 
 	it("carry on from a state saved as JSON", () => {

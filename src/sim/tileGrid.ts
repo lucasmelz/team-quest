@@ -86,3 +86,33 @@ export const moveBox = (
 	);
 	return { x, y };
 };
+
+/** How far a line can go before it meets a wall, up to `distance`. */
+export const distanceToWall = (
+	grid: TileGrid,
+	from: Point,
+	angle: number,
+	distance: number,
+): number => {
+	const directionX = Math.cos(angle);
+	const directionY = Math.sin(angle);
+	let column = Math.floor(from.x / grid.tileSize);
+	let row = Math.floor(from.y / grid.tileSize);
+	/** How far along the line it leaves a tile, on one axis. */
+	const leaves = (start: number, tile: number, direction: number) => {
+		if (direction === 0) return Infinity;
+		const edge = (direction > 0 ? tile + 1 : tile) * grid.tileSize;
+		return (edge - start) / direction;
+	};
+
+	let travelled = 0;
+	while (travelled < distance) {
+		if (isSolid(grid, column, row)) return travelled;
+		const throughSide = leaves(from.x, column, directionX);
+		const throughEnd = leaves(from.y, row, directionY);
+		if (throughSide < throughEnd) column += Math.sign(directionX);
+		else row += Math.sign(directionY);
+		travelled = Math.min(throughSide, throughEnd);
+	}
+	return distance;
+};

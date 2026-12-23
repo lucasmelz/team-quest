@@ -125,7 +125,7 @@ const input = (moveX: number, moveY: number): HeroInput => ({
 const walkThrough = (walls: TileGrid, points: readonly Point[]) => {
 	const [start, ...rest] = points;
 	if (!start) throw new Error("nowhere to start");
-	const simulation = createSimulation({ grid: walls });
+	const simulation = createSimulation({ ...map, grid: walls });
 	let state = simulation.start({
 		seed: 1,
 		heroes: [{ id: HERO, team: "blue", heroClass: "knight", ...start }],

@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import type { Loadout } from './characters/gear';
 import { Boot } from './scenes/Boot';
+import { Hud } from './scenes/Hud';
 import { Minimap } from './scenes/Minimap';
 import { Practice } from './scenes/Practice';
 import { Preloader } from './scenes/Preloader';
@@ -61,13 +62,23 @@ export const openGame = (parent: HTMLElement, getLoadout: () => Loadout) => {
             Boot,
             Preloader,
             new Practice(getLoadout),
-            Minimap
+            Minimap,
+            Hud
         ],
         scale: {
             mode: Phaser.Scale.FIT,
             autoCenter: Phaser.Scale.CENTER_BOTH,
         },
     });
+
+    // Phaser misses some changes of the window's size: when the screen turns, it
+    // measures the new size only after it has used the old one.
+    const resized = new ResizeObserver(() => {
+        game.scale.getParentBounds();
+        game.scale.refresh();
+    });
+    game.events.once(Phaser.Core.Events.READY, () => resized.observe(parent));
+    game.events.once(Phaser.Core.Events.DESTROY, () => resized.disconnect());
 
     return { destroy: () => game.destroy(true) };
 };

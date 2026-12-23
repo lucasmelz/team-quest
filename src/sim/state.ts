@@ -29,15 +29,21 @@ export type HeroState = {
 	aim: number;
 	/** `elapsed` is in steps. `aim` stays as it was when the attack began. */
 	attack: { elapsed: number; aim: number } | null;
+	/** Not always a whole number. It is 0 only for a dead Hero. */
+	health: number;
+	/** Both are in steps. The Hero respawns when `elapsed` reaches `duration`. */
+	death: { elapsed: number; duration: number } | null;
 };
 
 /** An arrow in flight. */
 export type ShotState = {
 	id: number;
 	heroId: number;
+	team: Team;
 	x: number;
 	y: number;
 	angle: number;
+	/** How far it is from where the Hero stood when it was shot. */
 	travelled: number;
 };
 
@@ -57,4 +63,7 @@ export type MatchState = {
 /** Something that happened during a step, for sounds and effects. */
 export type MatchEvent =
 	| { type: "attack-started"; heroId: number }
-	| { type: "shot-fired"; heroId: number; shotId: number };
+	| { type: "shot-fired"; heroId: number; shotId: number }
+	| { type: "hero-hit"; heroId: number; attackerId: number; damage: number }
+	| { type: "hero-died"; heroId: number; killerId: number }
+	| { type: "hero-respawned"; heroId: number };

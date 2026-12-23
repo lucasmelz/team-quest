@@ -1,8 +1,9 @@
+import type { Team } from "../../sim/state";
 import { type GearList, gearOptions } from "./gear";
 
 export const facings = ["up", "left", "down", "right"] as const;
 export type Facing = (typeof facings)[number];
-export type Action = "idle" | "walk" | "slash" | "shoot";
+export type Action = "idle" | "walk" | "slash" | "shoot" | "hurt";
 
 /** One drawn part of a character. The body is in two, so legs can walk alone. */
 export type Layer =
@@ -10,27 +11,36 @@ export type Layer =
 	| "body-torso"
 	| "head"
 	| "beard"
+	/** A cape has a part behind the body and a part in front of it. */
+	| "cape-behind"
+	| "cape"
 	| "arrow"
+	/** What shows of a weapon when it is swung behind the body. */
+	| "weapon-behind"
 	| keyof GearList;
 
-/** An image cut into equal frames, with one row for each facing. */
+/**
+ * An image cut into equal frames, with one row for each facing, or a single row
+ * that serves them all.
+ */
 export type SpriteSheet = {
 	/** Its path under `assets/` without the extension. Also its texture key. */
 	key: string;
 	frameSize: number;
 	columns: number;
+	rows: number;
 };
 
 export type CharacterAnimation = {
 	sheet: SpriteSheet;
 	/** Frame numbers in the sheet. */
 	frames: readonly number[];
-	/** Frames a second, or null when an attack sets the pace. */
-	loopRate: number | null;
+	/** Frames a second. The pose picks the frames of attacks and falls. */
+	loopRate: number;
 };
 
-const FRAME_COUNTS = { idle: 2, walk: 9, slash: 6, shoot: 13 };
-const LOOP_RATES = { idle: 5, walk: 10, slash: null, shoot: null };
+const FRAME_COUNTS = { idle: 2, walk: 9, slash: 6, shoot: 13, hurt: 6 };
+const LOOP_RATES = { idle: 5, walk: 10, slash: 0, shoot: 0, hurt: 0 };
 
 /** Sheets that are not cut into 64 px frames without a gap. */
 const ODD_SHEETS: Record<string, Partial<SpriteSheet>> = {
@@ -38,6 +48,10 @@ const ODD_SHEETS: Record<string, Partial<SpriteSheet>> = {
 	"lpc/weapon/rapier/slash": { frameSize: 192 },
 	"lpc/weapon/saber/slash": { frameSize: 192 },
 	"lpc/weapon/sword/slash": { frameSize: 128 },
+	"lpc/weapon-behind/mace/slash": { frameSize: 192 },
+	"lpc/weapon-behind/rapier/slash": { frameSize: 192 },
+	"lpc/weapon-behind/saber/slash": { frameSize: 192 },
+	"lpc/weapon-behind/sword/slash": { frameSize: 128 },
 	"lpc/bow/walk": { frameSize: 128, columns: 13 },
 };
 
@@ -59,6 +73,16 @@ const artFor = (layer: keyof GearList, actions: Action[]): Art[] => {
 
 /** All the art there is, with the actions that have a sheet of their own. */
 const allArt: Art[] = [
+	...(["blue", "red"] satisfies Team[]).flatMap((team): Art[] =>
+		(["cape-behind", "cape"] as const).map((layer) => ({
+			layer,
+			item: team,
+			folder: `lpc/${layer}/${team}`,
+			actions: ["walk", "slash", "shoot", "hurt"],
+		})),
+	),
+	// A falling body is in one piece, and stands in for the torso.
+	{ layer: "body-torso", item: "male", folder: "lpc/body", actions: ["hurt"] },
 	{
 		layer: "body-legs",
 		item: "male",
@@ -75,19 +99,27 @@ const allArt: Art[] = [
 		layer: "head",
 		item: "human",
 		folder: "lpc/head",
-		actions: ["idle", "walk", "slash"],
+		actions: ["idle", "walk", "slash", "shoot", "hurt"],
 	},
 	{
 		layer: "beard",
 		item: "brown",
 		folder: "lpc/beard",
-		actions: ["idle", "walk", "slash"],
+		actions: ["idle", "walk", "slash", "shoot", "hurt"],
 	},
-	...artFor("legs", ["idle", "walk", "slash", "shoot"]),
-	...artFor("feet", ["idle", "walk", "slash", "shoot"]),
-	...artFor("armour", ["walk", "slash", "shoot"]),
-	...artFor("helmet", ["idle", "walk", "slash"]),
+	...artFor("legs", ["idle", "walk", "slash", "shoot", "hurt"]),
+	...artFor("feet", ["idle", "walk", "slash", "shoot", "hurt"]),
+	...artFor("armour", ["walk", "slash", "shoot", "hurt"]),
+	...artFor("helmet", ["idle", "walk", "slash", "shoot", "hurt"]),
 	...artFor("weapon", ["walk", "slash"]),
+	...gearOptions.knight.weapon.map(
+		(item): Art => ({
+			layer: "weapon-behind",
+			item,
+			folder: `lpc/weapon-behind/${item}`,
+			actions: ["slash"],
+		}),
+	),
 	...artFor("shield", ["walk", "slash"]),
 	{ layer: "weapon", item: "bow", folder: "lpc/bow", actions: ["walk", "shoot"] },
 	{ layer: "arrow", item: "wooden", folder: "lpc/arrow", actions: ["shoot"] },
@@ -118,7 +150,7 @@ const addAnimations = (
 			sheet,
 			frames: Array.from(
 				{ length: frameCount },
-				(_, frame) => row * sheet.columns + frame,
+				(_, frame) => (row % sheet.rows) * sheet.columns + frame,
 			),
 			loopRate: LOOP_RATES[action],
 		});
@@ -132,6 +164,7 @@ for (const art of allArt) {
 			key,
 			frameSize: 64,
 			columns: FRAME_COUNTS[action],
+			rows: action === "hurt" ? 1 : facings.length,
 			...ODD_SHEETS[key],
 		};
 		sheetsByKey.set(key, sheet);

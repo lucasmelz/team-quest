@@ -2,7 +2,8 @@ import type { HeroState, MatchState } from "../../sim/state";
 
 /**
  * The state at a moment between two others, for drawing only: `blend` is 0 at
- * the first and 1 at the second. Anything new is drawn where it appears.
+ * the first and 1 at the second. Anything new, or back from the dead, is drawn
+ * where it appears.
  */
 export const blendStates = (
 	from: MatchState,
@@ -25,7 +26,8 @@ export const blendStates = (
 		...to,
 		step: mix(from.step, to.step),
 		heroes: to.heroes.map((hero) => {
-			const before = byId(from.heroes, hero.id);
+			const earlier = byId(from.heroes, hero.id);
+			const before = earlier?.death && !hero.death ? undefined : earlier;
 			return {
 				...hero,
 				x: mix(before?.x ?? hero.x, hero.x),

@@ -1,6 +1,7 @@
 import * as Phaser from "phaser";
-import type { HeroState, Team } from "../../sim/state";
+import type { HeroState } from "../../sim/state";
 import { COLLISION_LAYER, type TiledMap } from "../../sim/tiledMap";
+import { teamColors } from "../match/teamColors";
 
 export type MinimapData = {
 	map: TiledMap;
@@ -21,8 +22,6 @@ const LAYER_COLOURS = [
 	["Stone", "#c9cdb4"],
 	[COLLISION_LAYER, "#123f26"],
 ] as const;
-
-const TEAM_COLOURS: Record<Team, number> = { blue: 0x3b82f6, red: 0xef4444 };
 
 /** The whole map in the corner of the screen, over the match. */
 export class Minimap extends Phaser.Scene {
@@ -58,11 +57,13 @@ export class Minimap extends Phaser.Scene {
 		this.dots.clear();
 		// The player's own Hero is on top and stands out by its white edge.
 		const isPlayer = (hero: HeroState) => Number(hero.id === playerId);
-		const inOrder = [...heroes()].sort((a, b) => isPlayer(a) - isPlayer(b));
+		const inOrder = heroes()
+			.filter(({ death }) => !death)
+			.sort((a, b) => isPlayer(a) - isPlayer(b));
 		for (const { id, team, x, y } of inOrder) {
 			this.dots.fillStyle(id === playerId ? 0xffffff : 0x000000);
 			this.dots.fillCircle(x * scale, y * scale, 5);
-			this.dots.fillStyle(TEAM_COLOURS[team]);
+			this.dots.fillStyle(teamColors[team]);
 			this.dots.fillCircle(x * scale, y * scale, 3.5);
 		}
 	}
