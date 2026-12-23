@@ -3,7 +3,7 @@ import { type GearList, gearOptions } from "./gear";
 
 export const facings = ["up", "left", "down", "right"] as const;
 export type Facing = (typeof facings)[number];
-export type Action = "idle" | "walk" | "slash" | "shoot" | "hurt";
+export type Action = "idle" | "walk" | "slash" | "shoot" | "spellcast" | "hurt";
 
 /** One drawn part of a character. The body is in two, so legs can walk alone. */
 export type Layer =
@@ -15,7 +15,7 @@ export type Layer =
 	| "cape-behind"
 	| "cape"
 	| "arrow"
-	/** What shows of a weapon when it is swung behind the body. */
+	/** What shows of a weapon behind the body. */
 	| "weapon-behind"
 	| keyof GearList;
 
@@ -39,8 +39,22 @@ export type CharacterAnimation = {
 	loopRate: number;
 };
 
-const FRAME_COUNTS = { idle: 2, walk: 9, slash: 6, shoot: 13, hurt: 6 };
-const LOOP_RATES = { idle: 5, walk: 10, slash: 0, shoot: 0, hurt: 0 };
+const FRAME_COUNTS: Record<Action, number> = {
+	idle: 2,
+	walk: 9,
+	slash: 6,
+	shoot: 13,
+	spellcast: 7,
+	hurt: 6,
+};
+const LOOP_RATES: Record<Action, number> = {
+	idle: 5,
+	walk: 10,
+	slash: 0,
+	shoot: 0,
+	spellcast: 0,
+	hurt: 0,
+};
 
 /** Sheets that are not cut into 64 px frames without a gap. */
 const ODD_SHEETS: Record<string, Partial<SpriteSheet>> = {
@@ -57,6 +71,7 @@ const ODD_SHEETS: Record<string, Partial<SpriteSheet>> = {
 
 type Art = { layer: Layer; item: string; folder: string; actions: Action[] };
 
+/** The gear of the Knight and the Archer, who share their clothes. */
 const artFor = (layer: keyof GearList, actions: Action[]): Art[] => {
 	const items = new Set<string>([
 		...gearOptions.knight[layer],
@@ -71,6 +86,54 @@ const artFor = (layer: keyof GearList, actions: Action[]): Art[] => {
 	}));
 };
 
+/** The Mage has the female body, which none of the others' clothes fit. */
+const mageArt: Art[] = [
+	{
+		layer: "body-torso",
+		item: "female",
+		folder: "lpc/body-female",
+		actions: ["hurt"],
+	},
+	{
+		layer: "body-legs",
+		item: "female",
+		folder: "lpc/body-female/legs",
+		actions: ["idle", "walk", "spellcast"],
+	},
+	{
+		layer: "body-torso",
+		item: "female",
+		folder: "lpc/body-female/torso",
+		actions: ["idle", "walk", "spellcast"],
+	},
+	{
+		layer: "head",
+		item: "female",
+		folder: "lpc/head-female",
+		actions: ["idle", "walk", "spellcast", "hurt"],
+	},
+	...(
+		[
+			["armour", ["walk", "spellcast", "hurt"]],
+			// A falling robe is in one piece, as armour.
+			["legs", ["walk", "spellcast"]],
+			["feet", ["idle", "walk", "spellcast", "hurt"]],
+			["helmet", ["idle", "walk", "spellcast", "hurt"]],
+			["weapon", ["walk", "spellcast", "hurt"]],
+		] satisfies [keyof GearList, Action[]][]
+	).flatMap(([layer, actions]) =>
+		gearOptions.mage[layer].map(
+			(item): Art => ({ layer, item, folder: `lpc/${layer}/${item}`, actions }),
+		),
+	),
+	{
+		layer: "weapon-behind",
+		item: "staff",
+		folder: "lpc/weapon-behind/staff",
+		actions: ["walk", "spellcast", "hurt"],
+	},
+];
+
 /** All the art there is, with the actions that have a sheet of their own. */
 const allArt: Art[] = [
 	...(["blue", "red"] satisfies Team[]).flatMap((team): Art[] =>
@@ -78,7 +141,7 @@ const allArt: Art[] = [
 			layer,
 			item: team,
 			folder: `lpc/${layer}/${team}`,
-			actions: ["walk", "slash", "shoot", "hurt"],
+			actions: ["walk", "slash", "shoot", "spellcast", "hurt"],
 		})),
 	),
 	// A falling body is in one piece, and stands in for the torso.
@@ -123,6 +186,7 @@ const allArt: Art[] = [
 	...artFor("shield", ["walk", "slash"]),
 	{ layer: "weapon", item: "bow", folder: "lpc/bow", actions: ["walk", "shoot"] },
 	{ layer: "arrow", item: "wooden", folder: "lpc/arrow", actions: ["shoot"] },
+	...mageArt,
 ];
 
 const sheetsByKey = new Map<string, SpriteSheet>();

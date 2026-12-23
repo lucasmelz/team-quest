@@ -7,6 +7,7 @@ import type {
 	HeroState,
 	MatchEvent,
 	MatchState,
+	ShotKind,
 	ShotState,
 	Team,
 } from "./state";
@@ -58,6 +59,26 @@ export const respawnSteps = (step: number) => {
 	const { atStart, atEnd } = balance.hero.respawnTime;
 	const matchDone = Math.min(step / STEPS_PER_SECOND / balance.match.length, 1);
 	return Math.round((atStart + (atEnd - atStart) * matchDone) * STEPS_PER_SECOND);
+};
+
+/** What each class shoots. A Knight swings instead. */
+const SHOT_KINDS = { archer: "arrow", mage: "bolt" } as const;
+
+/** Every kind of shot follows the same rules, with its own numbers. */
+const SHOTS: Record<
+	ShotKind,
+	{ speed: number; startDistance: number; range: number; damage: number }
+> = {
+	arrow: {
+		...balance.arrow,
+		range: balance.archer.range,
+		damage: balance.archer.damage,
+	},
+	bolt: {
+		...balance.bolt,
+		range: balance.mage.range,
+		damage: balance.mage.damage,
+	},
 };
 
 const DOWN = Math.PI / 2;
@@ -196,7 +217,7 @@ export const createSimulation = ({ grid, teams }: MatchMap): Simulation => {
 			const hits: Hit[] = [];
 			const shots: ShotState[] = [];
 			const fly = (shot: ShotState, distance: number) => {
-				const { range, damage } = balance.archer;
+				const { range, damage } = SHOTS[shot.kind];
 				const flight = flyShot(grid, heroes, shot, distance, range);
 				if (!flight.ended) shots.push(flight.shot);
 				if (flight.hit) {
@@ -205,7 +226,7 @@ export const createSimulation = ({ grid, teams }: MatchMap): Simulation => {
 				}
 			};
 			for (const shot of state.shots) {
-				fly(shot, balance.arrow.speed / STEPS_PER_SECOND);
+				fly(shot, SHOTS[shot.kind].speed / STEPS_PER_SECOND);
 			}
 			for (const hero of heroes) {
 				if (hero.attack?.elapsed !== HIT_STEPS) continue;
@@ -218,11 +239,12 @@ export const createSimulation = ({ grid, teams }: MatchMap): Simulation => {
 					continue;
 				}
 				const { id: heroId, team, x, y } = hero;
+				const kind = SHOT_KINDS[hero.heroClass];
 				const shotId = nextShotId++;
 				events.push({ type: "shot-fired", heroId, shotId });
 				fly(
-					{ id: shotId, heroId, team, x, y, angle: aim, travelled: 0 },
-					balance.arrow.startDistance,
+					{ id: shotId, kind, heroId, team, x, y, angle: aim, travelled: 0 },
+					SHOTS[kind].startDistance,
 				);
 			}
 

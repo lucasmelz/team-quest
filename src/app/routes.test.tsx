@@ -91,6 +91,12 @@ describe("practice", () => {
 		press("Weapon: mace");
 		expect(getLoadout?.().gear.weapon).toBe("saber");
 
+		press("Mage");
+		expect(getLoadout?.()).toMatchObject({
+			heroClass: "mage",
+			gear: { armour: "brown-robe", helmet: "brown-hat", weapon: "staff" },
+		});
+
 		// Each class keeps its own gear.
 		press("Archer");
 		expect(getLoadout?.().gear.armour).toBe("plate");

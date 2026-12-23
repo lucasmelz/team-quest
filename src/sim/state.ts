@@ -1,4 +1,4 @@
-export type HeroClass = "knight" | "archer";
+export type HeroClass = "knight" | "archer" | "mage";
 
 /** Blue starts on the left of the map, Red on the right. */
 export type Team = "blue" | "red";
@@ -35,9 +35,13 @@ export type HeroState = {
 	death: { elapsed: number; duration: number } | null;
 };
 
-/** An arrow in flight. */
+/** What flies: an Archer shoots arrows, and a Mage magic bolts. */
+export type ShotKind = "arrow" | "bolt";
+
+/** An arrow or bolt in flight. */
 export type ShotState = {
 	id: number;
+	kind: ShotKind;
 	heroId: number;
 	team: Team;
 	x: number;
