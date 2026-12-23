@@ -84,7 +84,7 @@ export const isProtected = (
 	);
 
 /** The middle of a building, at the height of a Hero's position. */
-export const middleOf = ({ ground }: BuildingState): Point => {
+export const middleOf = ({ ground }: Pick<BuildingState, "ground">): Point => {
 	const chest = groundBelow({ x: 0, y: 0 });
 	return {
 		x: ground.x + ground.width / 2 - chest.x,

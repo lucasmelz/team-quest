@@ -16,9 +16,8 @@ const MARGIN = 9;
 const SCORE = { width: 176, height: 34, killsFromMiddle: 62 };
 
 export type HudData = {
-	/** The player's own Hero. */
-	heroId: number;
-	/** Asked before every frame. */
+	/** Both are asked before every frame. This one is the player's own Hero. */
+	getHeroId: () => number;
 	getState: () => MatchState;
 };
 
@@ -77,14 +76,14 @@ export class Hud extends Phaser.Scene {
 	}
 
 	override update() {
-		const { heroId, getState } = this.hudData;
+		const { getHeroId, getState } = this.hudData;
 		const { step, heroes } = getState();
 		this.timeText.setText(formatMatchTime(step));
 		for (const team of ["blue", "red"] as const) {
 			this.killTexts[team].setText(String(teamKills(heroes, team)));
 		}
 
-		const hero = heroes.find(({ id }) => id === heroId);
+		const hero = heroes.find(({ id }) => id === getHeroId());
 		if (!hero) return;
 
 		const full = maxHealth(hero.heroClass);
