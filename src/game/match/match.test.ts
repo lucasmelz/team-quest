@@ -169,7 +169,7 @@ describe("blendStates", () => {
 
 	it("turns a rolling Hero smoothly, from the start of the Roll", () => {
 		const rolling = (elapsed: number) =>
-			hero({ dash: { ability: "roll", angle: 0, elapsed } });
+			hero({ dash: { ability: "roll", angle: 0, elapsed, passed: [] } });
 		const elapsed = (from: HeroState, to: HeroState) =>
 			blendStates(match(4, [from]), match(5, [to]), 0.5).heroes[0]?.dash
 				?.elapsed;

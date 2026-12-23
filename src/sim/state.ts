@@ -55,8 +55,16 @@ export type HeroState = {
 	 * `ability` is what it shoots instead of a plain attack, if anything.
 	 */
 	attack: { elapsed: number; aim: number; ability: ShotAbility | null } | null;
-	/** `elapsed` is in steps, and `angle` in radians. */
-	dash: { ability: DashAbility; angle: number; elapsed: number } | null;
+	/**
+	 * `elapsed` is in steps, and `angle` in radians. `passed` is every enemy
+	 * minion that a Charge has already hurt on its way.
+	 */
+	dash: {
+		ability: DashAbility;
+		angle: number;
+		elapsed: number;
+		passed: readonly number[];
+	} | null;
 	/** Steps until it can use each ability again. They go on after death. */
 	cooldowns: Readonly<Record<AbilityKey, number>>;
 	effects: readonly Effect[];

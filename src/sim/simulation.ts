@@ -164,17 +164,19 @@ type HeroAct = {
 	used: readonly Ability[];
 	/** The enemy Hero that its Charge ran into. */
 	reached: number | null;
+	/** The enemy minions that its Charge touched for the first time. */
+	ranInto: readonly number[];
 };
 
 /**
- * What a living Hero does in one step. `heroes` is everyone as they were before
- * it.
+ * What a living Hero does in one step. `heroes` and `minions` are everyone as
+ * they were before it.
  */
 const actHero = (
 	grid: TileGrid,
 	hero: HeroState,
 	input: HeroInput,
-	heroes: readonly HeroState[],
+	{ heroes, minions }: Pick<MatchState, "heroes" | "minions">,
 ): HeroAct => {
 	const cooldowns = nextCooldowns(hero);
 	const effects = nextEffects(hero);
@@ -184,6 +186,7 @@ const actHero = (
 			hero: { ...hero, ...stunned, cooldowns, effects },
 			used: [],
 			reached: null,
+			ranInto: [],
 		};
 	}
 
@@ -199,12 +202,12 @@ const actHero = (
 	for (const ability of used) {
 		switch (ability) {
 			case "charge":
-				dash = { ability, angle: aim, elapsed: 0 };
+				dash = { ability, angle: aim, elapsed: 0, passed: [] };
 				break;
 			case "roll": {
 				const walking = moveX !== 0 || moveY !== 0;
 				const angle = walking ? Math.atan2(moveY, moveX) : aim;
-				dash = { ability, angle, elapsed: 0 };
+				dash = { ability, angle, elapsed: 0, passed: [] };
 				break;
 			}
 			case "volley":
@@ -226,9 +229,14 @@ const actHero = (
 		balance.hero.speed *
 		(attack ? balance.hero.attackingSpeed : 1) *
 		speedFactor(hero);
-	const { reached, ...moved } = dash
-		? moveDash(grid, hero, dash, heroes)
-		: { ...moveHero(grid, hero, input, speed), dash: null, reached: null };
+	const { reached, ranInto, ...moved } = dash
+		? moveDash(grid, hero, dash, heroes, minions)
+		: {
+				...moveHero(grid, hero, input, speed),
+				dash: null,
+				reached: null,
+				ranInto: [],
+			};
 	return {
 		hero: {
 			...hero,
@@ -249,6 +257,7 @@ const actHero = (
 		},
 		used,
 		reached,
+		ranInto,
 	};
 };
 
@@ -466,6 +475,7 @@ export const createSimulation = ({
 							: { ...waiting, death: { ...hero.death, elapsed } },
 						used: [],
 						reached: null,
+						ranInto: [],
 					};
 				}
 
@@ -475,7 +485,7 @@ export const createSimulation = ({
 					aim: hero.aim,
 					buttons: { attack: false, q: false, e: false },
 				};
-				const act = actHero(grid, hero, input, state.heroes);
+				const act = actHero(grid, hero, input, state);
 				const { attack } = act.hero;
 				if (attack?.elapsed === 0 && !attack.ability) {
 					events.push({ type: "attack-started", heroId: hero.id });
@@ -543,11 +553,15 @@ export const createSimulation = ({
 			for (const shot of state.shots) {
 				fly(shot, SHOTS[shot.kind].speed / STEPS_PER_SECOND);
 			}
-			for (const { hero, used, reached } of heroActs) {
+			for (const { hero, used, reached, ranInto } of heroActs) {
 				const attackerId = hero.id;
 				if (reached !== null) {
 					const { damage, stun: time } = balance.knight.charge;
 					hits.push({ targetId: reached, attackerId, damage, effect: stun(time) });
+				}
+				for (const targetId of ranInto) {
+					const { damage } = balance.knight.charge;
+					hits.push({ targetId, attackerId, damage });
 				}
 				if (used.includes("frost")) {
 					const { damage, radius, slow: amount, time } = balance.mage.frost;

@@ -753,14 +753,64 @@ describe("minions", () => {
 		expect(walked[1]).toBeCloseTo(80, 1);
 	});
 
-	it("don't stop a Charge", () => {
+	/** Which minions lost how much health. */
+	const minionHits = (events: readonly MatchEvent[]) =>
+		events.flatMap((event) =>
+			event.type === "minion-hit" ? [[event.minionId, event.damage]] : [],
+		);
+
+	it("don't stop a Charge, but each takes 60 from it once", () => {
 		const { state, run } = withMinions("knight", MIDDLE, [
-			minion(50, { x: 700, y: 640 }),
+			minion(50, { x: 645, y: 640 }),
+			minion(51, { x: 720, y: 650 }),
+			minion(52, { x: 790, y: 640 }),
+			// Behind the Knight, beside the way, beyond its end, and an ally.
+			minion(53, { x: 600, y: 640 }),
+			minion(54, { x: 720, y: 720 }),
+			minion(55, { x: 900, y: 640 }),
+			{ ...minion(56, { x: 720, y: 640 }), team: "blue" },
 		]);
 		const { state: after, events } = run(state, 8, { [HERO]: press("q") });
 
 		expect(heroOf(after).x).toBeCloseTo(MIDDLE.x + 160);
-		expect(events.map(({ type }) => type)).not.toContain("minion-hit");
+		const byKnight = events.filter(
+			(event) => "attackerId" in event && event.attackerId === HERO,
+		);
+		expect(minionHits(byKnight)).toEqual([
+			[50, 60],
+			[51, 60],
+			[52, 60],
+		]);
+	});
+
+	it("are safe from a Charge behind the Hero or wall that stops it", () => {
+		const behind = minion(50, { x: 780, y: 640 });
+		const { state, run } = withMinions("knight", MIDDLE, [behind]);
+		const enemy = { ...heroOf(state), id: ENEMY, team: "red" as const, x: 710 };
+		const guarded = { ...state, heroes: [...state.heroes, enemy] };
+		const stopped = run(guarded, 8, { [HERO]: press("q") });
+		expect(hitsIn(stopped.events)).toContainEqual([ENEMY, 60]);
+		expect(minionHits(stopped.events)).toEqual([]);
+
+		const walled = fight("knight", [], {
+			lane,
+			grid: field((column) => column === 22),
+		});
+		const { events } = walled.run(
+			{ ...walled.state, step: 1, minions: [behind] },
+			8,
+			{ [HERO]: press("q") },
+		);
+		expect(minionHits(events)).toEqual([]);
+	});
+
+	it("are not hurt by a Roll", () => {
+		const { state, run } = withMinions("archer", MIDDLE, [
+			minion(50, { x: 700, y: 640 }),
+		]);
+		const { events } = run(state, 8, { [HERO]: press("e") });
+
+		expect(minionHits(events)).toEqual([]);
 	});
 
 	it("do nothing while they are stunned", () => {

@@ -35,7 +35,10 @@ export const balance = {
 		range: 70,
 		/** How wide a swing is, with the aim in the middle. */
 		arc: 100,
-		/** Dashes at the first enemy Hero in the way, and stuns that Hero. */
+		/**
+		 * Dashes through minions up to the first enemy Hero. All of them take the
+		 * damage, and the Hero is stunned.
+		 */
 		charge: { distance: 160, time: 0.25, damage: 60, stun: 0.75, cooldown: 8 },
 		/** `reduction` is the part of all damage that the Knight doesn't take. */
 		guard: { reduction: 0.6, time: 3, cooldown: 12 },
