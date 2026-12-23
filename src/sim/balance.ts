@@ -38,7 +38,7 @@ export const balance = {
 		/** Dashes at the first enemy Hero in the way, and stuns that Hero. */
 		charge: { distance: 160, time: 0.25, damage: 60, stun: 0.75, cooldown: 8 },
 		/** `reduction` is the part of all damage that the Knight doesn't take. */
-		guard: { reduction: 0.6, time: 2, cooldown: 12 },
+		guard: { reduction: 0.6, time: 3, cooldown: 12 },
 	},
 	archer: {
 		health: 450,
@@ -59,7 +59,7 @@ export const balance = {
 		/** Explodes at the end of its way. `radius` is how far that reaches. */
 		fireball: { damage: 110, range: 350, radius: 80, cooldown: 8 },
 		/** `slow` is the part of their speed that enemies around the Mage lose. */
-		frost: { damage: 30, slow: 0.4, time: 2, radius: 140, cooldown: 12 },
+		frost: { damage: 30, slow: 0.4, time: 3, radius: 140, cooldown: 12 },
 	},
 	arrow: {
 		speed: 400,

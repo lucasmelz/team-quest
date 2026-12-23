@@ -505,7 +505,7 @@ describe("Fireball", () => {
 });
 
 describe("Frost", () => {
-	it("takes 30 and 40% of their speed from enemies within 140 px, for 2 s", () => {
+	it("takes 30 and 40% of their speed from enemies within 140 px, for 3 s", () => {
 		const { state, run } = fight("mage", [
 			{ id: 11, ...away(1, 139) },
 			{ id: 12, ...away(2, 141) },
@@ -515,11 +515,11 @@ describe("Frost", () => {
 		expect(hitsIn(frozen.events)).toEqual([[11, 30]]);
 
 		const walking = { 11: input({ moveX: 1 }), 12: input({ moveX: 1 }) };
-		const slowed = run(frozen.state, seconds(2), walking).state;
+		const slowed = run(frozen.state, seconds(3), walking).state;
 		const walked = (after: MatchState, before: MatchState, id: number) =>
 			heroOf(after, id).x - heroOf(before, id).x;
-		expect(walked(slowed, frozen.state, 11)).toBeCloseTo(300 * 0.6);
-		expect(walked(slowed, frozen.state, 12)).toBeCloseTo(300);
+		expect(walked(slowed, frozen.state, 11)).toBeCloseTo(450 * 0.6);
+		expect(walked(slowed, frozen.state, 12)).toBeCloseTo(450);
 
 		const later = run(slowed, seconds(1), walking).state;
 		expect(walked(later, slowed, 11)).toBeCloseTo(150);
@@ -545,14 +545,14 @@ describe("Guard", () => {
 		return { hits: hitsIn(events), after };
 	};
 
-	it("takes 60% off all damage for 2 s", () => {
-		const { hits, after } = guarded(seconds(2) - 1);
+	it("takes 60% off all damage for 3 s", () => {
+		const { hits, after } = guarded(seconds(3) - 1);
 
 		expect(hits).toEqual([[HERO, 20]]);
 		expect(heroOf(after).health).toBe(680);
 		// The score counts what was really lost.
 		expect(heroOf(after, ENEMY).damage).toBe(20);
-		expect(guarded(seconds(2)).hits).toEqual([[HERO, 50]]);
+		expect(guarded(seconds(3)).hits).toEqual([[HERO, 50]]);
 	});
 
 	it("already helps against what hits in the same step", () => {
