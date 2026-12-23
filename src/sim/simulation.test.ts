@@ -16,7 +16,6 @@ import type {
 	MatchState,
 } from "./state";
 import { type TileGrid, distanceToWall } from "./tileGrid";
-import { gridFromTiled } from "./tiledMap";
 
 const HERO = 0;
 const ENEMY = 1;
@@ -68,7 +67,7 @@ const start = (
 	simulation: Simulation,
 	{ x, y }: { x: number; y: number },
 	heroClass: HeroClass = "knight",
-) => simulation.start({ seed: 1, heroes: [{ id: HERO, heroClass, team: "blue", x, y }] });
+) => simulation.start({ seed: 1, heroes: [{ id: HERO, team: "blue", heroClass, x, y }] });
 
 /** Plays the same inputs for some steps and collects everything that happens. */
 const run = (
@@ -183,6 +182,12 @@ describe("walls", () => {
 		expect(walk(room, centre, { moveX: 1 })).toEqual(inTile(3, 2));
 		expect(walk(room, centre, { moveY: -1 })).toEqual(inTile(2, 1));
 		expect(walk(room, centre, { moveY: 1 })).toEqual(inTile(2, 3));
+	});
+
+	it("meet a Hero at the feet below and at the middle above", () => {
+		// The open tiles of the room go from 32 to 128 px.
+		expect(walk(room, inTile(2, 2), { moveY: 1 }).y + 32).toBe(128);
+		expect(walk(room, inTile(2, 2), { moveY: -1 }).y).toBe(32);
 	});
 
 	it("let a Hero slide along them", () => {
@@ -499,8 +504,8 @@ describe("an Archer's arrow", () => {
 			solid: openField.solid.map((_, tile) => tile === row * 40 + column),
 		});
 		const enemy = away(0, 200);
-		// The Heroes stand on the ground 32 px below the middle of their sprites.
-		const row = (MIDDLE.y + 32) / 32;
+		// The middle of the ground they stand on, half a tile below them.
+		const row = Math.floor((MIDDLE.y + 16) / 32);
 
 		expect(attackOnce("archer", [enemy], { grid: wallAt(23, row) })).toEqual([]);
 		// Behind the enemy, or beside the line, it is not in the way.
@@ -634,9 +639,9 @@ describe("healing", () => {
 		expect(healed({ x: 1180, y: 1100 }, 100)).toBe(100);
 	});
 
-	it("counts where the feet are", () => {
-		expect(healed({ x: 100, y: 165 }, 100)).toBeGreaterThan(100);
-		expect(healed({ x: 100, y: 175 }, 100)).toBe(100);
+	it("counts the middle of the ground that the Hero stands on", () => {
+		expect(healed({ x: 100, y: 180 }, 100)).toBeGreaterThan(100);
+		expect(healed({ x: 100, y: 190 }, 100)).toBe(100);
 	});
 });
 
@@ -685,8 +690,8 @@ describe("replays", () => {
 	const setup = {
 		seed: 42,
 		heroes: [
-			{ id: HERO, heroClass: "archer", team: "blue", x: 500, y: 600 },
-			{ id: OTHER, heroClass: "knight", team: "red", x: 600, y: 600 },
+			{ id: HERO, team: "blue", heroClass: "archer", x: 500, y: 600 },
+			{ id: OTHER, team: "red", heroClass: "knight", x: 600, y: 600 },
 		],
 	} as const;
 	const first = erraticInputs(1, 600);
@@ -747,22 +752,5 @@ describe("nextRandom", () => {
 		const mean = numbers.reduce((sum, n) => sum + n, 0) / numbers.length;
 		expect(mean).toBeGreaterThan(0.45);
 		expect(mean).toBeLessThan(0.55);
-	});
-});
-
-describe("gridFromTiled", () => {
-	it("makes walls of the water and trees, but not the floor", () => {
-		const grid = gridFromTiled({
-			width: 2,
-			height: 2,
-			tilewidth: 32,
-			layers: [
-				{ name: "Floor", data: [5, 5, 5, 5] },
-				{ name: "Water", data: [0, 7, 0, 0] },
-				{ name: "Trees", data: [0, 0, 9, 0] },
-			],
-		});
-
-		expect(grid).toEqual(drawMap(".#", "#."));
 	});
 });

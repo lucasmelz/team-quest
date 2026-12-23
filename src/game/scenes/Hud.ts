@@ -3,12 +3,9 @@ import { STEPS_PER_SECOND, maxHealth } from "../../sim/simulation";
 import type { MatchState } from "../../sim/state";
 import { HealthBar } from "../match/HealthBar";
 
-/** The HUD is laid out in this space, then scaled to fit the window. */
-const WIDTH = 960;
-const HEIGHT = 540;
-
-/** At the bottom left. The bottom right is for the minimap. */
-const HEALTH = { x: 24, y: HEIGHT - 32, width: 220, height: 20 };
+/** In the bottom left corner. The minimap is in the bottom right one. */
+const HEALTH_BAR = { width: 220, height: 20 };
+const MARGIN = 9;
 
 export type HudData = {
 	/** The player's own Hero. */
@@ -33,17 +30,13 @@ export class Hud extends Phaser.Scene {
 	}
 
 	create() {
-		const middle = HEALTH.x + HEALTH.width / 2;
-		this.healthBar = new HealthBar(this, HEALTH);
-		this.healthBar.container.setPosition(middle, HEALTH.y);
-		this.healthText = this.addText(middle, HEALTH.y, 14);
-		this.respawnText = this.addText(WIDTH / 2, HEIGHT / 3, 32);
-
-		this.fitWindow();
-		this.scale.on(Phaser.Scale.Events.RESIZE, this.fitWindow, this);
-		this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-			this.scale.off(Phaser.Scale.Events.RESIZE, this.fitWindow, this);
-		});
+		const { width, height } = this.scale;
+		const x = MARGIN + HEALTH_BAR.width / 2;
+		const y = height - MARGIN - HEALTH_BAR.height / 2;
+		this.healthBar = new HealthBar(this, HEALTH_BAR);
+		this.healthBar.container.setPosition(x, y);
+		this.healthText = this.addText(x, y, 16);
+		this.respawnText = this.addText(width / 2, height / 3, 32);
 	}
 
 	override update() {
@@ -75,18 +68,5 @@ export class Hud extends Phaser.Scene {
 				strokeThickness: size / 6,
 			})
 			.setOrigin(0.5);
-	}
-
-	private fitWindow() {
-		const { width, height } = this.scale.gameSize;
-		const zoom = Math.min(width / WIDTH, height / HEIGHT);
-		this.cameras.main
-			.setSize(width, height)
-			.setZoom(zoom)
-			.centerOn(WIDTH / 2, HEIGHT / 2);
-		// Text is an image, so it needs as many pixels as it will cover.
-		for (const text of [this.healthText, this.respawnText]) {
-			text.setResolution(zoom);
-		}
 	}
 }

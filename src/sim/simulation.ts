@@ -17,7 +17,7 @@ export const STEPS_PER_SECOND = 30;
 /** Everything about a map that the rules need. It never changes in a match. */
 export type MatchMap = {
 	grid: TileGrid;
-	/** `spawns` has a place for each Hero of the team, in order. */
+	/** `spawns` are positions for a Hero, one for each of a team's three. */
 	teams: Record<Team, { base: Rect; spawns: readonly Point[] }>;
 };
 
@@ -25,8 +25,8 @@ export type MatchSetup = {
 	seed: number;
 	heroes: readonly {
 		id: number;
-		heroClass: HeroClass;
 		team: Team;
+		heroClass: HeroClass;
 		x: number;
 		y: number;
 	}[];

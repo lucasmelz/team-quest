@@ -19,9 +19,10 @@ export const balance = {
 		respawnTime: { atStart: 5, atEnd: 20 },
 		/**
 		 * The part of a Hero that walls stop, measured from its position, which
-		 * is the middle of its 64 px sprite.
+		 * is the middle of its 64 px sprite. It ends at the feet, so the head and
+		 * shoulders overlap a wall behind the Hero.
 		 */
-		body: { left: -16, right: 16, top: 16, bottom: 48 },
+		body: { left: -16, right: 16, top: 0, bottom: 32 },
 		/** The part of a Hero that shots hit, measured the same way. */
 		target: { left: -16, right: 16, top: -20, bottom: 30 },
 	},

@@ -15,13 +15,16 @@ type PracticeEnemy = {
 	 * place, it walks to the next one every `SECONDS_PER_POST`.
 	 */
 	posts: readonly Point[];
-	/** Attacks all the time, in the direction it faces. */
+	/** Attacks all the time near its post, in the direction it faces. */
 	attacks: boolean;
 };
 
 const SECONDS_PER_POST = 2;
 
-/** All outside their own base, where they would heal faster than you hit. */
+/**
+ * All on the lane near the player's base, and far from their own, where they
+ * would heal faster than you hit.
+ */
 const enemies: Readonly<Record<number, PracticeEnemy>> = {
 	// Stands still and takes it.
 	101: {
@@ -34,10 +37,10 @@ const enemies: Readonly<Record<number, PracticeEnemy>> = {
 			weapon: "sword",
 			shield: "spartan",
 		},
-		posts: [{ x: 240, y: -90 }],
+		posts: [{ x: 420, y: 60 }],
 		attacks: false,
 	},
-	// Shoots straight ahead, along the line that you spawn on.
+	// Shoots towards your base, along the middle of the lane.
 	102: {
 		heroClass: "archer",
 		gear: {
@@ -48,10 +51,10 @@ const enemies: Readonly<Record<number, PracticeEnemy>> = {
 			weapon: "bow",
 			shield: null,
 		},
-		posts: [{ x: 500, y: 0 }],
+		posts: [{ x: 744, y: 112 }],
 		attacks: true,
 	},
-	// Walks up and down, swinging.
+	// Walks back and forth, swinging.
 	103: {
 		heroClass: "knight",
 		gear: {
@@ -63,8 +66,8 @@ const enemies: Readonly<Record<number, PracticeEnemy>> = {
 			shield: "wooden",
 		},
 		posts: [
-			{ x: 260, y: 90 },
-			{ x: 400, y: 90 },
+			{ x: 384, y: 176 },
+			{ x: 524, y: 176 },
 		],
 		attacks: true,
 	},
@@ -96,13 +99,16 @@ export const placeEnemies = (teams: MatchMap["teams"]): MatchSetup["heroes"] =>
 
 /** Closer than this to its post, an enemy has arrived. */
 const ARRIVED = 5;
+/** Further than this from its post, it hurries back instead of attacking. */
+const NEAR = 160;
 
 const towards = (distance: number) =>
 	Math.abs(distance) < ARRIVED ? 0 : distance > 0 ? 1 : -1;
 
 /**
  * What the enemies do next. They follow a fixed routine and know nothing about
- * the player. After a respawn they walk straight back to their posts.
+ * the player. After a respawn they walk straight back to their posts, which the
+ * open lane leaves room for.
  */
 export const enemyInputs = (
 	state: MatchState,
@@ -120,7 +126,9 @@ export const enemyInputs = (
 			moveX,
 			moveY,
 			aim: walking ? Math.atan2(moveY, moveX) : LEFT,
-			buttons: { attack: enemy.attacks },
+			buttons: {
+				attack: enemy.attacks && Math.hypot(post.x - x, post.y - y) < NEAR,
+			},
 		};
 	}
 	return inputs;

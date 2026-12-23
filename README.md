@@ -4,7 +4,7 @@
 
 A browser game for two teams of three: a small, simple take on Dota 2 and League of Legends. Play alone or with up to five friends, and bots fill the empty places. The plan is in the [v1 spec](https://github.com/lucasmelz/team-quest/issues/1).
 
-It is an early prototype. For now you can fight a few simple enemies as the Knight or the Archer. They hit back, so you can die too. You then respawn in your base, the blue area, where you also recover health:
+It is an early prototype. For now you can fight a few simple enemies on the lane as the Knight or the Archer. They hit back, so you can die too. You then respawn in your base, the paved area on the left, where you also recover health:
 
 - **Move:** WASD or the arrow keys
 - **Aim:** the mouse
@@ -32,6 +32,18 @@ Every pull request runs the last four in CI. Every push to `main` runs them too,
 - `public/`: art and other files served as they are. Refer to them by relative path (`assets/logo.png`), never from the domain root (`/assets/logo.png`), so the site works from any folder.
 
 Tests run in two Vitest projects. `*.test.ts` files belong to `sim` and run in Node, without a DOM. `*.test.tsx` files belong to `ui` and run in happy-dom with Testing Library.
+
+## Map
+
+The map is `public/assets/lane-map.json`. Open and edit it in [Tiled](https://www.mapeditor.org/). The game reads the file as it is, both to draw it and for the rules, so there is nothing to export or generate.
+
+- **What you see** is every tile layer except `Collision`, from the bottom up. The minimap takes its colours from `Grass`, `Paths`, `Stone` and `Collision`.
+- **`Collision`** is hidden. Any tile on it is a wall, whatever is drawn there, so change it along with the trees.
+- **`Bases`, `Spawns`, `Buildings` and `Lane`** hold objects. The name is the team, `blue` or `red`, and the class says what it is: `base`, `spawn`, `tower` or `core`. The one `lane` line runs from the Blue Core to the Red one. A spawn point is the middle of a Hero's sprite, so the feet are 32 px below it.
+
+The right half mirrors the left, with every tile flipped (X in Tiled). `npm test` reads the same file and fails if the halves differ, a side path is closed, a gap is too narrow for a Hero, or walking from base to base takes much more or less than 20 s. Keep tilesets embedded in the map, with their images in `public/assets/`.
+
+Everyone sees 960×540 px of the map, scaled to fit the window, with black bars if its shape differs.
 
 ## Art
 

@@ -1,4 +1,5 @@
 import { Scene } from "phaser";
+import type { TiledMap } from "../../sim/tiledMap";
 import { characterSheets } from "../characters/animations";
 
 /** Loads the art and shows how far along it is. */
@@ -8,12 +9,13 @@ export class Preloader extends Scene {
 	}
 
 	init() {
+		const { centerX, centerY } = this.cameras.main;
 		// Boot loaded this image, so it can be shown already.
-		this.add.image(512, 384, "background");
+		this.add.image(centerX, centerY, "background");
 
 		// The outline of the bar, and the bar itself, which grows to 464 px.
-		this.add.rectangle(512, 384, 468, 32).setStrokeStyle(1, 0xffffff);
-		const bar = this.add.rectangle(512 - 230, 384, 4, 28, 0xffffff);
+		this.add.rectangle(centerX, centerY, 468, 32).setStrokeStyle(1, 0xffffff);
+		const bar = this.add.rectangle(centerX - 230, centerY, 4, 28, 0xffffff);
 		this.load.on("progress", (progress: number) => {
 			bar.width = 4 + 460 * progress;
 		});
@@ -21,8 +23,14 @@ export class Preloader extends Scene {
 
 	preload() {
 		this.load.setPath("assets");
-		this.load.image("grass", "LPC Base Assets/tiles/grass.png");
-		this.load.tilemapTiledJSON("map", "map.json");
+		// The map says which tile images it needs, relative to its own folder.
+		this.load.once(
+			"filecomplete-tilemapJSON-map",
+			(_key: string, _type: string, map: TiledMap) => {
+				for (const { name, image } of map.tilesets) this.load.image(name, image);
+			},
+		);
+		this.load.tilemapTiledJSON("map", "lane-map.json");
 		this.load.image("arrow-projectile", "lpc/arrow/arrow-facing-right.png");
 		for (const { key, frameSize } of characterSheets) {
 			this.load.spritesheet(key, `${key}.png`, {

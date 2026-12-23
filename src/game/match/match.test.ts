@@ -39,12 +39,12 @@ describe("StepClock", () => {
 describe("blendStates", () => {
 	const hero = (changes: Partial<HeroState>): HeroState => ({
 		id: 0,
+		team: "blue",
 		heroClass: "archer",
 		x: 0,
 		y: 0,
 		moving: true,
 		aim: 0,
-		team: "blue",
 		attack: null,
 		health: 450,
 		death: null,

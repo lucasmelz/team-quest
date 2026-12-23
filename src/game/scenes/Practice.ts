@@ -1,21 +1,27 @@
 import * as Phaser from "phaser";
 import { type Simulation, createSimulation } from "../../sim/simulation";
 import type { HeroClass, MatchState } from "../../sim/state";
-import { type TiledMap, gridFromTiled } from "../../sim/tiledMap";
+import {
+	COLLISION_LAYER,
+	type LaneMap,
+	type TiledMap,
+	laneMapFromTiled,
+} from "../../sim/tiledMap";
 import type { Loadout } from "../characters/gear";
 import { DeviceInput } from "../input/DeviceInput";
 import { MatchView } from "../match/MatchView";
 import { StepClock } from "../match/StepClock";
 import { blendStates } from "../match/blendStates";
 import type { HudData } from "./Hud";
-import { drawPlaceholderBases, placeholderTeams } from "./placeholderTeams";
+import type { MinimapData } from "./Minimap";
 import { enemyGear, enemyInputs, placeEnemies } from "./practiceEnemies";
 
 const PLAYER = 0;
 
-/** The player's Hero against a few simple enemies, on the open map. */
+/** The player's Hero against a few simple enemies on the lane. */
 export class Practice extends Phaser.Scene {
 	private readonly getLoadout: () => Loadout;
+	private map!: LaneMap;
 	private simulation!: Simulation;
 	private devices!: DeviceInput;
 	private view!: MatchView;
@@ -34,19 +40,18 @@ export class Practice extends Phaser.Scene {
 
 	create() {
 		const map = this.make.tilemap({ key: "map" });
-		const tileset = map.addTilesetImage("grass", "grass");
-		if (!tileset) throw new Error("Tileset not found");
-		for (const layer of ["Floor", "Water", "Trees"]) {
-			map.createLayer(layer, tileset);
+		const tilesets = map.tilesets.map(({ name }) => {
+			const tileset = map.addTilesetImage(name);
+			if (!tileset) throw new Error(`Tileset not found: ${name}`);
+			return tileset;
+		});
+		for (const { name } of map.layers) {
+			if (name !== COLLISION_LAYER) map.createLayer(name, tilesets);
 		}
 
-		drawPlaceholderBases(this);
-
 		const tiled = this.cache.tilemap.get("map").data as TiledMap;
-		this.simulation = createSimulation({
-			grid: gridFromTiled(tiled),
-			teams: placeholderTeams,
-		});
+		this.map = laneMapFromTiled(tiled);
+		this.simulation = createSimulation(this.map);
 		this.devices = new DeviceInput(this);
 		this.view = new MatchView(this);
 		this.clock = new StepClock();
@@ -55,11 +60,16 @@ export class Practice extends Phaser.Scene {
 		const camera = this.cameras.main;
 		// Stops at the edges of the map, so nothing outside it shows.
 		camera.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
-		camera.setZoom(2);
 		this.view.follow(camera, PLAYER);
 
-		const hudData: HudData = { heroId: PLAYER, getState: () => this.drawn };
-		this.scene.launch("Hud", hudData);
+		const minimap: MinimapData = {
+			map: tiled,
+			playerId: PLAYER,
+			heroes: () => this.drawn.heroes,
+		};
+		this.scene.launch("Minimap", minimap);
+		const hud: HudData = { heroId: PLAYER, getState: () => this.drawn };
+		this.scene.launch("Hud", hud);
 	}
 
 	override update(time: number) {
@@ -75,13 +85,14 @@ export class Practice extends Phaser.Scene {
 
 	private startMatch(heroClass: HeroClass) {
 		this.heroClass = heroClass;
-		const spawn = placeholderTeams.blue.spawns[0];
-		if (!spawn) throw new Error("The map has no spawn");
+		const { teams } = this.map;
+		const [spawn] = teams.blue.spawns;
+		if (!spawn) throw new Error("The map has no spawn points");
 		this.current = this.simulation.start({
 			seed: Date.now(),
 			heroes: [
-				{ id: PLAYER, heroClass, team: "blue", ...spawn },
-				...placeEnemies(placeholderTeams),
+				{ id: PLAYER, team: "blue", heroClass, ...spawn },
+				...placeEnemies(teams),
 			],
 		});
 		this.previous = this.current;
@@ -94,7 +105,7 @@ export class Practice extends Phaser.Scene {
 		this.previous = this.current;
 		this.current = this.simulation.step(this.current, {
 			[PLAYER]: this.devices.read(player),
-			...enemyInputs(this.current, placeholderTeams),
+			...enemyInputs(this.current, this.map.teams),
 		}).state;
 	}
 }

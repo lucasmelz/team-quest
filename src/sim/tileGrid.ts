@@ -11,7 +11,7 @@ export type TileGrid = {
 
 export type Point = { x: number; y: number };
 
-/** An area of the map, from its top left corner. */
+/** An area of the map in pixels. `x` and `y` are its top left corner. */
 export type Rect = { x: number; y: number; width: number; height: number };
 
 /** The sides of a box, measured from the position it belongs to. */
