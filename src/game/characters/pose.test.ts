@@ -22,7 +22,7 @@ const hero = (changes: Partial<HeroState> = {}): HeroState => ({
 });
 
 const draw = (state: HeroState, gear = defaultGear[state.heroClass], seconds = 0) =>
-	layerFrames(poseOf(state, seconds), gear, state.team);
+	layerFrames(poseOf(state, seconds), gear, state);
 const namesOf = (...args: Parameters<typeof draw>) =>
 	draw(...args).map(({ name }) => name);
 
@@ -85,7 +85,7 @@ describe("gear", () => {
 	});
 
 	it("has art for every item, whatever its owner is doing", () => {
-		for (const heroClass of ["knight", "archer"] as const) {
+		for (const heroClass of ["knight", "archer", "mage"] as const) {
 			const attack = { elapsed: 3, aim: RIGHT };
 			const death = { elapsed: 3, duration: 150 };
 			for (const [slot, items] of Object.entries(gearOptions[heroClass])) {
@@ -95,8 +95,9 @@ describe("gear", () => {
 						const names = namesOf(hero({ heroClass, ...state }), gear);
 						expect(names.join()).toContain(`${slot}-${item}-`);
 					}
-					// The dead drop what they hold.
+					// Most of the dead drop what they hold, and a falling robe is all armour.
 					if (slot === "weapon" || slot === "shield") continue;
+					if (item === "brown-robe" && slot === "legs") continue;
 					expect(namesOf(hero({ heroClass, death }), gear).join()).toContain(
 						`${slot}-${item}-hurt`,
 					);
@@ -127,7 +128,7 @@ describe("poses", () => {
 
 	/** The frame of one layer at a moment of an attack. */
 	const attackFrame = (
-		heroClass: "knight" | "archer",
+		heroClass: HeroState["heroClass"],
 		elapsed: number,
 		layer: string,
 	) =>
@@ -145,6 +146,75 @@ describe("poses", () => {
 		expect(frame(HIT_STEPS - 0.01)).toBe(row + 8);
 		expect(frame(HIT_STEPS)).toBe(row + 9);
 		expect(frame(attackSteps("archer") - 0.01)).toBe(row + 12);
+	});
+
+	it("open the arms when the bolt leaves", () => {
+		const frame = (elapsed: number) => attackFrame("mage", elapsed, "weapon-staff");
+		const row = 3 * 7;
+
+		expect(frame(0)).toBe(row);
+		expect(frame(HIT_STEPS - 0.01)).toBe(row + 3);
+		expect(frame(HIT_STEPS)).toBe(row + 4);
+		expect(frame(attackSteps("mage") - 0.01)).toBe(row);
+	});
+
+	it("draw the Mage's own body and clothes in every pose", () => {
+		const mage = (changes: Partial<HeroState>) =>
+			draw(hero({ heroClass: "mage", ...changes }));
+		const standing = mage({ aim: RIGHT });
+
+		expect(standing.map(({ name }) => name)).toEqual([
+			"cape-behind-blue-idle-right",
+			"weapon-behind-staff-idle-right",
+			"body-legs-female-idle-right",
+			"body-torso-female-idle-right",
+			"feet-brown-boots-idle-right",
+			"legs-brown-robe-idle-right",
+			"armour-brown-robe-idle-right",
+			"cape-blue-idle-right",
+			"head-female-idle-right",
+			"hair-blonde-idle-right",
+			"helmet-brown-hat-idle-right",
+			"weapon-staff-idle-right",
+		]);
+		// The robe has no idle sheet, so it stands still on its first walking frame.
+		expect(standing).toContainEqual({
+			name: "armour-brown-robe-idle-right",
+			texture: "lpc/armour/brown-robe/walk",
+			frame: 3 * 9,
+		});
+
+		const casting = mage({
+			moving: true,
+			aim: RIGHT,
+			attack: { elapsed: 0, aim: DOWN },
+		}).map(({ name }) => name);
+		expect(casting).toEqual(
+			expect.arrayContaining([
+				"body-legs-female-walk-right",
+				"legs-brown-robe-walk-right",
+				"feet-brown-boots-walk-right",
+				"body-torso-female-spellcast-down",
+				"armour-brown-robe-spellcast-down",
+				"hair-blonde-spellcast-down",
+				"weapon-staff-spellcast-down",
+			]),
+		);
+
+		// A falling body and robe are in one piece.
+		const dead = mage({ death: { elapsed: 0, duration: 300 } });
+		expect(dead.map(({ name }) => name)).toEqual([
+			"cape-behind-blue-hurt-down",
+			"weapon-behind-staff-hurt-down",
+			"body-torso-female-hurt-down",
+			"feet-brown-boots-hurt-down",
+			"armour-brown-robe-hurt-down",
+			"cape-blue-hurt-down",
+			"head-female-hurt-down",
+			"hair-blonde-hurt-down",
+			"helmet-brown-hat-hurt-down",
+			"weapon-staff-hurt-down",
+		]);
 	});
 
 	it("swing the weapon when the hit lands", () => {
@@ -202,7 +272,7 @@ describe("poses", () => {
 	});
 
 	it("show the team's cape in everything a Hero does", () => {
-		for (const heroClass of ["knight", "archer"] as const) {
+		for (const heroClass of ["knight", "archer", "mage"] as const) {
 			for (const team of ["blue", "red"] as const) {
 				for (const state of [
 					{},

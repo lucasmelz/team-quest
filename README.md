@@ -4,7 +4,7 @@
 
 A browser game for two teams of three: a small, simple take on Dota 2 and League of Legends. Play alone or with up to five friends, and bots fill the empty places. The plan is in the [v1 spec](https://github.com/lucasmelz/team-quest/issues/1).
 
-It is an early prototype. For now you can fight a few simple enemies on the lane as the Knight or the Archer. They hit back, so you can die too. You then respawn in your base, the paved area on the left, where you also recover health:
+It is an early prototype. For now you can fight a few simple enemies on the lane as the Knight, the Archer or the Mage. They hit back, so you can die too. You then respawn in your base, the paved area on the left, where you also recover health:
 
 - **Move:** WASD or the arrow keys
 - **Aim:** the mouse
@@ -48,5 +48,7 @@ Everyone sees 960×540 px of the map, scaled to fit the window, with black bars 
 ## Art
 
 Characters are drawn in layers, one for each piece of gear, and a cape in the colour of their team. To add an item, put its sheets in `public/assets/lpc/<slot>/<item>/` and its name in `src/game/characters/gear.ts`. Frames of another size than 64 px go in `animations.ts` next to it. A test checks that every sheet is there and has the right size.
+
+A robe is cut in two at the belt, with the lower part in `legs/`, so that a Mage can walk while casting.
 
 The characters and tiles come from the [Liberated Pixel Cup](https://lpc.opengameart.org/) collections.

@@ -1,5 +1,5 @@
 import { HIT_STEPS, STEPS_PER_SECOND, attackSteps } from "../../sim/simulation";
-import type { HeroClass, HeroState, Team } from "../../sim/state";
+import type { HeroClass, HeroState } from "../../sim/state";
 import {
 	type Action,
 	type Facing,
@@ -40,6 +40,22 @@ const ATTACKS: Record<
 		before: [0, 1, 2, 3, 4, 5, 6, 7, 8],
 		after: [9, 10, 11, 12],
 	},
+	// The arms open to let the bolt go in frame 4, and are down again in frame 0.
+	mage: {
+		action: "spellcast",
+		before: [0, 1, 2, 3],
+		after: [4, 5, 5, 6, 0, 0],
+	},
+};
+
+/** Who is under the gear, by the names of the art. */
+const BODIES: Record<
+	HeroClass,
+	{ body: string; head: string; beard: string | null; hair: string | null }
+> = {
+	knight: { body: "male", head: "human", beard: "brown", hair: null },
+	archer: { body: "male", head: "human", beard: "brown", hair: null },
+	mage: { body: "female", head: "female", beard: null, hair: "blonde" },
 };
 
 /** How fast a dying Hero falls, in frames a second, and where it lies still. */
@@ -111,7 +127,7 @@ const frameOf = (
 	layer: Layer,
 	item: string,
 ): LayerFrame | undefined => {
-	// A dead Hero lets go of its weapon and shield, which have no art for it.
+	// Most weapons and all shields have no art for a fall, so the dead drop them.
 	const animation = findAnimation(layer, item, action, facing);
 	if (!animation) return undefined;
 
@@ -124,22 +140,27 @@ const frameOf = (
 export const layerFrames = (
 	pose: Pose,
 	gear: GearList,
-	team: Team,
+	{ heroClass, team }: Pick<HeroState, "heroClass" | "team">,
 ): LayerFrame[] => {
+	const { body, head, beard, hair } = BODIES[heroClass];
 	const weapon = ["weapon", gear.weapon] as const;
+	const legs = ["legs", gear.legs] as const;
+	const feet = ["feet", gear.feet] as const;
+	// A robe hangs over the boots.
+	const hasRobe = heroClass === "mage";
 	const hasBow = gear.weapon === "bow";
 	// A bow hangs on the back, except when it is drawn towards the viewer.
 	const bowInFront =
 		pose.upper.action === "shoot" && pose.upper.facing === "down";
 	const layers: (readonly [Layer, string | null])[] = [
-		["body-legs", "male"],
-		["body-torso", "male"],
-		["legs", gear.legs],
-		["feet", gear.feet],
+		["body-legs", body],
+		["body-torso", body],
+		...(hasRobe ? [feet, legs] : [legs, feet]),
 		["armour", gear.armour],
 		["cape", team],
-		["head", "human"],
-		["beard", "brown"],
+		["head", head],
+		["beard", beard],
+		["hair", hair],
 		["helmet", gear.helmet],
 		["shield", gear.shield],
 	];

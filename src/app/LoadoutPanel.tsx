@@ -4,6 +4,7 @@ import { type GearSlot, type Loadout, gearOptions } from "../game/characters/gea
 const CLASSES = [
 	["knight", "Knight"],
 	["archer", "Archer"],
+	["mage", "Mage"],
 ] as const;
 
 const SLOTS: readonly (readonly [GearSlot, string])[] = [

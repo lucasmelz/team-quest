@@ -1,0 +1,45 @@
+The Mage's art comes from the Universal LPC Spritesheet Character Generator:
+https://github.com/liberatedpixelcup/Universal-LPC-Spritesheet-Character-Generator
+at commit 505d947928f051c420a5e7edd495e7649c21855c. Paths on the right are under
+its spritesheets/ folder. The generator's CREDITS.csv has every link.
+
+body-female/            body/bodies/female, cut in two at the belt
+    Benjamin K. Smith (BenCreating), bluecarrot16, TheraHedwig, Evert,
+    MuffinElZangano, Durrani, Pierre Vigier (pvigier), ElizaWy,
+    Matthew Krohn (makrohn), Johannes Sjölund (wulax),
+    Stephen Challener (Redshrike)
+    OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0
+
+head-female/            head/heads/human/female
+    bluecarrot16, Benjamin K. Smith (BenCreating), Stephen Challener (Redshrike)
+    OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0
+
+hair/                   hair/lob/adult, recoloured with the blonde palette
+    bluecarrot16
+    CC0
+
+armour/brown-robe/      torso/clothes/robe/female, brown, cut in two at the belt
+legs/brown-robe/
+    Luke Mehl
+    CC-BY-SA 3.0, GPL 3.0
+
+helmet/brown-hat/       hat/magic/wizard, base, belt and buckle in one image
+    Michael Whitlock (bigbeargames), Tuomo Untinen (reemax), JaidynReiman
+    CC-BY-SA 3.0, GPL 2.0, GPL 3.0
+
+feet/brown-boots/       feet/boots/basic/thin, recoloured with its brown palette
+    JaidynReiman, bluecarrot16, Nila122
+    OGA-BY 3.0, CC-BY-SA 3.0, GPL 2.0, GPL 3.0
+
+weapon/staff/           weapon/magic/simple/foreground
+weapon-behind/staff/    weapon/magic/simple/background
+    bluecarrot16, Dr. Jamgo
+    CC0
+
+cape/*/spellcast.png          cape/solid/fg, in the colours of the other capes
+    bluecarrot16, JaidynReiman
+    OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0
+
+cape-behind/*/spellcast.png   cape/solid/bg, in the colours of the other capes
+    Nila122, JaidynReiman
+    OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0

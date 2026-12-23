@@ -44,7 +44,7 @@ export class CharacterView {
 		}
 
 		const pose = poseOf(hero, now - this.loop.since);
-		const frames = layerFrames(pose, gear, hero.team);
+		const frames = layerFrames(pose, gear, hero);
 		while (this.images.length < frames.length) {
 			const image = this.scene.make.image({}, false);
 			this.images.push(image);

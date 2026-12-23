@@ -1,6 +1,6 @@
 import type * as Phaser from "phaser";
 import { STEPS_PER_SECOND } from "../../sim/simulation";
-import type { HeroState, MatchState } from "../../sim/state";
+import type { HeroState, MatchState, ShotState } from "../../sim/state";
 import { CharacterView } from "../characters/CharacterView";
 import type { GearList } from "../characters/gear";
 
@@ -17,19 +17,25 @@ const removeMissing = (
 	}
 };
 
+/** Both face right, so they only need turning to fly. */
+const SHOT_TEXTURES: Record<ShotState["kind"], string> = {
+	arrow: "arrow-projectile",
+	bolt: "bolt-projectile",
+};
+
 /** Draws a match from its state. It decides nothing about the match. */
 export class MatchView {
 	private readonly scene: Phaser.Scene;
 	private readonly characters = new Map<number, CharacterView>();
-	private readonly arrows = new Map<number, Phaser.GameObjects.Image>();
+	private readonly shots = new Map<number, Phaser.GameObjects.Image>();
 	private readonly characterLayer: Phaser.GameObjects.Layer;
-	private readonly arrowLayer: Phaser.GameObjects.Layer;
+	private readonly shotLayer: Phaser.GameObjects.Layer;
 	private readonly healthBarLayer: Phaser.GameObjects.Layer;
 
 	constructor(scene: Phaser.Scene) {
 		this.scene = scene;
 		this.characterLayer = scene.add.layer();
-		this.arrowLayer = scene.add.layer();
+		this.shotLayer = scene.add.layer();
 		this.healthBarLayer = scene.add.layer();
 	}
 
@@ -38,11 +44,11 @@ export class MatchView {
 		for (const hero of state.heroes) {
 			this.characterOf(hero.id).draw(hero, gearOf(hero), now);
 		}
-		for (const { id, x, y, angle } of state.shots) {
-			this.arrowOf(id).setPosition(x, y).setRotation(angle);
+		for (const shot of state.shots) {
+			this.shotOf(shot).setPosition(shot.x, shot.y).setRotation(shot.angle);
 		}
 		removeMissing(this.characters, state.heroes);
-		removeMissing(this.arrows, state.shots);
+		removeMissing(this.shots, state.shots);
 	}
 
 	/** Keeps the camera on a Hero. */
@@ -62,13 +68,13 @@ export class MatchView {
 		return character;
 	}
 
-	private arrowOf(id: number) {
-		let arrow = this.arrows.get(id);
-		if (!arrow) {
-			arrow = this.scene.make.image({ key: "arrow-projectile" }, false);
-			this.arrowLayer.add(arrow);
-			this.arrows.set(id, arrow);
+	private shotOf({ id, kind }: ShotState) {
+		let shot = this.shots.get(id);
+		if (!shot) {
+			shot = this.scene.make.image({ key: SHOT_TEXTURES[kind] }, false);
+			this.shotLayer.add(shot);
+			this.shots.set(id, shot);
 		}
-		return arrow;
+		return shot;
 	}
 }
