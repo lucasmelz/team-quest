@@ -11,6 +11,7 @@ export type Layer =
 	| "body-torso"
 	| "head"
 	| "beard"
+	| "hair"
 	/** A cape has a part behind the body and a part in front of it. */
 	| "cape-behind"
 	| "cape"
@@ -110,6 +111,12 @@ const mageArt: Art[] = [
 		layer: "head",
 		item: "female",
 		folder: "lpc/head-female",
+		actions: ["idle", "walk", "spellcast", "hurt"],
+	},
+	{
+		layer: "hair",
+		item: "blonde",
+		folder: "lpc/hair",
 		actions: ["idle", "walk", "spellcast", "hurt"],
 	},
 	...(

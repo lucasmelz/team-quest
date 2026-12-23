@@ -51,11 +51,11 @@ const ATTACKS: Record<
 /** Who is under the gear, by the names of the art. */
 const BODIES: Record<
 	HeroClass,
-	{ body: string; head: string; beard: string | null }
+	{ body: string; head: string; beard: string | null; hair: string | null }
 > = {
-	knight: { body: "male", head: "human", beard: "brown" },
-	archer: { body: "male", head: "human", beard: "brown" },
-	mage: { body: "female", head: "female", beard: null },
+	knight: { body: "male", head: "human", beard: "brown", hair: null },
+	archer: { body: "male", head: "human", beard: "brown", hair: null },
+	mage: { body: "female", head: "female", beard: null, hair: "blonde" },
 };
 
 /** How fast a dying Hero falls, in frames a second, and where it lies still. */
@@ -142,7 +142,7 @@ export const layerFrames = (
 	gear: GearList,
 	{ heroClass, team }: Pick<HeroState, "heroClass" | "team">,
 ): LayerFrame[] => {
-	const { body, head, beard } = BODIES[heroClass];
+	const { body, head, beard, hair } = BODIES[heroClass];
 	const weapon = ["weapon", gear.weapon] as const;
 	const legs = ["legs", gear.legs] as const;
 	const feet = ["feet", gear.feet] as const;
@@ -160,6 +160,7 @@ export const layerFrames = (
 		["cape", team],
 		["head", head],
 		["beard", beard],
+		["hair", hair],
 		["helmet", gear.helmet],
 		["shield", gear.shield],
 	];

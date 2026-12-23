@@ -173,6 +173,7 @@ describe("poses", () => {
 			"armour-brown-robe-idle-right",
 			"cape-blue-idle-right",
 			"head-female-idle-right",
+			"hair-blonde-idle-right",
 			"helmet-brown-hat-idle-right",
 			"weapon-staff-idle-right",
 		]);
@@ -195,6 +196,7 @@ describe("poses", () => {
 				"feet-brown-boots-walk-right",
 				"body-torso-female-spellcast-down",
 				"armour-brown-robe-spellcast-down",
+				"hair-blonde-spellcast-down",
 				"weapon-staff-spellcast-down",
 			]),
 		);
@@ -209,6 +211,7 @@ describe("poses", () => {
 			"armour-brown-robe-hurt-down",
 			"cape-blue-hurt-down",
 			"head-female-hurt-down",
+			"hair-blonde-hurt-down",
 			"helmet-brown-hat-hurt-down",
 			"weapon-staff-hurt-down",
 		]);
