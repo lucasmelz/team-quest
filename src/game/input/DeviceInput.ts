@@ -1,5 +1,6 @@
 import * as Phaser from "phaser";
-import type { HeroInput } from "../../sim/state";
+import { ABILITY_KEYS } from "../../sim/abilities";
+import type { AbilityKey, HeroInput } from "../../sim/state";
 
 const KEYS = {
 	left: ["A", "LEFT"],
@@ -20,6 +21,8 @@ export class DeviceInput {
 	private readonly keys: Record<Direction, Phaser.Input.Keyboard.Key[]>;
 	private readonly attackKey: Phaser.Input.Keyboard.Key | undefined;
 	private attackPressed = false;
+	private readonly abilityKeys = new Map<AbilityKey, Phaser.Input.Keyboard.Key>();
+	private readonly abilitiesPressed = new Set<AbilityKey>();
 
 	constructor(scene: Phaser.Scene) {
 		this.scene = scene;
@@ -44,11 +47,21 @@ export class DeviceInput {
 		);
 		this.attackKey = keyboard?.addKey("SPACE");
 		this.attackKey?.on(Phaser.Input.Keyboard.Events.DOWN, pressAttack);
+
+		for (const name of ABILITY_KEYS) {
+			const key = keyboard?.addKey(name.toUpperCase());
+			if (!key) continue;
+			this.abilityKeys.set(name, key);
+			key.on(Phaser.Input.Keyboard.Events.DOWN, () =>
+				this.abilitiesPressed.add(name),
+			);
+		}
 	}
 
 	/**
 	 * The input for one step, aimed from where the Hero is on the screen. Holding
 	 * the button keeps attacking, and a press shorter than a step still counts.
+	 * The keys of the abilities work the same way.
 	 */
 	read(hero: { x: number; y: number }): HeroInput {
 		const attack =
@@ -56,11 +69,16 @@ export class DeviceInput {
 			this.scene.input.activePointer.leftButtonDown() ||
 			this.attackKey?.isDown === true;
 		this.attackPressed = false;
+		const uses = (name: AbilityKey) =>
+			this.abilitiesPressed.has(name) ||
+			this.abilityKeys.get(name)?.isDown === true;
+		const abilities = { q: uses("q"), e: uses("e") };
+		this.abilitiesPressed.clear();
 		return {
 			moveX: this.isDown("left") ? -1 : this.isDown("right") ? 1 : 0,
 			moveY: this.isDown("up") ? -1 : this.isDown("down") ? 1 : 0,
 			aim: this.aimFrom(hero),
-			buttons: { attack },
+			buttons: { attack, ...abilities },
 		};
 	}
 

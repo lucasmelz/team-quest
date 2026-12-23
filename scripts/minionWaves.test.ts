@@ -36,6 +36,7 @@ const minion = (id: number, place: { x: number; y: number }): MinionState => ({
 	strength: 1,
 	health: minionMaxHealth({ kind: "melee", strength: 1 }),
 	cooldown: 0,
+	effects: [],
 });
 
 /** The map with the ground under every building as a wall. */

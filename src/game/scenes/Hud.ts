@@ -1,10 +1,13 @@
 import * as Phaser from "phaser";
+import { ABILITY_KEYS } from "../../sim/abilities";
+import { hasEffect } from "../../sim/effects";
 import { STEPS_PER_SECOND, maxHealth } from "../../sim/simulation";
 import { teamKills } from "../../sim/result";
-import type { MatchState, Team } from "../../sim/state";
+import type { HeroState, MatchState, Team } from "../../sim/state";
 import { HealthBar } from "../match/HealthBar";
 import { formatMatchTime } from "../match/matchTime";
 import { teamColors } from "../match/teamColors";
+import { ABILITY_BOX, AbilityBox } from "./AbilityBox";
 
 /** In the bottom left corner. The minimap is in the bottom right one. */
 const HEALTH_BAR = { width: 220, height: 20 };
@@ -19,12 +22,14 @@ export type HudData = {
 	getState: () => MatchState;
 };
 
-/** The timer, the kill score and the player's own health, over the match. */
+/** Over the match: the timer, the kill score, and the player's own state. */
 export class Hud extends Phaser.Scene {
 	private hudData!: HudData;
 	private healthBar!: HealthBar;
 	private healthText!: Phaser.GameObjects.Text;
-	private respawnText!: Phaser.GameObjects.Text;
+	/** Why the player can't do anything, if so. */
+	private helplessText!: Phaser.GameObjects.Text;
+	private abilities!: AbilityBox[];
 	private timeText!: Phaser.GameObjects.Text;
 	private killTexts!: Record<Team, Phaser.GameObjects.Text>;
 
@@ -43,7 +48,16 @@ export class Hud extends Phaser.Scene {
 		this.healthBar = new HealthBar(this, HEALTH_BAR);
 		this.healthBar.container.setPosition(x, y);
 		this.healthText = this.addText(x, y, 16);
-		this.respawnText = this.addText(width / 2, height / 3, 32);
+		this.helplessText = this.addText(width / 2, height / 3, 32);
+
+		// Side by side, above the health bar.
+		this.abilities = ABILITY_KEYS.map((key, index) => {
+			const place = {
+				x: MARGIN + ABILITY_BOX.width / 2 + index * (ABILITY_BOX.width + MARGIN),
+				y: y - HEALTH_BAR.height / 2 - MARGIN - ABILITY_BOX.height / 2,
+			};
+			return new AbilityBox(this, key, place, (...at) => this.addText(...at));
+		});
 
 		const middle = { x: width / 2, y: SCORE.height / 2 };
 		this.add.rectangle(
@@ -78,12 +92,17 @@ export class Hud extends Phaser.Scene {
 		// Rounded up, so that only the dead have none.
 		this.healthText.setText(`${Math.ceil(hero.health)} / ${full}`);
 
-		this.respawnText.setVisible(hero.death !== null);
+		for (const ability of this.abilities) ability.draw(hero);
+		this.helplessText.setText(this.whyHelpless(hero));
+	}
+
+	private whyHelpless(hero: HeroState) {
 		if (hero.death) {
 			const { elapsed, duration } = hero.death;
 			const seconds = Math.ceil((duration - elapsed) / STEPS_PER_SECOND);
-			this.respawnText.setText(`Respawning in ${seconds}`);
+			return `Respawning in ${seconds}`;
 		}
+		return hasEffect(hero, "stun") ? "Stunned" : "";
 	}
 
 	private addText(x: number, y: number, size: number) {

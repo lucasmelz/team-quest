@@ -11,7 +11,16 @@ You win by destroying the Red Core, which nothing can hurt until its Tower has f
 - **Move:** WASD or the arrow keys
 - **Aim:** the mouse
 - **Attack:** click, or Space. Hold it to keep attacking
+- **Abilities:** Q and E. Each has a cooldown, shown at the bottom left
 - **Class and gear:** the buttons at the top right
+
+| | Q | E |
+|---|---|---|
+| **Knight** | **Charge** at the cursor. It hurts minions on the way, and stops at the first enemy Hero, who is hurt and stunned | **Guard:** take less damage for a while |
+| **Archer** | **Volley:** five arrows in a fan | **Roll** where you walk, or at the cursor if you stand still |
+| **Mage** | **Fireball:** explodes where it ends and hurts everyone near | **Frost:** hurts and slows the enemies around you |
+
+A Hero with stars over the head is stunned and can't do anything. Ice at the feet means slowed, and a golden bubble means Guard.
 
 ## Development
 

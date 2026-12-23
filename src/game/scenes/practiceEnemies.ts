@@ -13,6 +13,8 @@ type PracticeEnemy = {
 	posts: readonly Point[];
 	/** Attacks all the time near its post, in the direction it faces. */
 	attacks: boolean;
+	/** Uses Charge whenever it can, on its way between two posts. */
+	charges?: boolean;
 };
 
 const SECONDS_PER_POST = 2;
@@ -50,7 +52,7 @@ const enemies: Readonly<Record<number, PracticeEnemy>> = {
 		posts: [{ x: 760, y: 1100 }],
 		attacks: true,
 	},
-	// Walks back and forth, swinging.
+	// Walks back and forth, swinging, and charges at whoever is in the way.
 	103: {
 		heroClass: "knight",
 		gear: {
@@ -66,6 +68,7 @@ const enemies: Readonly<Record<number, PracticeEnemy>> = {
 			{ x: 450, y: 970 },
 		],
 		attacks: true,
+		charges: true,
 	},
 };
 
@@ -137,12 +140,15 @@ export const enemyInputs = (state: MatchState): HeroInputs => {
 		const moveX = towards(place.x - x);
 		const moveY = towards(place.y - y);
 		const walking = moveX !== 0 || moveY !== 0;
+		const isNear = Math.hypot(post.x - x, post.y - y) < NEAR;
 		inputs[id] = {
 			moveX,
 			moveY,
 			aim: walking ? Math.atan2(moveY, moveX) : LEFT,
 			buttons: {
-				attack: enemy.attacks && Math.hypot(post.x - x, post.y - y) < NEAR,
+				attack: enemy.attacks && isNear,
+				q: enemy.charges === true && walking && isNear,
+				e: false,
 			},
 		};
 	}

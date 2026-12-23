@@ -144,6 +144,7 @@ export class Practice extends Phaser.Scene {
 			...enemyInputs(this.current),
 		});
 		this.current = state;
+		this.view.play(events, state);
 		for (const event of events) {
 			if (event.type !== "match-ended") continue;
 			const { result } = event;

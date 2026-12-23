@@ -16,6 +16,9 @@ const hero = (changes: Partial<HeroState> = {}): HeroState => ({
 	moving: false,
 	aim: DOWN,
 	attack: null,
+	dash: null,
+	cooldowns: { q: 0, e: 0 },
+	effects: [],
 	health: 700,
 	death: null,
 	kills: 0,
@@ -89,7 +92,7 @@ describe("gear", () => {
 
 	it("has art for every item, whatever its owner is doing", () => {
 		for (const heroClass of ["knight", "archer", "mage"] as const) {
-			const attack = { elapsed: 3, aim: RIGHT };
+			const attack = { elapsed: 3, aim: RIGHT, ability: null };
 			const death = { elapsed: 3, duration: 150 };
 			for (const [slot, items] of Object.entries(gearOptions[heroClass])) {
 				for (const item of items) {
@@ -115,7 +118,7 @@ describe("poses", () => {
 		const attacking = hero({
 			moving: true,
 			aim: RIGHT,
-			attack: { elapsed: 0, aim: DOWN },
+			attack: { elapsed: 0, aim: DOWN, ability: null },
 		});
 
 		expect(namesOf(attacking)).toEqual(
@@ -135,7 +138,7 @@ describe("poses", () => {
 		elapsed: number,
 		layer: string,
 	) =>
-		draw(hero({ heroClass, attack: { elapsed, aim: RIGHT } })).find(
+		draw(hero({ heroClass, attack: { elapsed, aim: RIGHT, ability: null } })).find(
 			({ name }) => name.startsWith(layer),
 		)?.frame;
 
@@ -190,7 +193,7 @@ describe("poses", () => {
 		const casting = mage({
 			moving: true,
 			aim: RIGHT,
-			attack: { elapsed: 0, aim: DOWN },
+			attack: { elapsed: 0, aim: DOWN, ability: null },
 		}).map(({ name }) => name);
 		expect(casting).toEqual(
 			expect.arrayContaining([
@@ -233,7 +236,7 @@ describe("poses", () => {
 	it("keep the weapon in sight through the whole swing, in any direction", () => {
 		for (const weapon of gearOptions.knight.weapon) {
 			const gear = { ...defaultGear.knight, weapon };
-			const names = namesOf(hero({ attack: { elapsed: 12, aim: RIGHT } }), gear);
+			const names = namesOf(hero({ attack: { elapsed: 12, aim: RIGHT, ability: null } }), gear);
 
 			expect(names).toContain(`weapon-${weapon}-slash-right`);
 			expect(names).toContain(`weapon-behind-${weapon}-slash-right`);
@@ -243,7 +246,7 @@ describe("poses", () => {
 	it("give the head, beard and helmet their own frames for shooting", () => {
 		const shooting = hero({
 			heroClass: "archer",
-			attack: { elapsed: 0, aim: DOWN },
+			attack: { elapsed: 0, aim: DOWN, ability: null },
 		});
 
 		expect(namesOf(shooting)).toEqual(
@@ -280,7 +283,7 @@ describe("poses", () => {
 				for (const state of [
 					{},
 					{ moving: true },
-					{ attack: { elapsed: 3, aim: RIGHT } },
+					{ attack: { elapsed: 3, aim: RIGHT, ability: null } },
 					{ death: { elapsed: 3, duration: 300 } },
 				]) {
 					const names = namesOf(hero({ heroClass, team, ...state })).join();
@@ -293,7 +296,7 @@ describe("poses", () => {
 
 	it("bring the bow to the front only when it is drawn towards the viewer", () => {
 		const shooting = (aim: number) =>
-			namesOf(hero({ heroClass: "archer", attack: { elapsed: 0, aim } }));
+			namesOf(hero({ heroClass: "archer", attack: { elapsed: 0, aim, ability: null } }));
 
 		expect(shooting(DOWN).slice(-2)).toEqual([
 			"weapon-bow-shoot-down",

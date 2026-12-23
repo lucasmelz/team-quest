@@ -1,16 +1,22 @@
 import type * as Phaser from "phaser";
+import { hasEffect } from "../../sim/effects";
 import { maxHealth } from "../../sim/simulation";
 import type { HeroState } from "../../sim/state";
+import { EffectsView, SLOWED_TINT } from "../match/EffectsView";
 import { HealthBar } from "../match/HealthBar";
 import { teamColors } from "../match/teamColors";
 import type { GearList } from "./gear";
-import { facingOf, layerFrames, poseOf } from "./pose";
+import { type LayerFrame, facingOf, layerFrames, poseOf, rollAngle } from "./pose";
 
 /** Around the feet, measured from the middle of the sprite. */
 const RING = { y: 27, width: 40, height: 18 };
 const HEALTH_BAR = { y: -34, width: 36, height: 4 };
 
+/** The copies that a dashing Hero leaves behind. */
+const TRAIL = { every: 22, alpha: 0.55, ms: 300, charge: 0xfdba74, roll: 0xffffff };
+
 type Layers = {
+	ground: Phaser.GameObjects.Layer;
 	characters: Phaser.GameObjects.Layer;
 	/** Above every character, so that nobody covers a health bar. */
 	healthBars: Phaser.GameObjects.Layer;
@@ -22,18 +28,24 @@ export class CharacterView {
 	private readonly scene: Phaser.Scene;
 	private readonly ring: Phaser.GameObjects.Ellipse;
 	private readonly healthBar: HealthBar;
+	private readonly effects: EffectsView;
+	private readonly characters: Phaser.GameObjects.Layer;
+	/** Where the last copy of a dashing Hero was left. */
+	private lastCopy: { x: number; y: number } | null = null;
 	/** From the back to the front. Any of them can show any layer. */
 	private readonly images: Phaser.GameObjects.Image[] = [];
 	/** What the Hero's walking or standing looks like, and since when. */
 	private loop = { name: "", since: 0 };
 
-	constructor(scene: Phaser.Scene, { characters, healthBars }: Layers) {
+	constructor(scene: Phaser.Scene, { ground, characters, healthBars }: Layers) {
 		this.scene = scene;
 		this.ring = scene.add.ellipse(0, RING.y, RING.width, RING.height);
 		this.container = scene.add.container(0, 0, [this.ring]);
+		this.characters = characters;
 		characters.add(this.container);
 		this.healthBar = new HealthBar(scene, HEALTH_BAR);
 		healthBars.add(this.healthBar.container);
+		this.effects = new EffectsView(scene, { ground, above: healthBars });
 	}
 
 	/** `now` is the time in the match, in seconds. */
@@ -50,11 +62,17 @@ export class CharacterView {
 			this.images.push(image);
 			this.container.add(image);
 		}
+		const isSlowed = hasEffect(hero, "slow");
+		const rotation = rollAngle(hero);
 		this.images.forEach((image, index) => {
 			const layer = frames[index];
-			image.setVisible(layer !== undefined);
+			image.setVisible(layer !== undefined).setRotation(rotation);
 			if (layer) image.setTexture(layer.texture, layer.frame);
+			if (isSlowed) image.setTint(SLOWED_TINT);
+			else image.clearTint();
 		});
+		this.leaveTrail(hero, frames, rotation);
+		this.effects.draw(hero, now);
 
 		const color = teamColors[hero.team];
 		this.ring
@@ -73,8 +91,45 @@ export class CharacterView {
 			.setDepth(hero.death ? -1 : hero.y);
 	}
 
+	/** A dash is so short that it needs a trail to be seen. */
+	private leaveTrail(
+		{ x, y, dash }: HeroState,
+		frames: readonly LayerFrame[],
+		rotation: number,
+	) {
+		if (!dash) {
+			this.lastCopy = null;
+			return;
+		}
+		const last = this.lastCopy;
+		if (last && Math.hypot(x - last.x, y - last.y) < TRAIL.every) return;
+		this.lastCopy = { x, y };
+		const copy = this.scene.add
+			.container(
+				x,
+				y,
+				frames.map(({ texture, frame }) =>
+					this.scene.make
+						.image({ key: texture, frame }, false)
+						.setRotation(rotation)
+						.setTintFill(TRAIL[dash.ability]),
+				),
+			)
+			.setAlpha(TRAIL.alpha)
+			// Behind the Hero, and in front of the dead.
+			.setDepth(y - 1);
+		this.characters.add(copy);
+		this.scene.tweens.add({
+			targets: copy,
+			alpha: 0,
+			duration: TRAIL.ms,
+			onComplete: () => copy.destroy(),
+		});
+	}
+
 	destroy() {
 		this.container.destroy();
 		this.healthBar.destroy();
+		this.effects.destroy();
 	}
 }

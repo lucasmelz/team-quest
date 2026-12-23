@@ -68,6 +68,9 @@ describe("blendStates", () => {
 		moving: true,
 		aim: 0,
 		attack: null,
+		dash: null,
+		cooldowns: { q: 0, e: 0 },
+		effects: [],
 		health: 450,
 		death: null,
 		kills: 0,
@@ -139,6 +142,7 @@ describe("blendStates", () => {
 			strength: 1,
 			health: 250,
 			cooldown,
+			effects: [],
 		});
 		const { minions } = blendStates(
 			match(4, [], [], [minion(1, 10, 5), minion(2, 0, 1), minion(3, 0, 0)]),
@@ -163,9 +167,21 @@ describe("blendStates", () => {
 		expect(blended.heroes[0]?.x).toBe(100);
 	});
 
+	it("turns a rolling Hero smoothly, from the start of the Roll", () => {
+		const rolling = (elapsed: number) =>
+			hero({ dash: { ability: "roll", angle: 0, elapsed, passed: [] } });
+		const elapsed = (from: HeroState, to: HeroState) =>
+			blendStates(match(4, [from]), match(5, [to]), 0.5).heroes[0]?.dash
+				?.elapsed;
+
+		expect(elapsed(hero({}), rolling(1))).toBe(0.5);
+		expect(elapsed(rolling(3), rolling(4))).toBe(3.5);
+		expect(elapsed(rolling(7), hero({}))).toBeUndefined();
+	});
+
 	it("carries an attack on, and begins a new one from the start", () => {
 		const attacking = (elapsed: number) =>
-			hero({ attack: { elapsed, aim: 0 } });
+			hero({ attack: { elapsed, aim: 0, ability: null } });
 		const elapsed = (from: HeroState, to: HeroState) =>
 			blendStates(match(4, [from]), match(5, [to]), 0.5).heroes[0]?.attack
 				?.elapsed;
