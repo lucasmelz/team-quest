@@ -44,12 +44,16 @@ describe("blendStates", () => {
 		y: 0,
 		moving: true,
 		aim: 0,
+		team: "blue",
 		attack: null,
+		health: 450,
+		death: null,
 		...changes,
 	});
 	const shot = (id: number, x: number): ShotState => ({
 		id,
 		heroId: 0,
+		team: "blue",
 		x,
 		y: 0,
 		angle: 0,
@@ -82,6 +86,16 @@ describe("blendStates", () => {
 
 		expect(blended.heroes[1]?.x).toBe(50);
 		expect(blended.shots).toEqual([shot(2, 30)]);
+	});
+
+	it("draws a Hero who respawns in base, not on the way there", () => {
+		const blended = blendStates(
+			match(4, [hero({ x: 900, death: { elapsed: 149, duration: 150 } })]),
+			match(5, [hero({ x: 100 })]),
+			0.5,
+		);
+
+		expect(blended.heroes[0]?.x).toBe(100);
 	});
 
 	it("carries an attack on, and begins a new one from the start", () => {

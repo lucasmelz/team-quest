@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import type { Loadout } from './characters/gear';
 import { Boot } from './scenes/Boot';
+import { Hud } from './scenes/Hud';
 import { Practice } from './scenes/Practice';
 import { Preloader } from './scenes/Preloader';
 
@@ -57,7 +58,8 @@ export const openGame = (parent: HTMLElement, getLoadout: () => Loadout) => {
         scene: [
             Boot,
             Preloader,
-            new Practice(getLoadout)
+            new Practice(getLoadout),
+            Hud
         ],
         scale: {
             mode: Phaser.Scale.RESIZE,

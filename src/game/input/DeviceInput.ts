@@ -18,6 +18,7 @@ const DOWN = Math.PI / 2;
 export class DeviceInput {
 	private readonly scene: Phaser.Scene;
 	private readonly keys: Record<Direction, Phaser.Input.Keyboard.Key[]>;
+	private readonly attackKey: Phaser.Input.Keyboard.Key | undefined;
 	private attackPressed = false;
 
 	constructor(scene: Phaser.Scene) {
@@ -35,16 +36,25 @@ export class DeviceInput {
 		const pressAttack = () => {
 			this.attackPressed = true;
 		};
-		scene.input.on(Phaser.Input.Events.POINTER_DOWN, pressAttack);
-		keyboard?.addKey("SPACE").on(Phaser.Input.Keyboard.Events.DOWN, pressAttack);
+		scene.input.on(
+			Phaser.Input.Events.POINTER_DOWN,
+			(pointer: Phaser.Input.Pointer) => {
+				if (pointer.leftButtonDown()) pressAttack();
+			},
+		);
+		this.attackKey = keyboard?.addKey("SPACE");
+		this.attackKey?.on(Phaser.Input.Keyboard.Events.DOWN, pressAttack);
 	}
 
 	/**
-	 * The input for one step, aimed from where the Hero is on the screen. Each
-	 * press attacks once, even one that is shorter than a step.
+	 * The input for one step, aimed from where the Hero is on the screen. Holding
+	 * the button keeps attacking, and a press shorter than a step still counts.
 	 */
 	read(hero: { x: number; y: number }): HeroInput {
-		const attack = this.attackPressed;
+		const attack =
+			this.attackPressed ||
+			this.scene.input.activePointer.leftButtonDown() ||
+			this.attackKey?.isDown === true;
 		this.attackPressed = false;
 		return {
 			moveX: this.isDown("left") ? -1 : this.isDown("right") ? 1 : 0,

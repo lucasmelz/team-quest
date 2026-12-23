@@ -1,5 +1,5 @@
-import { STEPS_PER_SECOND, attackSteps } from "../../sim/simulation";
-import type { HeroClass, HeroState } from "../../sim/state";
+import { HIT_STEPS, STEPS_PER_SECOND, attackSteps } from "../../sim/simulation";
+import type { HeroClass, HeroState, Team } from "../../sim/state";
 import {
 	type Action,
 	type Facing,
@@ -14,8 +14,8 @@ export type Motion = {
 	facing: Facing;
 	/** How long it has been going on. */
 	seconds: number;
-	/** How much of an attack is done, from 0 to 1. */
-	progress: number;
+	/** Which frame to show, or null to loop through them all. */
+	frame: number | null;
 };
 
 /** Legs can walk while the rest of the character attacks. */
@@ -24,7 +24,27 @@ export type Pose = { upper: Motion; legs: Motion };
 /** One image to draw. `name` is the animation that the frame belongs to. */
 export type LayerFrame = { name: string; texture: string; frame: number };
 
-const ATTACKS: Record<HeroClass, Action> = { knight: "slash", archer: "shoot" };
+/**
+ * The frames of each attack, before and after its hit or shot. Each frame gets
+ * an equal share of its half, so a repeated one shows for longer.
+ */
+const ATTACKS: Record<
+	HeroClass,
+	{ action: Action; before: readonly number[]; after: readonly number[] }
+> = {
+	// The weapon strikes in frame 4, and is lowered again in frame 0.
+	knight: { action: "slash", before: [0, 1, 2, 3], after: [4, 5, 5, 0, 0, 0] },
+	// The arrow is gone from frame 9, and a new one is ready in frame 12.
+	archer: {
+		action: "shoot",
+		before: [0, 1, 2, 3, 4, 5, 6, 7, 8],
+		after: [9, 10, 11, 12],
+	},
+};
+
+/** How fast a dying Hero falls, in frames a second, and where it lies still. */
+const FALL_RATE = 10;
+const LAST_FALL_FRAME = 5;
 
 const degrees = (value: number) => (value * Math.PI) / 180;
 
@@ -38,25 +58,48 @@ export const facingOf = (angle: number, sideArc = degrees(45)): Facing => {
 	return Math.sin(angle) > 0 ? "down" : "up";
 };
 
+const attackFrame = (heroClass: HeroClass, elapsed: number) => {
+	const { before, after } = ATTACKS[heroClass];
+	const share = (frames: readonly number[], done: number) =>
+		frames[Math.min(Math.floor(done * frames.length), frames.length - 1)] ?? 0;
+	return elapsed < HIT_STEPS
+		? share(before, elapsed / HIT_STEPS)
+		: share(
+				after,
+				(elapsed - HIT_STEPS) / (attackSteps(heroClass) - HIT_STEPS),
+			);
+};
+
 /** `seconds` is how long the Hero has been walking or standing this way. */
 export const poseOf = (hero: HeroState, seconds: number): Pose => {
+	if (hero.death) {
+		const falling = hero.death.elapsed / STEPS_PER_SECOND;
+		const fall: Motion = {
+			action: "hurt",
+			facing: "down",
+			seconds: falling,
+			frame: Math.min(Math.floor(falling * FALL_RATE), LAST_FALL_FRAME),
+		};
+		return { upper: fall, legs: fall };
+	}
+
 	const loop: Motion = {
 		action: hero.moving ? "walk" : "idle",
 		facing: facingOf(hero.aim),
 		seconds,
-		progress: 0,
+		frame: null,
 	};
 	if (!hero.attack) return { upper: loop, legs: loop };
 
 	const attack: Motion = {
-		action: ATTACKS[hero.heroClass],
+		action: ATTACKS[hero.heroClass].action,
 		facing: facingOf(
 			hero.attack.aim,
 			// An Archer turns sideways for every diagonal shot.
 			degrees(hero.heroClass === "archer" ? 67.5 : 45),
 		),
 		seconds: hero.attack.elapsed / STEPS_PER_SECOND,
-		progress: hero.attack.elapsed / attackSteps(hero.heroClass),
+		frame: attackFrame(hero.heroClass, hero.attack.elapsed),
 	};
 	return { upper: attack, legs: hero.moving ? loop : attack };
 };
@@ -64,26 +107,25 @@ export const poseOf = (hero: HeroState, seconds: number): Pose => {
 const LEG_LAYERS: readonly Layer[] = ["body-legs", "legs", "feet"];
 
 const frameOf = (
-	{ action, facing, seconds, progress }: Motion,
+	{ action, facing, seconds, frame }: Motion,
 	layer: Layer,
 	item: string,
 ): LayerFrame | undefined => {
-	const animation =
-		findAnimation(layer, item, action, facing) ??
-		// The head, beard and helmets have no sheets for shooting yet.
-		findAnimation(layer, item, "idle", facing);
+	// A dead Hero lets go of its weapon and shield, which have no art for it.
+	const animation = findAnimation(layer, item, action, facing);
 	if (!animation) return undefined;
 
 	const { name, sheet, frames, loopRate } = animation;
-	const index =
-		loopRate === null
-			? Math.min(Math.floor(progress * frames.length), frames.length - 1)
-			: Math.floor(seconds * loopRate) % frames.length;
+	const index = frame ?? Math.floor(seconds * loopRate) % frames.length;
 	return { name, texture: sheet.key, frame: frames[index] ?? 0 };
 };
 
 /** The images that make up a character, from the back to the front. */
-export const layerFrames = (pose: Pose, gear: GearList): LayerFrame[] => {
+export const layerFrames = (
+	pose: Pose,
+	gear: GearList,
+	team: Team,
+): LayerFrame[] => {
 	const weapon = ["weapon", gear.weapon] as const;
 	const hasBow = gear.weapon === "bow";
 	// A bow hangs on the back, except when it is drawn towards the viewer.
@@ -95,6 +137,7 @@ export const layerFrames = (pose: Pose, gear: GearList): LayerFrame[] => {
 		["legs", gear.legs],
 		["feet", gear.feet],
 		["armour", gear.armour],
+		["cape", team],
 		["head", "human"],
 		["beard", "brown"],
 		["helmet", gear.helmet],
@@ -103,6 +146,7 @@ export const layerFrames = (pose: Pose, gear: GearList): LayerFrame[] => {
 	if (hasBow && !bowInFront) layers.unshift(weapon);
 	else layers.push(weapon);
 	if (hasBow) layers.push(["arrow", "wooden"]);
+	layers.unshift(["cape-behind", team], ["weapon-behind", gear.weapon]);
 
 	return layers.flatMap(([layer, item]) => {
 		if (item === null) return [];

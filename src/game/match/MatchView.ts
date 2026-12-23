@@ -24,11 +24,13 @@ export class MatchView {
 	private readonly arrows = new Map<number, Phaser.GameObjects.Image>();
 	private readonly characterLayer: Phaser.GameObjects.Layer;
 	private readonly arrowLayer: Phaser.GameObjects.Layer;
+	private readonly healthBarLayer: Phaser.GameObjects.Layer;
 
 	constructor(scene: Phaser.Scene) {
 		this.scene = scene;
 		this.characterLayer = scene.add.layer();
 		this.arrowLayer = scene.add.layer();
+		this.healthBarLayer = scene.add.layer();
 	}
 
 	draw(state: MatchState, gearOf: (hero: HeroState) => GearList) {
@@ -51,8 +53,10 @@ export class MatchView {
 	private characterOf(id: number) {
 		let character = this.characters.get(id);
 		if (!character) {
-			character = new CharacterView(this.scene);
-			this.characterLayer.add(character.container);
+			character = new CharacterView(this.scene, {
+				characters: this.characterLayer,
+				healthBars: this.healthBarLayer,
+			});
 			this.characters.set(id, character);
 		}
 		return character;

@@ -7,12 +7,13 @@ import { DeviceInput } from "../input/DeviceInput";
 import { MatchView } from "../match/MatchView";
 import { StepClock } from "../match/StepClock";
 import { blendStates } from "../match/blendStates";
-import { partnerGear, partnerInput } from "./practicePartner";
+import type { HudData } from "./Hud";
+import { drawPlaceholderBases, placeholderTeams } from "./placeholderTeams";
+import { enemyGear, enemyInputs, placeEnemies } from "./practiceEnemies";
 
 const PLAYER = 0;
-const PARTNER = 1;
 
-/** The player's Hero and a partner of the other class, on the open map. */
+/** The player's Hero against a few simple enemies, on the open map. */
 export class Practice extends Phaser.Scene {
 	private readonly getLoadout: () => Loadout;
 	private simulation!: Simulation;
@@ -39,8 +40,13 @@ export class Practice extends Phaser.Scene {
 			map.createLayer(layer, tileset);
 		}
 
+		drawPlaceholderBases(this);
+
 		const tiled = this.cache.tilemap.get("map").data as TiledMap;
-		this.simulation = createSimulation({ grid: gridFromTiled(tiled) });
+		this.simulation = createSimulation({
+			grid: gridFromTiled(tiled),
+			teams: placeholderTeams,
+		});
 		this.devices = new DeviceInput(this);
 		this.view = new MatchView(this);
 		this.clock = new StepClock();
@@ -51,6 +57,9 @@ export class Practice extends Phaser.Scene {
 		camera.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
 		camera.setZoom(2);
 		this.view.follow(camera, PLAYER);
+
+		const hudData: HudData = { heroId: PLAYER, getState: () => this.drawn };
+		this.scene.launch("Hud", hudData);
 	}
 
 	override update(time: number) {
@@ -61,23 +70,18 @@ export class Practice extends Phaser.Scene {
 		for (let i = 0; i < steps; i++) this.step();
 
 		this.drawn = blendStates(this.previous, this.current, blend);
-		this.view.draw(this.drawn, (hero) =>
-			hero.id === PLAYER ? gear : partnerGear[hero.heroClass],
-		);
+		this.view.draw(this.drawn, ({ id }) => enemyGear(id) ?? gear);
 	}
 
 	private startMatch(heroClass: HeroClass) {
 		this.heroClass = heroClass;
+		const spawn = placeholderTeams.blue.spawns[0];
+		if (!spawn) throw new Error("The map has no spawn");
 		this.current = this.simulation.start({
 			seed: Date.now(),
 			heroes: [
-				{ id: PLAYER, heroClass, x: 400, y: 300 },
-				{
-					id: PARTNER,
-					heroClass: heroClass === "archer" ? "knight" : "archer",
-					x: 200,
-					y: 220,
-				},
+				{ id: PLAYER, heroClass, team: "blue", ...spawn },
+				...placeEnemies(placeholderTeams),
 			],
 		});
 		this.previous = this.current;
@@ -90,7 +94,7 @@ export class Practice extends Phaser.Scene {
 		this.previous = this.current;
 		this.current = this.simulation.step(this.current, {
 			[PLAYER]: this.devices.read(player),
-			[PARTNER]: partnerInput(this.current.step),
+			...enemyInputs(this.current, placeholderTeams),
 		}).state;
 	}
 }
