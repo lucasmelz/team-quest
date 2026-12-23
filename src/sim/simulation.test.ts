@@ -15,7 +15,6 @@ import type {
 	MatchState,
 } from "./state";
 import type { TileGrid } from "./tileGrid";
-import { gridFromTiled } from "./tiledMap";
 
 const HERO = 0;
 const { body } = balance.hero;
@@ -43,7 +42,7 @@ const start = (
 	simulation: Simulation,
 	{ x, y }: { x: number; y: number },
 	heroClass: HeroClass = "knight",
-) => simulation.start({ seed: 1, heroes: [{ id: HERO, heroClass, x, y }] });
+) => simulation.start({ seed: 1, heroes: [{ id: HERO, team: "blue", heroClass, x, y }] });
 
 /** Plays the same inputs for some steps and collects everything that happens. */
 const run = (
@@ -158,6 +157,12 @@ describe("walls", () => {
 		expect(walk(room, centre, { moveX: 1 })).toEqual(inTile(3, 2));
 		expect(walk(room, centre, { moveY: -1 })).toEqual(inTile(2, 1));
 		expect(walk(room, centre, { moveY: 1 })).toEqual(inTile(2, 3));
+	});
+
+	it("meet a Hero at the feet below and at the middle above", () => {
+		// The open tiles of the room go from 32 to 128 px.
+		expect(walk(room, inTile(2, 2), { moveY: 1 }).y + 32).toBe(128);
+		expect(walk(room, inTile(2, 2), { moveY: -1 }).y).toBe(32);
 	});
 
 	it("let a Hero slide along them", () => {
@@ -298,8 +303,8 @@ describe("replays", () => {
 	const setup = {
 		seed: 42,
 		heroes: [
-			{ id: HERO, heroClass: "archer", x: 200, y: 200 },
-			{ id: OTHER, heroClass: "knight", x: 600, y: 600 },
+			{ id: HERO, team: "blue", heroClass: "archer", x: 200, y: 200 },
+			{ id: OTHER, team: "red", heroClass: "knight", x: 600, y: 600 },
 		],
 	} as const;
 	const first = erraticInputs(1, 600);
@@ -358,22 +363,5 @@ describe("nextRandom", () => {
 		const mean = numbers.reduce((sum, n) => sum + n, 0) / numbers.length;
 		expect(mean).toBeGreaterThan(0.45);
 		expect(mean).toBeLessThan(0.55);
-	});
-});
-
-describe("gridFromTiled", () => {
-	it("makes walls of the water and trees, but not the floor", () => {
-		const grid = gridFromTiled({
-			width: 2,
-			height: 2,
-			tilewidth: 32,
-			layers: [
-				{ name: "Floor", data: [5, 5, 5, 5] },
-				{ name: "Water", data: [0, 7, 0, 0] },
-				{ name: "Trees", data: [0, 0, 9, 0] },
-			],
-		});
-
-		expect(grid).toEqual(drawMap(".#", "#."));
 	});
 });

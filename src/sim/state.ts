@@ -1,5 +1,8 @@
 export type HeroClass = "knight" | "archer";
 
+/** Blue starts on the left of the map, Red on the right. */
+export type Team = "blue" | "red";
+
 /** What one Hero does in one step, whoever or whatever decides it. */
 export type HeroInput = {
 	/** -1 is left, 1 is right. */
@@ -16,6 +19,7 @@ export type HeroInputs = Readonly<Record<number, HeroInput | undefined>>;
 
 export type HeroState = {
 	id: number;
+	team: Team;
 	heroClass: HeroClass;
 	/** The middle of the Hero's sprite, in map pixels. */
 	x: number;
