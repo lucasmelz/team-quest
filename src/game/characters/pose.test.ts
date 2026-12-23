@@ -9,6 +9,7 @@ const DOWN = Math.PI / 2;
 
 const hero = (changes: Partial<HeroState> = {}): HeroState => ({
 	id: 0,
+	team: "blue",
 	heroClass: "knight",
 	x: 0,
 	y: 0,

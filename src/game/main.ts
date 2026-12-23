@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import type { Loadout } from './characters/gear';
 import { Boot } from './scenes/Boot';
+import { Minimap } from './scenes/Minimap';
 import { Practice } from './scenes/Practice';
 import { Preloader } from './scenes/Preloader';
 
@@ -50,17 +51,20 @@ export const openGame = (parent: HTMLElement, getLoadout: () => Loadout) => {
     //  https://docs.phaser.io/api-documentation/typedef/types-core#gameconfig
     const game = new DisposableGame({
         type: Phaser.AUTO,
-        width: window.innerWidth,
-        height: window.innerHeight,
+        //  How much of the world everyone sees, in map pixels, whatever their window.
+        width: 960,
+        height: 540,
         parent,
         backgroundColor: '#028af8',
+        pixelArt: true,
         scene: [
             Boot,
             Preloader,
-            new Practice(getLoadout)
+            new Practice(getLoadout),
+            Minimap
         ],
         scale: {
-            mode: Phaser.Scale.RESIZE,
+            mode: Phaser.Scale.FIT,
             autoCenter: Phaser.Scale.CENTER_BOTH,
         },
     });

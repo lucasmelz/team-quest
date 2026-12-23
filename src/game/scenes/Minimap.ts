@@ -1,0 +1,87 @@
+import * as Phaser from "phaser";
+import type { HeroState, Team } from "../../sim/state";
+import { COLLISION_LAYER, type TiledMap } from "../../sim/tiledMap";
+
+export type MinimapData = {
+	map: TiledMap;
+	playerId: number;
+	/** Asked before every frame. */
+	heroes: () => readonly HeroState[];
+};
+
+/** Screen pixels for each tile of the map. */
+const SCALE = 2;
+const MARGIN = 8;
+const TERRAIN = "minimap-terrain";
+
+/** The colour of a tile is that of the last of these layers with a tile there. */
+const LAYER_COLOURS = [
+	["Grass", "#3b8f41"],
+	["Paths", "#c1934f"],
+	["Stone", "#c9cdb4"],
+	[COLLISION_LAYER, "#123f26"],
+] as const;
+
+const TEAM_COLOURS: Record<Team, number> = { blue: 0x3b82f6, red: 0xef4444 };
+
+/** The whole map in the corner of the screen, over the match. */
+export class Minimap extends Phaser.Scene {
+	private shown!: MinimapData;
+	private dots!: Phaser.GameObjects.Graphics;
+
+	constructor() {
+		super("Minimap");
+	}
+
+	init(data: MinimapData) {
+		this.shown = data;
+	}
+
+	create() {
+		const { map } = this.shown;
+		this.drawTerrain(map);
+
+		const [width, height] = [map.width * SCALE, map.height * SCALE];
+		const x = this.scale.width - width - MARGIN;
+		const y = this.scale.height - height - MARGIN;
+		this.add
+			.rectangle(x, y, width, height)
+			.setOrigin(0)
+			.setStrokeStyle(4, 0x000000, 0.7);
+		this.add.image(x, y, TERRAIN).setOrigin(0).setScale(SCALE);
+		this.dots = this.add.graphics({ x, y });
+	}
+
+	override update() {
+		const { map, playerId, heroes } = this.shown;
+		const scale = SCALE / map.tilewidth;
+		this.dots.clear();
+		// The player's own Hero is on top and stands out by its white edge.
+		const isPlayer = (hero: HeroState) => Number(hero.id === playerId);
+		const inOrder = [...heroes()].sort((a, b) => isPlayer(a) - isPlayer(b));
+		for (const { id, team, x, y } of inOrder) {
+			this.dots.fillStyle(id === playerId ? 0xffffff : 0x000000);
+			this.dots.fillCircle(x * scale, y * scale, 5);
+			this.dots.fillStyle(TEAM_COLOURS[team]);
+			this.dots.fillCircle(x * scale, y * scale, 3.5);
+		}
+	}
+
+	/** One pixel for each tile. */
+	private drawTerrain(map: TiledMap) {
+		if (this.textures.exists(TERRAIN)) this.textures.remove(TERRAIN);
+		const texture = this.textures.createCanvas(TERRAIN, map.width, map.height);
+		if (!texture) return;
+		for (const [name, colour] of LAYER_COLOURS) {
+			texture.context.fillStyle = colour;
+			map.layers
+				.find((layer) => layer.name === name)
+				?.data?.forEach((tile, index) => {
+					if (tile === 0) return;
+					const [x, y] = [index % map.width, Math.floor(index / map.width)];
+					texture.context.fillRect(x, y, 1, 1);
+				});
+		}
+		texture.refresh();
+	}
+}

@@ -7,17 +7,28 @@ import type {
 	MatchEvent,
 	MatchState,
 	ShotState,
+	Team,
 } from "./state";
-import { type TileGrid, moveBox } from "./tileGrid";
+import { type Point, type Rect, type TileGrid, moveBox } from "./tileGrid";
 
 export const STEPS_PER_SECOND = 30;
 
 /** Everything about a map that the rules need. It never changes in a match. */
-export type MatchMap = { grid: TileGrid };
+export type MatchMap = {
+	grid: TileGrid;
+	/** `spawns` are positions for a Hero, one for each of a team's three. */
+	teams: Record<Team, { base: Rect; spawns: readonly Point[] }>;
+};
 
 export type MatchSetup = {
 	seed: number;
-	heroes: readonly { id: number; heroClass: HeroClass; x: number; y: number }[];
+	heroes: readonly {
+		id: number;
+		team: Team;
+		heroClass: HeroClass;
+		x: number;
+		y: number;
+	}[];
 };
 
 export type Simulation = {
@@ -57,13 +68,16 @@ const flyShot = (shot: ShotState): ShotState => {
 };
 
 /** The rules of the game, on one map. The same inputs always end the same. */
-export const createSimulation = ({ grid }: MatchMap): Simulation => ({
+export const createSimulation = ({
+	grid,
+}: Pick<MatchMap, "grid">): Simulation => ({
 	start: ({ seed, heroes }) => ({
 		step: 0,
 		random: seed | 0,
 		nextShotId: 1,
-		heroes: heroes.map(({ id, heroClass, x, y }) => ({
+		heroes: heroes.map(({ id, team, heroClass, x, y }) => ({
 			id,
+			team,
 			heroClass,
 			x,
 			y,
