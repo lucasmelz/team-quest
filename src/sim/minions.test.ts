@@ -51,7 +51,7 @@ const setUp = ({
 	minions?: MinionState[];
 	step?: number;
 } = {}) => {
-	const simulation = createSimulation({ grid, teams, lane });
+	const simulation = createSimulation({ grid, teams, lane, buildings: null });
 	const state: MatchState = {
 		...simulation.start({ seed: 1, heroes }),
 		minions,
@@ -183,7 +183,12 @@ describe("waves", () => {
 	});
 
 	it("give every minion an id of its own, apart from the Heroes'", () => {
-		const simulation = createSimulation({ grid: field(), teams, lane });
+		const simulation = createSimulation({
+			grid: field(),
+			teams,
+			lane,
+			buildings: null,
+		});
 		let state = simulation.start({
 			seed: 1,
 			heroes: [hero({ x: 25, y: 1210 }, { id: 103 })],
@@ -241,7 +246,12 @@ describe("waves", () => {
 	});
 
 	it("do not come to a map without a lane", () => {
-		const simulation = createSimulation({ grid: field(), teams, lane: [] });
+		const simulation = createSimulation({
+			grid: field(),
+			teams,
+			lane: [],
+			buildings: null,
+		});
 		const { state } = simulation.step(simulation.start({ seed: 1, heroes: [] }), {});
 
 		expect(state.minions).toEqual([]);

@@ -1,6 +1,13 @@
 import * as Phaser from "phaser";
 import { STEPS_PER_SECOND } from "../../sim/simulation";
-import type { HeroState, MatchState, MinionState, ShotState } from "../../sim/state";
+import type {
+	BuildingState,
+	HeroState,
+	MatchState,
+	MinionState,
+	ShotState,
+} from "../../sim/state";
+import { BuildingView } from "../buildings/BuildingView";
 import { CharacterView } from "../characters/CharacterView";
 import type { GearList } from "../characters/gear";
 import { MinionView } from "../minions/MinionView";
@@ -35,12 +42,15 @@ export class MatchView {
 	private readonly characters = new Map<number, CharacterView>();
 	private readonly minions = new Map<number, MinionView>();
 	private readonly shots = new Map<number, ShotView>();
+	private readonly buildings = new Map<number, BuildingView>();
+	private readonly groundLayer: Phaser.GameObjects.Layer;
 	private readonly characterLayer: Phaser.GameObjects.Layer;
 	private readonly shotLayer: Phaser.GameObjects.Layer;
 	private readonly healthBarLayer: Phaser.GameObjects.Layer;
 
 	constructor(scene: Phaser.Scene) {
 		this.scene = scene;
+		this.groundLayer = scene.add.layer();
 		this.characterLayer = scene.add.layer();
 		this.shotLayer = scene.add.layer();
 		this.healthBarLayer = scene.add.layer();
@@ -55,6 +65,10 @@ export class MatchView {
 		for (const shot of state.shots) {
 			this.shotOf(shot).setPosition(shot.x, shot.y).setRotation(shot.angle);
 		}
+		for (const building of state.buildings) {
+			this.buildingOf(building).draw(building, state);
+		}
+		removeMissing(this.buildings, state.buildings);
 		removeMissing(this.characters, state.heroes);
 		removeMissing(this.minions, state.minions);
 		removeMissing(this.shots, state.shots);
@@ -87,6 +101,20 @@ export class MatchView {
 			this.minions.set(id, minion);
 		}
 		return minion;
+	}
+
+	private buildingOf(building: BuildingState) {
+		let view = this.buildings.get(building.id);
+		if (!view) {
+			view = new BuildingView(this.scene, building, {
+				ground: this.groundLayer,
+				characters: this.characterLayer,
+				shots: this.shotLayer,
+				healthBars: this.healthBarLayer,
+			});
+			this.buildings.set(building.id, view);
+		}
+		return view;
 	}
 
 	private shotOf({ id, kind, team }: ShotState) {

@@ -144,6 +144,7 @@ describe("practice enemies", () => {
 			const hero = state.heroes[index];
 			expect(Math.abs((hero?.x ?? 0) - x)).toBeLessThan(6);
 			expect(Math.abs((hero?.y ?? 0) - y)).toBeLessThan(6);
+			// So no Tower shot at them either.
 			expect(hero?.health).toBe(maxHealth(hero?.heroClass ?? "knight"));
 		}
 	});

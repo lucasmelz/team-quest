@@ -4,7 +4,7 @@
  */
 export const balance = {
 	match: {
-		/** When a match ends at the latest. */
+		/** When a match ends at the latest. Whoever is ahead then wins. */
 		length: 720,
 	},
 	hero: {
@@ -106,5 +106,22 @@ export const balance = {
 	orb: {
 		speed: 300,
 		startDistance: 16,
+	},
+	building: {
+		/**
+		 * How far inside the edge of its ground fighters aim at a building, so
+		 * that they come close to it before they hit it.
+		 */
+		depth: 12,
+	},
+	tower: {
+		health: 4000,
+		damage: 100,
+		attackTime: 1,
+		/** From the middle of the Tower to the enemy's position. */
+		range: 400,
+	},
+	core: {
+		health: 5000,
 	},
 } as const;

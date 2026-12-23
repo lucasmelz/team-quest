@@ -1,0 +1,5 @@
+The Towers and Cores in building/, and their ruins, are put together from
+"LPC Base Assets/tiles/castle_outside.png". The roofs are half as tall as there,
+red ones are recoloured, and so are the shaded sides of roofs and round walls.
+"LPC Base Assets/CREDITS.TXT" says who made the castle tiles, and under which
+licences.

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { balance } from "../src/sim/balance.ts";
+import { withBuildings } from "../src/sim/buildings.ts";
 import {
 	type MatchMap,
 	STEPS_PER_SECOND,
@@ -57,8 +58,8 @@ const footprints = [buildings.blue, buildings.red].flatMap(({ tower, core }) => 
 	core,
 ]);
 const onBuilding = (tile: Tile) => footprints.some((rect) => covers(rect, tile));
-/** The map as it will be once the Towers and Cores stand on it. */
-const builtUp = withWalls(onBuilding);
+/** The map with the Towers and Cores on it. */
+const builtUp = withBuildings(grid, buildings);
 
 /** Where a Hero stands when its body fills a tile, and the other way round. */
 const inTile = ({ column, row }: Tile): Point => ({
@@ -125,8 +126,13 @@ const input = (moveX: number, moveY: number): HeroInput => ({
 const walkThrough = (walls: TileGrid, points: readonly Point[]) => {
 	const [start, ...rest] = points;
 	if (!start) throw new Error("nowhere to start");
-	// Alone on the map, without minions to fight on the way.
-	const simulation = createSimulation({ ...map, grid: walls, lane: [] });
+	// Alone on the map, without minions or Towers to fight on the way.
+	const simulation = createSimulation({
+		...map,
+		grid: walls,
+		lane: [],
+		buildings: null,
+	});
 	let state = simulation.start({
 		seed: 1,
 		heroes: [{ id: HERO, team: "blue", heroClass: "knight", ...start }],
@@ -314,7 +320,11 @@ describe("walking", () => {
 	});
 
 	it("stops at every wall, and gets away from it again", () => {
-		const simulation = createSimulation({ ...map, lane: [] } satisfies MatchMap);
+		const simulation = createSimulation({
+			...map,
+			lane: [],
+			buildings: null,
+		} satisfies MatchMap);
 		const stepsPerTile = Math.ceil(
 			(tileSize / balance.hero.speed) * STEPS_PER_SECOND,
 		);

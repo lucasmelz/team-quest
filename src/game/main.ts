@@ -1,9 +1,8 @@
 import * as Phaser from 'phaser';
-import type { Loadout } from './characters/gear';
 import { Boot } from './scenes/Boot';
 import { Hud } from './scenes/Hud';
 import { Minimap } from './scenes/Minimap';
-import { Practice } from './scenes/Practice';
+import { Practice, type PracticeOptions } from './scenes/Practice';
 import { Preloader } from './scenes/Preloader';
 
 /**
@@ -44,10 +43,11 @@ class DisposableGame extends Phaser.Game {
 }
 
 /**
- * Starts the game inside `parent`. `getLoadout` says what the player is, and may
- * change its answer at any time. `destroy` stops the game and removes all of it.
+ * Starts the game inside `parent`. `restart` begins a new match, and `destroy`
+ * stops the game and removes all of it.
  */
-export const openGame = (parent: HTMLElement, getLoadout: () => Loadout) => {
+export const openGame = (parent: HTMLElement, options: PracticeOptions) => {
+    const practice = new Practice(options);
     //  Find out more information about the Game Config at:
     //  https://docs.phaser.io/api-documentation/typedef/types-core#gameconfig
     const game = new DisposableGame({
@@ -61,7 +61,7 @@ export const openGame = (parent: HTMLElement, getLoadout: () => Loadout) => {
         scene: [
             Boot,
             Preloader,
-            new Practice(getLoadout),
+            practice,
             Minimap,
             Hud
         ],
@@ -80,5 +80,5 @@ export const openGame = (parent: HTMLElement, getLoadout: () => Loadout) => {
     game.events.once(Phaser.Core.Events.READY, () => resized.observe(parent));
     game.events.once(Phaser.Core.Events.DESTROY, () => resized.disconnect());
 
-    return { destroy: () => game.destroy(true) };
+    return { restart: () => practice.restart(), destroy: () => game.destroy(true) };
 };

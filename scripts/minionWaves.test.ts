@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { balance } from "../src/sim/balance.ts";
+import { withBuildings } from "../src/sim/buildings.ts";
 import { minionMaxHealth } from "../src/sim/minions.ts";
 import { createRoute } from "../src/sim/route.ts";
 import { STEPS_PER_SECOND, createSimulation } from "../src/sim/simulation.ts";
 import type { MatchState, MinionState } from "../src/sim/state.ts";
 import { type TiledMap, laneMapFromTiled } from "../src/sim/tiledMap.ts";
-import type { TileGrid } from "../src/sim/tileGrid.ts";
 
 // On the map that ships, so that a change made in Tiled is checked too.
 const file = join(import.meta.dirname, "../public/assets/lane-map.json");
@@ -39,25 +39,7 @@ const minion = (id: number, place: { x: number; y: number }): MinionState => ({
 });
 
 /** The map with the ground under every building as a wall. */
-const builtUp: TileGrid = {
-	...grid,
-	solid: grid.solid.map((solid, tile) => {
-		const x = (tile % grid.width) * grid.tileSize;
-		const y = Math.floor(tile / grid.width) * grid.tileSize;
-		return (
-			solid ||
-			[buildings.blue, buildings.red]
-				.flatMap(({ tower, core }) => [tower, core])
-				.some(
-					(rect) =>
-						x >= rect.x &&
-						x < rect.x + rect.width &&
-						y >= rect.y &&
-						y < rect.y + rect.height,
-				)
-		);
-	}),
-};
+const builtUp = withBuildings(grid, buildings);
 
 describe("two waves", () => {
 	it("meet near the middle of the map and fight with no player involved", () => {
@@ -84,6 +66,44 @@ describe("two waves", () => {
 	});
 });
 
+describe("a whole match without players", () => {
+	it("ends at 12:00 at the latest, with neither team ahead", () => {
+		const simulation = createSimulation(map);
+		let state = simulation.start({ seed: 1, heroes: [] });
+		while (!state.result) state = simulation.step(state, {}).state;
+
+		expect(state.step).toBeLessThanOrEqual(12 * 60 * STEPS_PER_SECOND);
+		expect(state.result.winner).toBeNull();
+	});
+});
+
+describe("a team without minions", () => {
+	it("loses its Tower and then its Core to the other's", () => {
+		const simulation = createSimulation(map);
+		let state = simulation.start({ seed: 1, heroes: [] });
+		const fallen: string[] = [];
+		while (!state.result) {
+			const { state: after, events } = simulation.step(state, {});
+			for (const event of events) {
+				if (event.type !== "building-destroyed") continue;
+				const building = state.buildings.find(({ id }) => id === event.buildingId);
+				fallen.push(`${building?.team} ${building?.kind}`);
+			}
+			state = {
+				...after,
+				minions: after.minions.filter(({ team }) => team === "blue"),
+			};
+		}
+
+		expect(fallen).toEqual(["red tower", "red core"]);
+		expect(state.result).toEqual({
+			end: "core",
+			winner: "blue",
+			decidedBy: "core-health",
+		});
+	});
+});
+
 describe("minions on the map", () => {
 	it("have room beside the lane's line, even with the buildings there", () => {
 		// The lane ends in front of the Cores.
@@ -107,7 +127,7 @@ describe("minions on the map", () => {
 		["as it is", grid],
 		["with the buildings there", builtUp],
 	])("find their way from everywhere to the end of the lane, %s", (_, walls) => {
-		const simulation = createSimulation({ ...map, grid: walls });
+		const simulation = createSimulation({ ...map, grid: walls, buildings: null });
 		const end = lane.at(-1) ?? { x: 0, y: 0 };
 		const starts = openTiles.filter(
 			({ column, row }) => !walls.solid[row * grid.width + column],

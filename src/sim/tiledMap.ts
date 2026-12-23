@@ -26,7 +26,7 @@ export type TiledMap = {
 };
 
 export type LaneMap = MatchMap & {
-	/** The ground that each building will stand on. */
+	/** The ground that each building stands on. */
 	buildings: Record<Team, { tower: Rect; core: Rect }>;
 };
 

@@ -7,12 +7,13 @@ import { appRoutes } from "./routes";
 /** Stands in for Phaser, which needs a real canvas. */
 const fakeGame = () => {
 	const destroy = vi.fn();
+	const restart = vi.fn();
 	const openGame = vi.fn<OpenGame>((parent) => {
 		parent.append(document.createElement("canvas"));
-		return { destroy };
+		return { restart, destroy };
 	});
 	const loadGame = vi.fn<LoadGame>(async () => openGame);
-	return { destroy, openGame, loadGame };
+	return { destroy, restart, openGame, loadGame };
 };
 
 const renderApp = (path: string, loadGame: LoadGame) => {
@@ -70,7 +71,7 @@ describe("practice", () => {
 		const { openGame, loadGame } = fakeGame();
 		renderApp("/practice", loadGame);
 		await screen.findByRole("button", { name: "Archer", pressed: true });
-		const getLoadout = openGame.mock.calls[0]?.[1];
+		const getLoadout = openGame.mock.calls[0]?.[1].getLoadout;
 		const press = (name: string) =>
 			fireEvent.click(screen.getByRole("button", { name }));
 
@@ -101,6 +102,42 @@ describe("practice", () => {
 		press("Archer");
 		expect(getLoadout?.().gear.armour).toBe("plate");
 		expect(openGame).toHaveBeenCalledOnce();
+	});
+
+	it("shows the results of a match until a new one starts", async () => {
+		const { openGame, restart, loadGame } = fakeGame();
+		renderApp("/practice", loadGame);
+		await screen.findByRole("button", { name: "Archer", pressed: true });
+		const onEnded = openGame.mock.calls[0]?.[1].onEnded;
+		expect(screen.queryByRole("dialog")).toBeNull();
+
+		act(() =>
+			onEnded?.({
+				result: { end: "core", winner: "red", decidedBy: "core-health" },
+				heroes: [],
+				playerId: 0,
+			}),
+		);
+		expect(screen.getByRole("dialog", { name: "Red wins!" })).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+		expect(restart).toHaveBeenCalledOnce();
+
+		act(() => onEnded?.(null));
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(openGame).toHaveBeenCalledOnce();
+	});
+
+	it("can start late, to try out the end of a match", async () => {
+		for (const [path, startStep] of [
+			["/practice", 0],
+			["/practice?time=11:50", 710 * 30],
+		] as const) {
+			const { openGame, loadGame } = fakeGame();
+			renderApp(path, loadGame);
+			await vi.waitFor(() => expect(openGame).toHaveBeenCalledOnce());
+
+			expect(openGame.mock.calls[0]?.[1]).toMatchObject({ startStep });
+		}
 	});
 
 	it("opens no game when the player leaves while it is loading", async () => {

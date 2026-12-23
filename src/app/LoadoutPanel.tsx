@@ -1,11 +1,8 @@
 import type { MouseEvent } from "react";
+import { classNames } from "./names";
 import { type GearSlot, type Loadout, gearOptions } from "../game/characters/gear";
 
-const CLASSES = [
-	["knight", "Knight"],
-	["archer", "Archer"],
-	["mage", "Mage"],
-] as const;
+const CLASSES = ["knight", "archer", "mage"] as const;
 
 const SLOTS: readonly (readonly [GearSlot, string])[] = [
 	["armour", "Armour"],
@@ -33,14 +30,14 @@ export const LoadoutPanel = ({
 	onNextItem,
 }: LoadoutPanelProps) => (
 	<div className="loadout" onMouseDown={keepFocus}>
-		{CLASSES.map(([heroClass, name]) => (
+		{CLASSES.map((heroClass) => (
 			<button
 				key={heroClass}
 				type="button"
 				aria-pressed={heroClass === loadout.heroClass}
 				onClick={() => onClassChange(heroClass)}
 			>
-				{name}
+				{classNames[heroClass]}
 			</button>
 		))}
 		{SLOTS.filter(

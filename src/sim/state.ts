@@ -1,3 +1,5 @@
+import type { Rect } from "./tileGrid";
+
 export type HeroClass = "knight" | "archer" | "mage";
 
 /** Blue starts on the left of the map, Red on the right. */
@@ -33,6 +35,11 @@ export type HeroState = {
 	health: number;
 	/** Both are in steps. The Hero respawns when `elapsed` reaches `duration`. */
 	death: { elapsed: number; duration: number } | null;
+	/** How many enemy Heroes it killed, and how often it died itself. */
+	kills: number;
+	deaths: number;
+	/** All the health it took from Heroes, minions and buildings. */
+	damage: number;
 };
 
 export type MinionKind = "melee" | "ranged";
@@ -57,6 +64,38 @@ export type MinionState = {
 	/** Steps until it can attack again. */
 	cooldown: number;
 };
+
+export type BuildingKind = "tower" | "core";
+
+export type BuildingState = {
+	/** No Hero and no minion of the match ever has the same one. */
+	id: number;
+	team: Team;
+	kind: BuildingKind;
+	/** What it stands on. It stays blocked by the ruins of a fallen building. */
+	ground: Rect;
+	/** It is 0 only for a fallen building. */
+	health: number;
+	/** Steps until a Tower can attack again. */
+	cooldown: number;
+	/**
+	 * Whom a Tower attacks. It is `provoked` by a Hero who hit an ally of the
+	 * Tower, and then doesn't look for another target. A Core never has one.
+	 */
+	target: { id: number; provoked: boolean } | null;
+};
+
+/** What decides a match, from the first to the last. */
+export type Tiebreak = "core-health" | "tower-health" | "kills";
+
+export type MatchResult = {
+	/** Whether a Core fell, or both at once, or the time ran out. */
+	end: "core" | "time";
+} & (
+	| { winner: Team; decidedBy: Tiebreak }
+	/** A draw. */
+	| { winner: null; decidedBy: null }
+);
 
 /** An Archer shoots arrows, a Mage magic bolts and a ranged minion orbs. */
 export type ShotKind = "arrow" | "bolt" | "orb";
@@ -89,11 +128,15 @@ export type MatchState = {
 	heroes: readonly HeroState[];
 	minions: readonly MinionState[];
 	shots: readonly ShotState[];
+	/** A Tower and a Core for each team, unless the map has none. */
+	buildings: readonly BuildingState[];
+	/** Nothing changes any more once there is one. */
+	result: MatchResult | null;
 };
 
 /**
  * Something that happened during a step, for sounds and effects. Attackers and
- * killers are Heroes or minions.
+ * killers are Heroes, minions or Towers.
  */
 export type MatchEvent =
 	| { type: "attack-started"; heroId: number }
@@ -102,4 +145,12 @@ export type MatchEvent =
 	| { type: "hero-died"; heroId: number; killerId: number }
 	| { type: "hero-respawned"; heroId: number }
 	| { type: "minion-hit"; minionId: number; attackerId: number; damage: number }
-	| { type: "minion-died"; minionId: number; killerId: number };
+	| { type: "minion-died"; minionId: number; killerId: number }
+	| {
+			type: "building-hit";
+			buildingId: number;
+			attackerId: number;
+			damage: number;
+	  }
+	| { type: "building-destroyed"; buildingId: number; killerId: number }
+	| { type: "match-ended"; result: MatchResult };

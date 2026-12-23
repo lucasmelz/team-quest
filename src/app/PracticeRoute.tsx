@@ -1,21 +1,30 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { type Loadout, defaultGear, withNextItem } from "../game/characters/gear";
+import { stepOfTime } from "../game/match/matchTime";
+import type { EndedMatch, PracticeOptions } from "../game/scenes/Practice";
 import { LoadoutPanel } from "./LoadoutPanel";
+import { Results } from "./Results";
 
 /** A running game, drawn inside the element it was opened in. */
-export type OpenedGame = { destroy: () => void };
-/** The game asks `getLoadout` before every frame, so changes show at once. */
+export type OpenedGame = { restart: () => void; destroy: () => void };
 export type OpenGame = (
 	parent: HTMLElement,
-	getLoadout: () => Loadout,
+	options: PracticeOptions,
 ) => OpenedGame;
 export type LoadGame = () => Promise<OpenGame>;
 
-/** Runs the game at `#/practice` for as long as the player stays there. */
+/**
+ * Runs the game at `#/practice` for as long as the player stays there. With
+ * `#/practice?time=11:50`, matches start at that time instead of 0:00.
+ */
 export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 	const parentRef = useRef<HTMLDivElement>(null);
+	const gameRef = useRef<OpenedGame>(undefined);
 	const [failed, setFailed] = useState(false);
+	const [ended, setEnded] = useState<EndedMatch | null>(null);
+	const [search] = useSearchParams();
+	const startStep = stepOfTime(search.get("time"));
 	const [heroClass, setHeroClass] = useState<Loadout["heroClass"]>("archer");
 	const [gear, setGear] = useState(defaultGear);
 	const loadout = { heroClass, gear: gear[heroClass] };
@@ -30,11 +39,15 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 		if (!parent) return;
 
 		let left = false;
-		let game: OpenedGame | undefined;
 		loadGame()
 			.then((openGame) => {
 				// The player may have left while the game was still loading.
-				if (!left) game = openGame(parent, () => loadoutRef.current);
+				if (left) return;
+				gameRef.current = openGame(parent, {
+					getLoadout: () => loadoutRef.current,
+					onEnded: setEnded,
+					startStep,
+				});
 			})
 			.catch((error: unknown) => {
 				console.error(error);
@@ -43,9 +56,11 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 
 		return () => {
 			left = true;
-			game?.destroy();
+			gameRef.current?.destroy();
+			gameRef.current = undefined;
+			setEnded(null);
 		};
-	}, [loadGame]);
+	}, [loadGame, startStep]);
 
 	return (
 		<main>
@@ -54,6 +69,9 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 				<p role="alert" className="game-message">
 					The game could not load. Check your connection and reload the page.
 				</p>
+			)}
+			{ended && (
+				<Results {...ended} onPlayAgain={() => gameRef.current?.restart()} />
 			)}
 			<Link to="/" className="leave-game">
 				Leave

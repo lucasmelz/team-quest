@@ -1,6 +1,11 @@
 import * as Phaser from "phaser";
 import { type Simulation, createSimulation } from "../../sim/simulation";
-import type { HeroClass, MatchState } from "../../sim/state";
+import type {
+	HeroClass,
+	HeroState,
+	MatchResult,
+	MatchState,
+} from "../../sim/state";
 import {
 	COLLISION_LAYER,
 	type LaneMap,
@@ -18,9 +23,29 @@ import { enemyGear, enemyInputs, placeEnemies } from "./practiceEnemies";
 
 const PLAYER = 0;
 
-/** The player's Hero, minions on the lane, and a few simple enemies beside it. */
+/** How long everyone sees the Core fall before the results cover it, in ms. */
+const RESULTS_DELAY = 1500;
+
+/** Everything that the results screen shows. */
+export type EndedMatch = {
+	result: MatchResult;
+	heroes: readonly HeroState[];
+	/** The player's own Hero. */
+	playerId: number;
+};
+
+export type PracticeOptions = {
+	/** Asked before every frame, so changes show at once. */
+	getLoadout: () => Loadout;
+	/** Told when a match has ended, and with nothing when a new one starts. */
+	onEnded: (match: EndedMatch | null) => void;
+	/** Every match starts at this step, to try out its end without the wait. */
+	startStep: number;
+};
+
+/** The player's Hero, both teams' minions and buildings, and simple enemies. */
 export class Practice extends Phaser.Scene {
-	private readonly getLoadout: () => Loadout;
+	private readonly options: PracticeOptions;
 	private map!: LaneMap;
 	private simulation!: Simulation;
 	private devices!: DeviceInput;
@@ -31,11 +56,16 @@ export class Practice extends Phaser.Scene {
 	private current!: MatchState;
 	/** What is on the screen, a moment behind `current`. */
 	private drawn!: MatchState;
+	private results: Phaser.Time.TimerEvent | undefined;
 
-	/** `getLoadout` is asked before every frame, so changes show at once. */
-	constructor(getLoadout: () => Loadout) {
+	constructor(options: PracticeOptions) {
 		super("Practice");
-		this.getLoadout = getLoadout;
+		this.options = options;
+	}
+
+	/** Starts a new match, as the same class. */
+	restart() {
+		this.startMatch(this.options.getLoadout().heroClass);
 	}
 
 	create() {
@@ -55,7 +85,7 @@ export class Practice extends Phaser.Scene {
 		this.devices = new DeviceInput(this);
 		this.view = new MatchView(this);
 		this.clock = new StepClock();
-		this.startMatch(this.getLoadout().heroClass);
+		this.restart();
 
 		const camera = this.cameras.main;
 		// Stops at the edges of the map, so nothing outside it shows.
@@ -73,7 +103,7 @@ export class Practice extends Phaser.Scene {
 	}
 
 	override update(time: number) {
-		const { heroClass, gear } = this.getLoadout();
+		const { heroClass, gear } = this.options.getLoadout();
 		if (heroClass !== this.heroClass) this.startMatch(heroClass);
 
 		const { steps, blend } = this.clock.advance(time);
@@ -88,24 +118,44 @@ export class Practice extends Phaser.Scene {
 		const { teams } = this.map;
 		const [spawn] = teams.blue.spawns;
 		if (!spawn) throw new Error("The map has no spawn points");
-		this.current = this.simulation.start({
-			seed: Date.now(),
-			heroes: [
-				{ id: PLAYER, team: "blue", heroClass, ...spawn },
-				...placeEnemies(),
-			],
-		});
+		this.current = {
+			...this.simulation.start({
+				seed: Date.now(),
+				heroes: [
+					{ id: PLAYER, team: "blue", heroClass, ...spawn },
+					...placeEnemies(),
+				],
+			}),
+			step: this.options.startStep,
+		};
 		this.previous = this.current;
 		this.drawn = this.current;
+		this.results?.remove();
+		this.input.keyboard?.enableGlobalCapture();
+		this.options.onEnded(null);
 	}
 
 	private step() {
 		const player = this.drawn.heroes.find(({ id }) => id === PLAYER);
 		if (!player) return;
 		this.previous = this.current;
-		this.current = this.simulation.step(this.current, {
+		const { state, events } = this.simulation.step(this.current, {
 			[PLAYER]: this.devices.read(player),
 			...enemyInputs(this.current),
-		}).state;
+		});
+		this.current = state;
+		for (const event of events) {
+			if (event.type !== "match-ended") continue;
+			const { result } = event;
+			this.results = this.time.delayedCall(RESULTS_DELAY, () => {
+				// Lets Space and the arrow keys work on the results screen.
+				this.input.keyboard?.disableGlobalCapture();
+				this.options.onEnded({
+					result,
+					heroes: state.heroes,
+					playerId: PLAYER,
+				});
+			});
+		}
 	}
 }
