@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { HeroState, MatchState, ShotState } from "../../sim/state";
+import type {
+	HeroState,
+	MatchState,
+	MinionState,
+	ShotState,
+} from "../../sim/state";
 import { StepClock } from "./StepClock";
 import { blendStates } from "./blendStates";
 
@@ -52,8 +57,10 @@ describe("blendStates", () => {
 	});
 	const shot = (id: number, x: number): ShotState => ({
 		id,
-		heroId: 0,
+		kind: "arrow",
+		attackerId: 0,
 		team: "blue",
+		damage: 50,
 		x,
 		y: 0,
 		angle: 0,
@@ -63,7 +70,16 @@ describe("blendStates", () => {
 		step: number,
 		heroes: HeroState[],
 		shots: ShotState[] = [],
-	): MatchState => ({ step, random: 0, nextShotId: 9, heroes, shots });
+		minions: MinionState[] = [],
+	): MatchState => ({
+		step,
+		random: 0,
+		nextShotId: 9,
+		nextMinionId: 9,
+		heroes,
+		minions,
+		shots,
+	});
 
 	it("draws heroes and arrows part of the way between two steps", () => {
 		const blended = blendStates(
@@ -86,6 +102,33 @@ describe("blendStates", () => {
 
 		expect(blended.heroes[1]?.x).toBe(50);
 		expect(blended.shots).toEqual([shot(2, 30)]);
+	});
+
+	it("draws minions part of the way, and their attacks from the start", () => {
+		const minion = (id: number, x: number, cooldown: number): MinionState => ({
+			id,
+			team: "red",
+			kind: "melee",
+			x,
+			y: 0,
+			moving: true,
+			aim: 0,
+			laneOffset: 0,
+			strength: 1,
+			health: 250,
+			cooldown,
+		});
+		const { minions } = blendStates(
+			match(4, [], [], [minion(1, 10, 5), minion(2, 0, 1), minion(3, 0, 0)]),
+			match(5, [], [], [minion(1, 20, 4), minion(2, 0, 30), minion(4, 70, 0)]),
+			0.5,
+		);
+
+		expect(minions.map(({ id, x, cooldown }) => [id, x, cooldown])).toEqual([
+			[1, 15, 4.5],
+			[2, 0, 30],
+			[4, 70, 0],
+		]);
 	});
 
 	it("draws a Hero who respawns in base, not on the way there", () => {

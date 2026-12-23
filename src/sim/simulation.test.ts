@@ -52,7 +52,7 @@ const teams: MatchMap["teams"] = {
 	},
 };
 const createSimulation = ({ grid }: { grid: TileGrid }) =>
-	createSimulationWithTeams({ grid, teams });
+	createSimulationWithTeams({ grid, teams, lane: [] });
 
 const input = (changes: Partial<HeroInput> = {}): HeroInput => ({
 	moveX: 0,
@@ -356,7 +356,9 @@ describe("attack timing", () => {
 		const clicked = run(state, 1, { [HERO]: attack(0.6) });
 		const turned = run(clicked.state, 10, { [HERO]: input({ aim: 3 }) });
 
-		expect(turned.state.shots).toMatchObject([{ heroId: HERO, angle: 0.6 }]);
+		expect(turned.state.shots).toMatchObject([
+			{ kind: "arrow", attackerId: HERO, angle: 0.6 },
+		]);
 	});
 
 	it("slows the Hero down to 60% until the attack is over", () => {

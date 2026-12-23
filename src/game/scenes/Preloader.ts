@@ -1,6 +1,7 @@
 import { Scene } from "phaser";
 import type { TiledMap } from "../../sim/tiledMap";
 import { characterSheets } from "../characters/animations";
+import { minionSheets } from "../minions/minionSheets";
 
 /** Loads the art and shows how far along it is. */
 export class Preloader extends Scene {
@@ -37,6 +38,9 @@ export class Preloader extends Scene {
 				frameWidth: frameSize,
 				frameHeight: frameSize,
 			});
+		}
+		for (const { key, frameWidth, frameHeight } of minionSheets) {
+			this.load.spritesheet(key, `${key}.png`, { frameWidth, frameHeight });
 		}
 	}
 

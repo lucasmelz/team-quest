@@ -1,8 +1,12 @@
-import type * as Phaser from "phaser";
+import * as Phaser from "phaser";
 import { STEPS_PER_SECOND } from "../../sim/simulation";
-import type { HeroState, MatchState } from "../../sim/state";
+import type { HeroState, MatchState, MinionState, ShotState } from "../../sim/state";
 import { CharacterView } from "../characters/CharacterView";
 import type { GearList } from "../characters/gear";
+import { MinionView } from "../minions/MinionView";
+import { teamColors } from "./teamColors";
+
+const BOLT_RADIUS = 4;
 
 /** Removes and forgets everything whose id is no longer in the match. */
 const removeMissing = (
@@ -17,19 +21,22 @@ const removeMissing = (
 	}
 };
 
+type ShotView = Phaser.GameObjects.Image | Phaser.GameObjects.Arc;
+
 /** Draws a match from its state. It decides nothing about the match. */
 export class MatchView {
 	private readonly scene: Phaser.Scene;
 	private readonly characters = new Map<number, CharacterView>();
-	private readonly arrows = new Map<number, Phaser.GameObjects.Image>();
+	private readonly minions = new Map<number, MinionView>();
+	private readonly shots = new Map<number, ShotView>();
 	private readonly characterLayer: Phaser.GameObjects.Layer;
-	private readonly arrowLayer: Phaser.GameObjects.Layer;
+	private readonly shotLayer: Phaser.GameObjects.Layer;
 	private readonly healthBarLayer: Phaser.GameObjects.Layer;
 
 	constructor(scene: Phaser.Scene) {
 		this.scene = scene;
 		this.characterLayer = scene.add.layer();
-		this.arrowLayer = scene.add.layer();
+		this.shotLayer = scene.add.layer();
 		this.healthBarLayer = scene.add.layer();
 	}
 
@@ -38,11 +45,13 @@ export class MatchView {
 		for (const hero of state.heroes) {
 			this.characterOf(hero.id).draw(hero, gearOf(hero), now);
 		}
-		for (const { id, x, y, angle } of state.shots) {
-			this.arrowOf(id).setPosition(x, y).setRotation(angle);
+		for (const minion of state.minions) this.minionOf(minion).draw(minion, now);
+		for (const shot of state.shots) {
+			this.shotOf(shot).setPosition(shot.x, shot.y).setRotation(shot.angle);
 		}
 		removeMissing(this.characters, state.heroes);
-		removeMissing(this.arrows, state.shots);
+		removeMissing(this.minions, state.minions);
+		removeMissing(this.shots, state.shots);
 	}
 
 	/** Keeps the camera on a Hero. */
@@ -62,13 +71,30 @@ export class MatchView {
 		return character;
 	}
 
-	private arrowOf(id: number) {
-		let arrow = this.arrows.get(id);
-		if (!arrow) {
-			arrow = this.scene.make.image({ key: "arrow-projectile" }, false);
-			this.arrowLayer.add(arrow);
-			this.arrows.set(id, arrow);
+	private minionOf({ id, team, kind }: MinionState) {
+		let minion = this.minions.get(id);
+		if (!minion) {
+			minion = new MinionView(this.scene, team, kind, {
+				characters: this.characterLayer,
+				healthBars: this.healthBarLayer,
+			});
+			this.minions.set(id, minion);
 		}
-		return arrow;
+		return minion;
+	}
+
+	private shotOf({ id, kind, team }: ShotState) {
+		let shot = this.shots.get(id);
+		if (!shot) {
+			shot =
+				kind === "arrow"
+					? this.scene.make.image({ key: "arrow-projectile" }, false)
+					: new Phaser.GameObjects.Arc(this.scene, 0, 0, BOLT_RADIUS)
+							.setFillStyle(teamColors[team])
+							.setStrokeStyle(1.5, 0xffffff);
+			this.shotLayer.add(shot);
+			this.shots.set(id, shot);
+		}
+		return shot;
 	}
 }

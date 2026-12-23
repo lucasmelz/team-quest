@@ -18,7 +18,7 @@ import { enemyGear, enemyInputs, placeEnemies } from "./practiceEnemies";
 
 const PLAYER = 0;
 
-/** The player's Hero against a few simple enemies on the lane. */
+/** The player's Hero, minions on the lane, and a few simple enemies beside it. */
 export class Practice extends Phaser.Scene {
 	private readonly getLoadout: () => Loadout;
 	private map!: LaneMap;
@@ -65,7 +65,7 @@ export class Practice extends Phaser.Scene {
 		const minimap: MinimapData = {
 			map: tiled,
 			playerId: PLAYER,
-			heroes: () => this.drawn.heroes,
+			getState: () => this.drawn,
 		};
 		this.scene.launch("Minimap", minimap);
 		const hud: HudData = { heroId: PLAYER, getState: () => this.drawn };
@@ -92,7 +92,7 @@ export class Practice extends Phaser.Scene {
 			seed: Date.now(),
 			heroes: [
 				{ id: PLAYER, team: "blue", heroClass, ...spawn },
-				...placeEnemies(teams),
+				...placeEnemies(),
 			],
 		});
 		this.previous = this.current;
@@ -105,7 +105,7 @@ export class Practice extends Phaser.Scene {
 		this.previous = this.current;
 		this.current = this.simulation.step(this.current, {
 			[PLAYER]: this.devices.read(player),
-			...enemyInputs(this.current, this.map.teams),
+			...enemyInputs(this.current),
 		}).state;
 	}
 }

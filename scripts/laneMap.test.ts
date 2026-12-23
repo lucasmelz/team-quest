@@ -125,7 +125,8 @@ const input = (moveX: number, moveY: number): HeroInput => ({
 const walkThrough = (walls: TileGrid, points: readonly Point[]) => {
 	const [start, ...rest] = points;
 	if (!start) throw new Error("nowhere to start");
-	const simulation = createSimulation({ ...map, grid: walls });
+	// Alone on the map, without minions to fight on the way.
+	const simulation = createSimulation({ ...map, grid: walls, lane: [] });
 	let state = simulation.start({
 		seed: 1,
 		heroes: [{ id: HERO, team: "blue", heroClass: "knight", ...start }],
@@ -313,7 +314,7 @@ describe("walking", () => {
 	});
 
 	it("stops at every wall, and gets away from it again", () => {
-		const simulation = createSimulation(map satisfies MatchMap);
+		const simulation = createSimulation({ ...map, lane: [] } satisfies MatchMap);
 		const stepsPerTile = Math.ceil(
 			(tileSize / balance.hero.speed) * STEPS_PER_SECOND,
 		);

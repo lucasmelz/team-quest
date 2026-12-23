@@ -1,5 +1,7 @@
 import { balance } from "./balance";
-import { flyShot, isInBase, swingTargets } from "./combat";
+import { type Fighter, flyShot, isInBase, swingTargets } from "./combat";
+import { createMinionRules, isWaveStep, minionDamage } from "./minions";
+import { nextRandom } from "./random";
 import type {
 	HeroClass,
 	HeroInput,
@@ -7,18 +9,26 @@ import type {
 	HeroState,
 	MatchEvent,
 	MatchState,
+	MinionState,
 	ShotState,
 	Team,
 } from "./state";
+import { STEPS_PER_SECOND } from "./time";
 import { type Point, type Rect, type TileGrid, moveBox } from "./tileGrid";
 
-export const STEPS_PER_SECOND = 30;
+export { STEPS_PER_SECOND };
 
 /** Everything about a map that the rules need. It never changes in a match. */
 export type MatchMap = {
 	grid: TileGrid;
 	/** `spawns` are positions for a Hero, one for each of a team's three. */
 	teams: Record<Team, { base: Rect; spawns: readonly Point[] }>;
+	/**
+	 * The way along the lane for a Hero or minion, from the Blue Core to the Red
+	 * one. Red's own way is the same line backwards. A map with an empty lane has
+	 * no minions.
+	 */
+	lane: readonly Point[];
 };
 
 export type MatchSetup = {
@@ -87,10 +97,32 @@ const nextAttack = (hero: HeroState, input: HeroInput): HeroState["attack"] => {
 	return input.buttons.attack ? { elapsed: 0, aim: input.aim } : null;
 };
 
-type Hit = { heroId: number; attackerId: number; damage: number };
+type Hit = { targetId: number; attackerId: number; damage: number };
+
+/**
+ * What a step's hits leave of a fighter's health, and which of them were taken.
+ * If they were too many, the last one taken is the one that killed.
+ */
+const takeHits = ({ id, health }: Fighter, hits: readonly Hit[]) => {
+	const taken: Hit[] = [];
+	for (const hit of hits) {
+		if (health <= 0) break;
+		if (hit.targetId !== id) continue;
+		taken.push(hit);
+		health -= hit.damage;
+	}
+	return { health: Math.max(health, 0), taken };
+};
+
+const SHOTS = {
+	arrow: { ...balance.arrow, range: balance.archer.range },
+	bolt: { ...balance.bolt, range: balance.minion.ranged.range },
+};
 
 /** The rules of the game, on one map. The same inputs always end the same. */
-export const createSimulation = ({ grid, teams }: MatchMap): Simulation => {
+export const createSimulation = ({ grid, teams, lane }: MatchMap): Simulation => {
+	const minionRules = lane.length > 0 ? createMinionRules(grid, lane) : null;
+
 	const respawn = (hero: HeroState, heroes: readonly HeroState[]): HeroState => {
 		const { spawns } = teams[hero.team];
 		const place = heroes
@@ -108,16 +140,16 @@ export const createSimulation = ({ grid, teams }: MatchMap): Simulation => {
 		events: MatchEvent[],
 	): HeroState => {
 		if (hero.death) return hero;
-		let { health } = hero;
-		for (const hit of hits) {
-			if (hit.heroId !== hero.id) continue;
-			events.push({ type: "hero-hit", ...hit });
-			health -= hit.damage;
-			if (health > 0) continue;
+		let { health, taken } = takeHits(hero, hits);
+		for (const { attackerId, damage } of taken) {
+			events.push({ type: "hero-hit", heroId: hero.id, attackerId, damage });
+		}
+		const last = taken.at(-1);
+		if (health === 0 && last) {
 			events.push({
 				type: "hero-died",
 				heroId: hero.id,
-				killerId: hit.attackerId,
+				killerId: last.attackerId,
 			});
 			return {
 				...hero,
@@ -135,11 +167,33 @@ export const createSimulation = ({ grid, teams }: MatchMap): Simulation => {
 		return { ...hero, health };
 	};
 
+	/** The minion after the hits of one step, or nothing if it died. */
+	const settleMinion = (
+		minion: MinionState,
+		hits: readonly Hit[],
+		events: MatchEvent[],
+	): MinionState[] => {
+		const { health, taken } = takeHits(minion, hits);
+		for (const { attackerId, damage } of taken) {
+			events.push({ type: "minion-hit", minionId: minion.id, attackerId, damage });
+		}
+		const last = taken.at(-1);
+		if (health > 0 || !last) return [{ ...minion, health }];
+		events.push({
+			type: "minion-died",
+			minionId: minion.id,
+			killerId: last.attackerId,
+		});
+		return [];
+	};
+
 	return {
 		start: ({ seed, heroes }) => ({
 			step: 0,
 			random: seed | 0,
 			nextShotId: 1,
+			// Apart from the Heroes' ids, so that an attacker's id is enough.
+			nextMinionId: Math.max(0, ...heroes.map(({ id }) => id)) + 1,
 			heroes: heroes.map(({ id, heroClass, team, x, y }) => ({
 				id,
 				heroClass,
@@ -152,15 +206,18 @@ export const createSimulation = ({ grid, teams }: MatchMap): Simulation => {
 				health: maxHealth(heroClass),
 				death: null,
 			})),
+			minions: [],
 			shots: [],
 		}),
 
 		step: (state, inputs) => {
 			const step = state.step + 1;
 			const events: MatchEvent[] = [];
-			let { nextShotId } = state;
+			let { nextShotId, nextMinionId } = state;
+			const generator = { random: state.random };
 
 			// First everyone moves, so the order of the Heroes makes no difference.
+			// Minions go by where the others were before the step, for that reason.
 			const heroes = state.heroes.map((hero): HeroState => {
 				if (hero.death) {
 					const elapsed = hero.death.elapsed + 1;
@@ -192,46 +249,80 @@ export const createSimulation = ({ grid, teams }: MatchMap): Simulation => {
 				};
 			});
 
+			const before = [...state.heroes, ...state.minions];
+			const acts =
+				minionRules && state.minions.map((minion) => minionRules.act(minion, before));
+			const minions = acts?.map(({ minion }) => minion) ?? [];
+			if (minionRules && isWaveStep(step)) {
+				const wave = minionRules.wave(step, minions, nextMinionId, () =>
+					nextRandom(generator),
+				);
+				nextMinionId += wave.length;
+				minions.push(...wave);
+			}
+			const fighters = [...heroes, ...minions];
+
 			// Then they all hit at once, so two Heroes can kill each other.
 			const hits: Hit[] = [];
 			const shots: ShotState[] = [];
 			const fly = (shot: ShotState, distance: number) => {
-				const { range, damage } = balance.archer;
-				const flight = flyShot(grid, heroes, shot, distance, range);
+				const { range } = SHOTS[shot.kind];
+				const flight = flyShot(grid, fighters, shot, distance, range);
 				if (!flight.ended) shots.push(flight.shot);
 				if (flight.hit) {
-					const { id } = flight.hit;
-					hits.push({ heroId: id, attackerId: shot.heroId, damage });
+					const { attackerId, damage } = shot;
+					hits.push({ targetId: flight.hit.id, attackerId, damage });
 				}
 			};
+			const shoot = (
+				kind: ShotState["kind"],
+				{ id: attackerId, team, x, y }: Fighter,
+				angle: number,
+				damage: number,
+			) => {
+				const id = nextShotId++;
+				events.push({ type: "shot-fired", attackerId, shotId: id });
+				fly(
+					{ id, kind, attackerId, team, damage, x, y, angle, travelled: 0 },
+					SHOTS[kind].startDistance,
+				);
+			};
 			for (const shot of state.shots) {
-				fly(shot, balance.arrow.speed / STEPS_PER_SECOND);
+				fly(shot, SHOTS[shot.kind].speed / STEPS_PER_SECOND);
 			}
 			for (const hero of heroes) {
 				if (hero.attack?.elapsed !== HIT_STEPS) continue;
 				const { aim } = hero.attack;
 				if (hero.heroClass === "knight") {
-					for (const { id } of swingTargets(hero, aim, heroes)) {
+					for (const { id } of swingTargets(hero, aim, fighters)) {
 						const { damage } = balance.knight;
-						hits.push({ heroId: id, attackerId: hero.id, damage });
+						hits.push({ targetId: id, attackerId: hero.id, damage });
 					}
 					continue;
 				}
-				const { id: heroId, team, x, y } = hero;
-				const shotId = nextShotId++;
-				events.push({ type: "shot-fired", heroId, shotId });
-				fly(
-					{ id: shotId, heroId, team, x, y, angle: aim, travelled: 0 },
-					balance.arrow.startDistance,
-				);
+				shoot("arrow", hero, aim, balance.archer.damage);
+			}
+			for (const { minion, target } of acts ?? []) {
+				if (!target) continue;
+				const damage = minionDamage(minion);
+				if (minion.kind === "ranged") {
+					shoot("bolt", minion, minion.aim, damage);
+				} else {
+					hits.push({ targetId: target.id, attackerId: minion.id, damage });
+				}
 			}
 
 			return {
 				state: {
 					...state,
 					step,
+					random: generator.random,
 					nextShotId,
+					nextMinionId,
 					heroes: heroes.map((hero) => settleHealth(hero, hits, step, events)),
+					minions: minions.flatMap((minion) =>
+						settleMinion(minion, hits, events),
+					),
 					shots,
 				},
 				events,
