@@ -407,7 +407,7 @@ describe("a minion's attack", () => {
 		});
 		const shot = run(state, 1);
 		expect(shot.state.shots).toMatchObject([
-			{ kind: "bolt", attackerId: 1, team: "blue", damage: 20 },
+			{ kind: "orb", attackerId: 1, team: "blue", damage: 20 },
 		]);
 		expect(minionOf(shot.state, 1).x).toBe(640);
 		expect(hitsIn(run(shot.state, seconds(1)).events)).toEqual([[HERO, 1, 20]]);
@@ -456,18 +456,22 @@ describe("Heroes against minions", () => {
 		]);
 	});
 
-	it("hit the first one with an arrow", () => {
+	it.each([
+		["archer", "an arrow", 50],
+		["mage", "a magic bolt", 45],
+	] as const)("hit the first one as the %s, with %s", (heroClass, _, damage) => {
 		const { state, run } = setUp({
-			heroes: [hero({ x: 400, y: LANE_Y }, { team: "blue", heroClass: "archer" })],
+			heroes: [hero({ x: 400, y: LANE_Y }, { team: "blue", heroClass })],
 			minions: [
-				minion({ id: 1, team: "red", x: 700 }),
-				minion({ id: 2, team: "red", x: 660 }),
+				minion({ id: 1, team: "red", x: 640 }),
+				minion({ id: 2, team: "red", x: 600 }),
 			],
 		});
 		const clicked = run(state, 1, { [HERO]: attack() });
 		const { events } = run(clicked.state, seconds(1));
+		const byHero = hitsIn(events).filter(([, attackerId]) => attackerId === HERO);
 
-		expect(hitsIn(events)[0]).toEqual([2, HERO, 50]);
+		expect(byHero).toEqual([[2, HERO, damage]]);
 	});
 
 	it("kill them for good", () => {

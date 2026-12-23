@@ -81,7 +81,7 @@ describe("blendStates", () => {
 		shots,
 	});
 
-	it("draws heroes and arrows part of the way between two steps", () => {
+	it("draws heroes and shots part of the way between two steps", () => {
 		const blended = blendStates(
 			match(4, [hero({ x: 10, y: 20 })], [shot(1, 100)]),
 			match(5, [hero({ x: 20, y: 40 })], [shot(1, 120)]),

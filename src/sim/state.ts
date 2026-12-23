@@ -1,4 +1,4 @@
-export type HeroClass = "knight" | "archer";
+export type HeroClass = "knight" | "archer" | "mage";
 
 /** Blue starts on the left of the map, Red on the right. */
 export type Team = "blue" | "red";
@@ -58,10 +58,13 @@ export type MinionState = {
 	cooldown: number;
 };
 
-/** An Archer's arrow or a ranged minion's bolt in flight. */
+/** An Archer shoots arrows, a Mage magic bolts and a ranged minion orbs. */
+export type ShotKind = "arrow" | "bolt" | "orb";
+
+/** An arrow, bolt or orb in flight. */
 export type ShotState = {
 	id: number;
-	kind: "arrow" | "bolt";
+	kind: ShotKind;
 	/** The Hero or minion that shot it. */
 	attackerId: number;
 	team: Team;

@@ -6,7 +6,7 @@ import type { GearList } from "../characters/gear";
 import { MinionView } from "../minions/MinionView";
 import { teamColors } from "./teamColors";
 
-const BOLT_RADIUS = 4;
+const ORB_RADIUS = 4;
 
 /** Removes and forgets everything whose id is no longer in the match. */
 const removeMissing = (
@@ -22,6 +22,12 @@ const removeMissing = (
 };
 
 type ShotView = Phaser.GameObjects.Image | Phaser.GameObjects.Arc;
+
+/** What Heroes shoot. Both face right, so they only need turning to fly. */
+const SHOT_TEXTURES = {
+	arrow: "arrow-projectile",
+	bolt: "bolt-projectile",
+} as const;
 
 /** Draws a match from its state. It decides nothing about the match. */
 export class MatchView {
@@ -87,11 +93,11 @@ export class MatchView {
 		let shot = this.shots.get(id);
 		if (!shot) {
 			shot =
-				kind === "arrow"
-					? this.scene.make.image({ key: "arrow-projectile" }, false)
-					: new Phaser.GameObjects.Arc(this.scene, 0, 0, BOLT_RADIUS)
+				kind === "orb"
+					? new Phaser.GameObjects.Arc(this.scene, 0, 0, ORB_RADIUS)
 							.setFillStyle(teamColors[team])
-							.setStrokeStyle(1.5, 0xffffff);
+							.setStrokeStyle(1.5, 0xffffff)
+					: this.scene.make.image({ key: SHOT_TEXTURES[kind] }, false);
 			this.shotLayer.add(shot);
 			this.shots.set(id, shot);
 		}

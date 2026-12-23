@@ -10,6 +10,7 @@ import type {
 	MatchEvent,
 	MatchState,
 	MinionState,
+	ShotKind,
 	ShotState,
 	Team,
 } from "./state";
@@ -70,6 +71,19 @@ export const respawnSteps = (step: number) => {
 	return Math.round((atStart + (atEnd - atStart) * matchDone) * STEPS_PER_SECOND);
 };
 
+/** What each class shoots. A Knight swings instead, and ranged minions shoot orbs. */
+const SHOT_KINDS = { archer: "arrow", mage: "bolt" } as const;
+
+/** Every kind of shot follows the same rules, with its own numbers. */
+const SHOTS: Record<
+	ShotKind,
+	{ speed: number; startDistance: number; range: number }
+> = {
+	arrow: { ...balance.arrow, range: balance.archer.range },
+	bolt: { ...balance.bolt, range: balance.mage.range },
+	orb: { ...balance.orb, range: balance.minion.ranged.range },
+};
+
 const DOWN = Math.PI / 2;
 
 const moveHero = (
@@ -112,11 +126,6 @@ const takeHits = ({ id, health }: Fighter, hits: readonly Hit[]) => {
 		health -= hit.damage;
 	}
 	return { health: Math.max(health, 0), taken };
-};
-
-const SHOTS = {
-	arrow: { ...balance.arrow, range: balance.archer.range },
-	bolt: { ...balance.bolt, range: balance.minion.ranged.range },
 };
 
 /** The rules of the game, on one map. The same inputs always end the same. */
@@ -275,7 +284,7 @@ export const createSimulation = ({ grid, teams, lane }: MatchMap): Simulation =>
 				}
 			};
 			const shoot = (
-				kind: ShotState["kind"],
+				kind: ShotKind,
 				{ id: attackerId, team, x, y }: Fighter,
 				angle: number,
 				damage: number,
@@ -300,13 +309,13 @@ export const createSimulation = ({ grid, teams, lane }: MatchMap): Simulation =>
 					}
 					continue;
 				}
-				shoot("arrow", hero, aim, balance.archer.damage);
+				shoot(SHOT_KINDS[hero.heroClass], hero, aim, balance[hero.heroClass].damage);
 			}
 			for (const { minion, target } of acts ?? []) {
 				if (!target) continue;
 				const damage = minionDamage(minion);
 				if (minion.kind === "ranged") {
-					shoot("bolt", minion, minion.aim, damage);
+					shoot("orb", minion, minion.aim, damage);
 				} else {
 					hits.push({ targetId: target.id, attackerId: minion.id, damage });
 				}

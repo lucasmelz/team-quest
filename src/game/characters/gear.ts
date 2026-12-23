@@ -9,13 +9,26 @@ const clothes = {
 const meleeWeapons = ["mace", "saber", "sword", "rapier"] as const;
 const shields = ["crusader", "gold", "spartan", "wooden"] as const;
 
+/** The Mage's robe is in two parts, so that the legs can walk alone. */
+const mageClothes = {
+	armour: ["brown-robe"],
+	helmet: ["brown-hat"],
+	legs: ["brown-robe"],
+	feet: ["brown-boots"],
+} as const;
+
+type ClothesSlot = keyof typeof clothes;
+type Clothes<Slot extends ClothesSlot> =
+	| (typeof clothes)[Slot][number]
+	| (typeof mageClothes)[Slot][number];
+
 /** What a character wears and carries, by the names of the art folders. */
 export type GearList = Readonly<{
-	armour: (typeof clothes.armour)[number];
-	helmet: (typeof clothes.helmet)[number];
-	legs: (typeof clothes.legs)[number];
-	feet: (typeof clothes.feet)[number];
-	weapon: (typeof meleeWeapons)[number] | "bow";
+	armour: Clothes<"armour">;
+	helmet: Clothes<"helmet">;
+	legs: Clothes<"legs">;
+	feet: Clothes<"feet">;
+	weapon: (typeof meleeWeapons)[number] | "bow" | "staff";
 	shield: (typeof shields)[number] | null;
 }>;
 export type GearSlot = keyof GearList;
@@ -30,6 +43,7 @@ export const gearOptions: Record<
 > = {
 	knight: { ...clothes, weapon: meleeWeapons, shield: shields },
 	archer: { ...clothes, weapon: ["bow"], shield: [] },
+	mage: { ...mageClothes, weapon: ["staff"], shield: [] },
 };
 
 export const defaultGear: Record<HeroClass, GearList> = {
@@ -47,6 +61,14 @@ export const defaultGear: Record<HeroClass, GearList> = {
 		legs: "plate",
 		feet: "gold-sandals",
 		weapon: "bow",
+		shield: null,
+	},
+	mage: {
+		armour: "brown-robe",
+		helmet: "brown-hat",
+		legs: "brown-robe",
+		feet: "brown-boots",
+		weapon: "staff",
 		shield: null,
 	},
 };

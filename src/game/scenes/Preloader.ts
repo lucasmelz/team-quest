@@ -33,6 +33,7 @@ export class Preloader extends Scene {
 		);
 		this.load.tilemapTiledJSON("map", "lane-map.json");
 		this.load.image("arrow-projectile", "lpc/arrow/arrow-facing-right.png");
+		this.load.image("bolt-projectile", "magic-bolt.png");
 		for (const { key, frameSize } of characterSheets) {
 			this.load.spritesheet(key, `${key}.png`, {
 				frameWidth: frameSize,

@@ -43,9 +43,21 @@ export const balance = {
 		/** How far an arrow flies, from the Archer's position. */
 		range: 350,
 	},
+	mage: {
+		health: 400,
+		damage: 45,
+		attackTime: 1.1,
+		/** How far a magic bolt flies, from the Mage's position. */
+		range: 280,
+	},
 	arrow: {
 		speed: 400,
 		/** How far from the Archer an arrow appears. */
+		startDistance: 32,
+	},
+	bolt: {
+		speed: 400,
+		/** How far from the Mage a bolt appears. */
 		startDistance: 32,
 	},
 	wave: {
@@ -91,7 +103,7 @@ export const balance = {
 		},
 	},
 	/** What a ranged minion shoots. */
-	bolt: {
+	orb: {
 		speed: 300,
 		startDistance: 16,
 	},
