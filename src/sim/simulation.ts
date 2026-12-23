@@ -1,8 +1,18 @@
 import { balance } from "./balance";
+import {
+	type BuildingPlaces,
+	actBuilding,
+	isProtected,
+	nextTarget,
+	placeBuildings,
+	withBuildings,
+} from "./buildings";
 import { type Fighter, flyShot, isInBase, swingTargets } from "./combat";
 import { createMinionRules, isWaveStep, minionDamage } from "./minions";
 import { nextRandom } from "./random";
+import { resultOf } from "./result";
 import type {
+	BuildingState,
 	HeroClass,
 	HeroInput,
 	HeroInputs,
@@ -30,6 +40,8 @@ export type MatchMap = {
 	 * no minions.
 	 */
 	lane: readonly Point[];
+	/** A map without buildings has none to win by, only the time. */
+	buildings: BuildingPlaces | null;
 };
 
 export type MatchSetup = {
@@ -45,7 +57,10 @@ export type MatchSetup = {
 
 export type Simulation = {
 	start: (setup: MatchSetup) => MatchState;
-	/** Moves a match on by one step. It leaves the given state as it was. */
+	/**
+	 * Moves a match on by one step. It leaves the given state as it was. After
+	 * the end of the match, nothing happens any more.
+	 */
 	step: (
 		state: MatchState,
 		inputs: HeroInputs,
@@ -111,7 +126,13 @@ const nextAttack = (hero: HeroState, input: HeroInput): HeroState["attack"] => {
 	return input.buttons.attack ? { elapsed: 0, aim: input.aim } : null;
 };
 
-type Hit = { targetId: number; attackerId: number; damage: number };
+type Hit = {
+	targetId: number;
+	attackerId: number;
+	damage: number;
+	/** The health it really took, which is less if there was less left. */
+	lost?: number;
+};
 
 /**
  * What a step's hits leave of a fighter's health, and which of them were taken.
@@ -122,14 +143,39 @@ const takeHits = ({ id, health }: Fighter, hits: readonly Hit[]) => {
 	for (const hit of hits) {
 		if (health <= 0) break;
 		if (hit.targetId !== id) continue;
+		hit.lost = Math.min(hit.damage, health);
 		taken.push(hit);
 		health -= hit.damage;
 	}
 	return { health: Math.max(health, 0), taken };
 };
 
+/** Adds what happened in a step to a Hero's kills, deaths and damage. */
+const withScore = (
+	hero: HeroState,
+	hits: readonly Hit[],
+	events: readonly MatchEvent[],
+): HeroState => {
+	let { kills, deaths, damage } = hero;
+	for (const { attackerId, lost = 0 } of hits) {
+		if (attackerId === hero.id) damage += lost;
+	}
+	for (const event of events) {
+		if (event.type !== "hero-died") continue;
+		if (event.killerId === hero.id) kills++;
+		if (event.heroId === hero.id) deaths++;
+	}
+	return { ...hero, kills, deaths, damage };
+};
+
 /** The rules of the game, on one map. The same inputs always end the same. */
-export const createSimulation = ({ grid, teams, lane }: MatchMap): Simulation => {
+export const createSimulation = ({
+	grid: ground,
+	teams,
+	lane,
+	buildings: places,
+}: MatchMap): Simulation => {
+	const grid = withBuildings(ground, places);
 	const minionRules = lane.length > 0 ? createMinionRules(grid, lane) : null;
 
 	const respawn = (hero: HeroState, heroes: readonly HeroState[]): HeroState => {
@@ -196,13 +242,34 @@ export const createSimulation = ({ grid, teams, lane }: MatchMap): Simulation =>
 		return [];
 	};
 
-	return {
-		start: ({ seed, heroes }) => ({
+	/** The building after the hits of one step. Nothing hurts a protected one. */
+	const settleBuilding = (
+		building: BuildingState,
+		hits: readonly Hit[],
+		events: MatchEvent[],
+	): BuildingState => {
+		const { id: buildingId } = building;
+		const { health, taken } = takeHits(building, hits);
+		for (const { attackerId, damage } of taken) {
+			events.push({ type: "building-hit", buildingId, attackerId, damage });
+		}
+		const last = taken.at(-1);
+		if (health === 0 && last) {
+			const killerId = last.attackerId;
+			events.push({ type: "building-destroyed", buildingId, killerId });
+		}
+		return { ...building, health };
+	};
+
+	/** The buildings' ids follow the Heroes', and the minions' follow both. */
+	const start = ({ seed, heroes }: MatchSetup): MatchState => {
+		const firstId = Math.max(0, ...heroes.map(({ id }) => id)) + 1;
+		const buildings = placeBuildings(places, firstId);
+		return {
 			step: 0,
 			random: seed | 0,
 			nextShotId: 1,
-			// Apart from the Heroes' ids, so that an attacker's id is enough.
-			nextMinionId: Math.max(0, ...heroes.map(({ id }) => id)) + 1,
+			nextMinionId: firstId + buildings.length,
 			heroes: heroes.map(({ id, heroClass, team, x, y }) => ({
 				id,
 				heroClass,
@@ -214,12 +281,22 @@ export const createSimulation = ({ grid, teams, lane }: MatchMap): Simulation =>
 				attack: null,
 				health: maxHealth(heroClass),
 				death: null,
+				kills: 0,
+				deaths: 0,
+				damage: 0,
 			})),
 			minions: [],
 			shots: [],
-		}),
+			buildings,
+			result: null,
+		};
+	};
+
+	return {
+		start,
 
 		step: (state, inputs) => {
+			if (state.result) return { state, events: [] };
 			const step = state.step + 1;
 			const events: MatchEvent[] = [];
 			let { nextShotId, nextMinionId } = state;
@@ -258,7 +335,10 @@ export const createSimulation = ({ grid, teams, lane }: MatchMap): Simulation =>
 				};
 			});
 
-			const before = [...state.heroes, ...state.minions];
+			const open = state.buildings.filter(
+				(building) => !isProtected(building, state.buildings),
+			);
+			const before = [...state.heroes, ...state.minions, ...open];
 			const acts =
 				minionRules && state.minions.map((minion) => minionRules.act(minion, before));
 			const minions = acts?.map(({ minion }) => minion) ?? [];
@@ -269,7 +349,11 @@ export const createSimulation = ({ grid, teams, lane }: MatchMap): Simulation =>
 				nextMinionId += wave.length;
 				minions.push(...wave);
 			}
-			const fighters = [...heroes, ...minions];
+			const towers = state.buildings.map((building) =>
+				actBuilding(building, heroes, minions),
+			);
+			const buildings = towers.map(({ building }) => building);
+			const fighters = [...heroes, ...minions, ...buildings];
 
 			// Then they all hit at once, so two Heroes can kill each other.
 			const hits: Hit[] = [];
@@ -285,7 +369,7 @@ export const createSimulation = ({ grid, teams, lane }: MatchMap): Simulation =>
 			};
 			const shoot = (
 				kind: ShotKind,
-				{ id: attackerId, team, x, y }: Fighter,
+				{ id: attackerId, team, x, y }: HeroState | MinionState,
 				angle: number,
 				damage: number,
 			) => {
@@ -321,6 +405,35 @@ export const createSimulation = ({ grid, teams, lane }: MatchMap): Simulation =>
 				}
 			}
 
+			for (const { building, attacks } of towers) {
+				if (!building.target || !attacks) continue;
+				const { damage } = balance.tower;
+				const { id: attackerId, target } = building;
+				hits.push({ targetId: target.id, attackerId, damage });
+			}
+
+			const openIds = new Set(open.map(({ id }) => id));
+			const heroesAfter = heroes.map((hero) =>
+				settleHealth(hero, hits, step, events),
+			);
+			const minionsAfter = minions.flatMap((minion) =>
+				settleMinion(minion, hits, events),
+			);
+			const buildingsAfter = buildings.map((building) =>
+				openIds.has(building.id)
+					? settleBuilding(building, hits, events)
+					: building,
+			);
+
+			const scored = heroesAfter.map((hero) => withScore(hero, hits, events));
+			const everyone = [...scored, ...minionsAfter];
+			const settled = buildingsAfter.map((building) => ({
+				...building,
+				target: nextTarget(building, everyone, events),
+			}));
+			const result = resultOf(step, scored, settled);
+			if (result) events.push({ type: "match-ended", result });
+
 			return {
 				state: {
 					...state,
@@ -328,11 +441,11 @@ export const createSimulation = ({ grid, teams, lane }: MatchMap): Simulation =>
 					random: generator.random,
 					nextShotId,
 					nextMinionId,
-					heroes: heroes.map((hero) => settleHealth(hero, hits, step, events)),
-					minions: minions.flatMap((minion) =>
-						settleMinion(minion, hits, events),
-					),
+					heroes: scored,
+					minions: minionsAfter,
 					shots,
+					buildings: settled,
+					result,
 				},
 				events,
 			};

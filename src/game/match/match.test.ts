@@ -7,6 +7,7 @@ import type {
 } from "../../sim/state";
 import { StepClock } from "./StepClock";
 import { blendStates } from "./blendStates";
+import { formatMatchTime, stepOfTime } from "./matchTime";
 
 describe("StepClock", () => {
 	it("takes 30 steps a second at any frame rate", () => {
@@ -41,6 +42,22 @@ describe("StepClock", () => {
 	});
 });
 
+describe("the time in a match", () => {
+	it("is shown in minutes and seconds, never ahead of time", () => {
+		expect([0, 29.9, 30, 7 * 1800 + 59.9 * 30, 21600].map(formatMatchTime)).toEqual(
+			["0:00", "0:00", "0:01", "7:59", "12:00"],
+		);
+	});
+
+	it("can be read back, with anything else as the start", () => {
+		expect(stepOfTime("11:50")).toBe(710 * 30);
+		expect(formatMatchTime(stepOfTime("4:07"))).toBe("4:07");
+		for (const wrong of [null, "", "soon", "1:75", "-1:00", "123:00"]) {
+			expect(stepOfTime(wrong)).toBe(0);
+		}
+	});
+});
+
 describe("blendStates", () => {
 	const hero = (changes: Partial<HeroState>): HeroState => ({
 		id: 0,
@@ -53,6 +70,9 @@ describe("blendStates", () => {
 		attack: null,
 		health: 450,
 		death: null,
+		kills: 0,
+		deaths: 0,
+		damage: 0,
 		...changes,
 	});
 	const shot = (id: number, x: number): ShotState => ({
@@ -79,6 +99,8 @@ describe("blendStates", () => {
 		heroes,
 		minions,
 		shots,
+		buildings: [],
+		result: null,
 	});
 
 	it("draws heroes and shots part of the way between two steps", () => {

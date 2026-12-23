@@ -86,3 +86,61 @@ button:focus-visible {
 .loadout button[aria-pressed="true"] {
 	background-color: #b45309;
 }
+
+.results {
+	position: fixed;
+	inset: 0;
+	width: fit-content;
+	height: fit-content;
+	max-width: 90vw;
+	max-height: 90vh;
+	box-sizing: border-box;
+	overflow: auto;
+	margin: auto;
+	padding: 1.5rem 2.5rem 2rem;
+	border-radius: 0.75rem;
+	background-color: rgba(10, 16, 13, 0.92);
+	text-align: center;
+	outline: none;
+}
+
+.results h1 {
+	margin: 0;
+	font-size: 2.5rem;
+}
+
+.results p {
+	margin: 0.5rem 0 1.25rem;
+}
+
+.results table {
+	margin: 0 auto 1.5rem;
+	border-collapse: collapse;
+	font-variant-numeric: tabular-nums;
+}
+
+.results th,
+.results td {
+	padding: 0.35rem 1rem;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+	text-align: right;
+}
+
+.results th:first-child {
+	text-align: left;
+}
+
+/* Lighter than the teams' colours in the match, to be easy to read. */
+.results [data-team="blue"] {
+	color: #93c5fd;
+}
+
+.results [data-team="red"] {
+	color: #fca5a5;
+}
+
+.results .button {
+	border: 0;
+	font-family: inherit;
+	cursor: pointer;
+}

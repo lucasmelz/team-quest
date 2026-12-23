@@ -18,6 +18,9 @@ const hero = (changes: Partial<HeroState> = {}): HeroState => ({
 	attack: null,
 	health: 700,
 	death: null,
+	kills: 0,
+	deaths: 0,
+	damage: 0,
 	...changes,
 });
 

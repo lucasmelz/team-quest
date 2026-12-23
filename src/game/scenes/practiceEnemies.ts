@@ -92,15 +92,40 @@ const ARRIVED = 5;
 /** Further than this from its post, it hurries back instead of attacking. */
 const NEAR = 160;
 
-/** Where to turn off the lane towards the posts, and where that way ends. */
-const TURN = { x: 400, untilY: 900 };
+/**
+ * The way from the Red base to the posts, along the southern side path. On the
+ * lane, the Blue Tower would shoot them. They pass below their Core and leave
+ * the base by `down`. After that each part of the way has a height, as far as
+ * an `x`.
+ */
+const WAY = {
+	belowCore: 740,
+	down: { x: 2760, y: 1100 },
+	along: [
+		{ y: 1100, untilX: 2560 },
+		{ y: 1136, untilX: 1880 },
+		{ y: 1104, untilX: 1320 },
+		{ y: 1136, untilX: 900 },
+	],
+};
+
+/** The next place on the way to a post. */
+const nextPlace = ({ x, y }: Point, post: Point): Point => {
+	const { belowCore, down, along } = WAY;
+	if (x > down.x - ARRIVED && y < down.y - ARRIVED) {
+		if (y < belowCore) return { x, y: belowCore + ARRIVED };
+		return Math.abs(x - down.x) < ARRIVED ? down : { x: down.x, y };
+	}
+	const part = along.find(({ untilX }) => x > untilX);
+	return part ? { x: post.x, y: part.y } : post;
+};
 
 const towards = (distance: number) =>
 	Math.abs(distance) < ARRIVED ? 0 : distance > 0 ? 1 : -1;
 
 /**
  * What the enemies do next. They follow a fixed routine and know nothing about
- * the player. After a respawn they walk back along the lane to their posts.
+ * the player. After a respawn they walk back to their posts.
  */
 export const enemyInputs = (state: MatchState): HeroInputs => {
 	const inputs: Record<number, HeroInput> = {};
@@ -108,9 +133,9 @@ export const enemyInputs = (state: MatchState): HeroInputs => {
 		const enemy = enemies[id];
 		if (!enemy) continue;
 		const post = postOf(enemy, state.step);
-		const onLane = y < TURN.untilY;
-		const moveX = towards((onLane ? TURN.x : post.x) - x);
-		const moveY = onLane && moveX !== 0 ? 0 : towards(post.y - y);
+		const place = nextPlace({ x, y }, post);
+		const moveX = towards(place.x - x);
+		const moveY = towards(place.y - y);
 		const walking = moveX !== 0 || moveY !== 0;
 		inputs[id] = {
 			moveX,

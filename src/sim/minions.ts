@@ -1,5 +1,11 @@
 import { balance } from "./balance";
-import { type Fighter, groundBelow, isEnemy } from "./combat";
+import {
+	type Fighter,
+	aimPoint,
+	groundBelow,
+	isBuilding,
+	isEnemy,
+} from "./combat";
 import { type Route, createRoute } from "./route";
 import type { MinionKind, MinionState, Team } from "./state";
 import { STEPS_PER_SECOND } from "./time";
@@ -56,29 +62,44 @@ export const createMinionRules = (grid: TileGrid, lane: readonly Point[]) => {
 	const wayBack = createWayBack(grid, routes.blue);
 	const { minion: rules, wave } = balance;
 
-	const canSee = (from: Point, to: Point) => {
+	// Buildings are walls too, so the way to one is clear if nothing else is in
+	// it. `to` is where to aim at the fighter.
+	const canSee = (from: Point, to: Point, fighter: Fighter) => {
 		const distance = distanceTo(from, to);
+		// At a corner of the building, the line is longest inside it.
+		const inside = isBuilding(fighter) ? balance.building.depth * 1.5 : 0;
 		const ground = groundBelow(from);
 		return (
-			distanceToWall(grid, ground, angleTo(from, to), distance) >= distance
+			distanceToWall(grid, ground, angleTo(from, to), distance) >=
+			distance - inside
 		);
 	};
-	const canReach = (from: Point, to: Point) =>
-		routes.blue.nearest(to).distance <= rules.leash &&
-		isWayClear(grid, from, to, rules.body);
+	const canReach = (from: Point, to: Point, fighter: Fighter) => {
+		if (routes.blue.nearest(to).distance > rules.leash) return false;
+		if (!isBuilding(fighter)) return isWayClear(grid, from, to, rules.body);
+		const distance = distanceTo(from, to);
+		// Every minion can attack from here, just outside the building.
+		const part = Math.max(1 - rules.melee.range / distance, 0);
+		const outside = {
+			x: from.x + (to.x - from.x) * part,
+			y: from.y + (to.y - from.y) * part,
+		};
+		return isWayClear(grid, from, outside, rules.body);
+	};
 
 	/** The nearest enemy that a minion can attack from here or run up to. */
 	const chooseTarget = (minion: MinionState, fighters: readonly Fighter[]) => {
 		const { range } = rules[minion.kind];
-		let target: { fighter: Fighter; inRange: boolean } | undefined;
+		let target: { fighter: Fighter; place: Point; inRange: boolean } | undefined;
 		let nearest: number = rules.sight;
 		for (const fighter of fighters) {
 			if (!isEnemy(fighter, minion.team)) continue;
-			const distance = distanceTo(minion, fighter);
+			const place = aimPoint(fighter, minion);
+			const distance = distanceTo(minion, place);
 			if (distance > nearest || (target && distance === nearest)) continue;
-			const inRange = distance <= range && canSee(minion, fighter);
-			if (!inRange && !canReach(minion, fighter)) continue;
-			target = { fighter, inRange };
+			const inRange = distance <= range && canSee(minion, place, fighter);
+			if (!inRange && !canReach(minion, place, fighter)) continue;
+			target = { fighter, place, inRange };
 			nearest = distance;
 		}
 		return target;
@@ -162,7 +183,8 @@ export const createMinionRules = (grid: TileGrid, lane: readonly Point[]) => {
 
 		/**
 		 * What a minion does in one step. It attacks `target`, if any, right away.
-		 * `fighters` is everyone as they were before the step.
+		 * `fighters` is everyone it may attack or not, as they were before the
+		 * step.
 		 */
 		act: (
 			minion: MinionState,
@@ -171,10 +193,10 @@ export const createMinionRules = (grid: TileGrid, lane: readonly Point[]) => {
 			const cooldown = Math.max(minion.cooldown - 1, 0);
 			const target = chooseTarget(minion, fighters);
 			if (!target?.inRange) {
-				const place = target?.fighter ?? placeToGo(minion);
+				const place = target?.place ?? placeToGo(minion);
 				return { minion: walkTo({ ...minion, cooldown }, place), target: null };
 			}
-			const aim = angleTo(minion, target.fighter);
+			const aim = angleTo(minion, target.place);
 			const standing = { ...minion, aim, moving: false };
 			if (cooldown > 0) {
 				return { minion: { ...standing, cooldown }, target: null };

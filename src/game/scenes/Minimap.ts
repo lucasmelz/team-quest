@@ -13,6 +13,8 @@ export type MinimapData = {
 /** Screen pixels for each tile of the map. */
 const SCALE = 2;
 const MARGIN = 8;
+/** A Core is the larger square. */
+const BUILDING_SIZE = { tower: 7, core: 11 };
 const TERRAIN = "minimap-terrain";
 
 /** The colour of a tile is that of the last of these layers with a tile there. */
@@ -53,9 +55,17 @@ export class Minimap extends Phaser.Scene {
 
 	override update() {
 		const { map, playerId, getState } = this.shown;
-		const { heroes, minions } = getState();
+		const { heroes, minions, buildings } = getState();
 		const scale = SCALE / map.tilewidth;
 		this.dots.clear();
+		for (const { team, kind, ground, health } of buildings) {
+			if (health <= 0) continue;
+			const size = BUILDING_SIZE[kind];
+			const x = (ground.x + ground.width / 2) * scale - size / 2;
+			const y = (ground.y + ground.height / 2) * scale - size / 2;
+			this.dots.fillStyle(0x000000).fillRect(x - 1, y - 1, size + 2, size + 2);
+			this.dots.fillStyle(teamColors[team]).fillRect(x, y, size, size);
+		}
 		for (const { team, x, y } of minions) {
 			this.dots.fillStyle(teamColors[team]);
 			this.dots.fillCircle(x * scale, y * scale, 2);

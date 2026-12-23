@@ -7,6 +7,7 @@ import {
 	STEPS_PER_SECOND,
 	type Simulation,
 	createSimulation as createSimulationWithTeams,
+	respawnSteps,
 } from "./simulation";
 import type {
 	HeroClass,
@@ -52,7 +53,7 @@ const teams: MatchMap["teams"] = {
 	},
 };
 const createSimulation = ({ grid }: { grid: TileGrid }) =>
-	createSimulationWithTeams({ grid, teams, lane: [] });
+	createSimulationWithTeams({ grid, teams, lane: [], buildings: null });
 
 const input = (changes: Partial<HeroInput> = {}): HeroInput => ({
 	moveX: 0,
@@ -611,8 +612,7 @@ describe("death", () => {
 		for (const [minute, wait] of [
 			[0, 5],
 			[6, 12.5],
-			[12, 20],
-			[13, 20],
+			[11, 18.75],
 		] as const) {
 			const { state, run } = lastHit(minute * 60 * STEPS_PER_SECOND);
 			const almost = run(state, seconds(wait) - 1);
@@ -627,6 +627,7 @@ describe("death", () => {
 				death: null,
 			});
 		}
+		expect(respawnSteps(seconds(12 * 60))).toBe(seconds(20));
 	});
 });
 
