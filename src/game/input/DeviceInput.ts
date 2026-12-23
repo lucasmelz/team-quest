@@ -1,0 +1,68 @@
+import * as Phaser from "phaser";
+import type { HeroInput } from "../../sim/state";
+
+const KEYS = {
+	left: ["A", "LEFT"],
+	right: ["D", "RIGHT"],
+	up: ["W", "UP"],
+	down: ["S", "DOWN"],
+};
+type Direction = keyof typeof KEYS;
+
+const DOWN = Math.PI / 2;
+
+/**
+ * Turns the keyboard and mouse into a Hero's input. Nothing else in the match
+ * reads them.
+ */
+export class DeviceInput {
+	private readonly scene: Phaser.Scene;
+	private readonly keys: Record<Direction, Phaser.Input.Keyboard.Key[]>;
+	private attackPressed = false;
+
+	constructor(scene: Phaser.Scene) {
+		this.scene = scene;
+		const { keyboard } = scene.input;
+		const keysFor = (direction: Direction) =>
+			keyboard ? KEYS[direction].map((key) => keyboard.addKey(key)) : [];
+		this.keys = {
+			left: keysFor("left"),
+			right: keysFor("right"),
+			up: keysFor("up"),
+			down: keysFor("down"),
+		};
+
+		const pressAttack = () => {
+			this.attackPressed = true;
+		};
+		scene.input.on(Phaser.Input.Events.POINTER_DOWN, pressAttack);
+		keyboard?.addKey("SPACE").on(Phaser.Input.Keyboard.Events.DOWN, pressAttack);
+	}
+
+	/**
+	 * The input for one step, aimed from where the Hero is on the screen. Each
+	 * press attacks once, even one that is shorter than a step.
+	 */
+	read(hero: { x: number; y: number }): HeroInput {
+		const attack = this.attackPressed;
+		this.attackPressed = false;
+		return {
+			moveX: this.isDown("left") ? -1 : this.isDown("right") ? 1 : 0,
+			moveY: this.isDown("up") ? -1 : this.isDown("down") ? 1 : 0,
+			aim: this.aimFrom(hero),
+			buttons: { attack },
+		};
+	}
+
+	private isDown(direction: Direction) {
+		return this.keys[direction].some((key) => key.isDown);
+	}
+
+	private aimFrom({ x, y }: { x: number; y: number }) {
+		const pointer = this.scene.input.activePointer;
+		// Until the mouse moves over the game, nobody knows where it is.
+		if (pointer.moveTime === 0 && pointer.downTime === 0) return DOWN;
+		const target = this.scene.cameras.main.getWorldPoint(pointer.x, pointer.y);
+		return Math.atan2(target.y - y, target.x - x);
+	}
+}

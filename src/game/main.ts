@@ -1,8 +1,7 @@
 import * as Phaser from 'phaser';
+import type { Loadout } from './characters/gear';
 import { Boot } from './scenes/Boot';
-import { GameOver } from './scenes/GameOver';
-import { Game as MainGame } from './scenes/Game';
-import { MainMenu } from './scenes/MainMenu';
+import { Practice } from './scenes/Practice';
 import { Preloader } from './scenes/Preloader';
 
 /**
@@ -42,8 +41,11 @@ class DisposableGame extends Phaser.Game {
     }
 }
 
-/** Starts the game inside `parent`. `destroy` stops it and removes all of it. */
-export const openGame = (parent: HTMLElement) => {
+/**
+ * Starts the game inside `parent`. `getLoadout` says what the player is, and may
+ * change its answer at any time. `destroy` stops the game and removes all of it.
+ */
+export const openGame = (parent: HTMLElement, getLoadout: () => Loadout) => {
     //  Find out more information about the Game Config at:
     //  https://docs.phaser.io/api-documentation/typedef/types-core#gameconfig
     const game = new DisposableGame({
@@ -55,17 +57,8 @@ export const openGame = (parent: HTMLElement) => {
         scene: [
             Boot,
             Preloader,
-            MainMenu,
-            MainGame,
-            GameOver
+            new Practice(getLoadout)
         ],
-        physics: {
-            default: 'arcade',
-            arcade: {
-                gravity: { x: 0, y: 0 }, // Top down game, so no gravity
-                // debug: true, // Set to false later when you are done testing
-            },
-        },
         scale: {
             mode: Phaser.Scale.RESIZE,
             autoCenter: Phaser.Scale.CENTER_BOTH,

@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import type { HeroState, MatchState, ShotState } from "../../sim/state";
+import { StepClock } from "./StepClock";
+import { blendStates } from "./blendStates";
+
+describe("StepClock", () => {
+	it("takes 30 steps a second at any frame rate", () => {
+		for (const framesPerSecond of [24, 30, 60, 144]) {
+			const clock = new StepClock();
+			let taken = 0;
+			for (let frame = 0; frame <= framesPerSecond * 10; frame++) {
+				const { steps, blend } = clock.advance((frame * 1000) / framesPerSecond);
+				taken += steps;
+				expect(blend).toBeGreaterThanOrEqual(0);
+				expect(blend).toBeLessThan(1);
+			}
+			// Rounding may leave the last step for the next frame.
+			expect(Math.abs(taken - 300)).toBeLessThanOrEqual(1);
+		}
+	});
+
+	it("says how far a frame is between two steps", () => {
+		const clock = new StepClock();
+		clock.advance(1000);
+
+		expect(clock.advance(1050).steps).toBe(1);
+		expect(clock.advance(1060).blend).toBeCloseTo(0.8);
+	});
+
+	it("does not make up for a long pause or a clock that goes back", () => {
+		const clock = new StepClock();
+		clock.advance(0);
+
+		expect(clock.advance(60_000).steps).toBeLessThan(10);
+		expect(clock.advance(59_000).steps).toBe(0);
+	});
+});
+
+describe("blendStates", () => {
+	const hero = (changes: Partial<HeroState>): HeroState => ({
+		id: 0,
+		heroClass: "archer",
+		x: 0,
+		y: 0,
+		moving: true,
+		aim: 0,
+		attack: null,
+		...changes,
+	});
+	const shot = (id: number, x: number): ShotState => ({
+		id,
+		heroId: 0,
+		x,
+		y: 0,
+		angle: 0,
+		travelled: 0,
+	});
+	const match = (
+		step: number,
+		heroes: HeroState[],
+		shots: ShotState[] = [],
+	): MatchState => ({ step, random: 0, nextShotId: 9, heroes, shots });
+
+	it("draws heroes and arrows part of the way between two steps", () => {
+		const blended = blendStates(
+			match(4, [hero({ x: 10, y: 20 })], [shot(1, 100)]),
+			match(5, [hero({ x: 20, y: 40 })], [shot(1, 120)]),
+			0.25,
+		);
+
+		expect(blended.step).toBe(4.25);
+		expect(blended.heroes[0]).toMatchObject({ x: 12.5, y: 25 });
+		expect(blended.shots[0]?.x).toBe(105);
+	});
+
+	it("draws newcomers where they appear, and nothing that is gone", () => {
+		const blended = blendStates(
+			match(4, [hero({})], [shot(1, 100)]),
+			match(5, [hero({}), hero({ id: 1, x: 50 })], [shot(2, 30)]),
+			0.5,
+		);
+
+		expect(blended.heroes[1]?.x).toBe(50);
+		expect(blended.shots).toEqual([shot(2, 30)]);
+	});
+
+	it("carries an attack on, and begins a new one from the start", () => {
+		const attacking = (elapsed: number) =>
+			hero({ attack: { elapsed, aim: 0 } });
+		const elapsed = (from: HeroState, to: HeroState) =>
+			blendStates(match(4, [from]), match(5, [to]), 0.5).heroes[0]?.attack
+				?.elapsed;
+
+		expect(elapsed(attacking(7), attacking(8))).toBe(7.5);
+		expect(elapsed(attacking(25), attacking(0))).toBe(0);
+		expect(elapsed(attacking(7), hero({}))).toBeUndefined();
+	});
+});

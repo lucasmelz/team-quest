@@ -5,7 +5,8 @@ body {
 	font-family: system-ui, sans-serif;
 }
 
-a:focus-visible {
+a:focus-visible,
+button:focus-visible {
 	outline: 3px solid #fff;
 	outline-offset: 3px;
 }
@@ -54,13 +55,34 @@ a:focus-visible {
 	margin: 0;
 }
 
+.leave-game,
+.loadout button {
+	padding: 0.25rem 0.75rem;
+	border: 0;
+	border-radius: 0.25rem;
+	background-color: rgba(0, 0, 0, 0.6);
+	color: #fff;
+	font: inherit;
+	text-decoration: none;
+	cursor: pointer;
+}
+
 .leave-game {
 	position: fixed;
 	top: 0.75rem;
 	left: 0.75rem;
-	padding: 0.25rem 0.75rem;
-	border-radius: 0.25rem;
-	background-color: rgba(0, 0, 0, 0.6);
-	color: #fff;
-	text-decoration: none;
+}
+
+.loadout {
+	position: fixed;
+	top: 0.75rem;
+	right: 0.75rem;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 0.25rem;
+}
+
+.loadout button[aria-pressed="true"] {
+	background-color: #b45309;
 }
