@@ -104,6 +104,21 @@ describe("practice", () => {
 		expect(openGame).toHaveBeenCalledOnce();
 	});
 
+	it("changes the bots' level without reopening the game", async () => {
+		const { openGame, loadGame } = fakeGame();
+		renderApp("/practice", loadGame);
+		await screen.findByRole("button", { name: "Normal bots", pressed: true });
+		const getDifficulty = openGame.mock.calls[0]?.[1].getDifficulty;
+		expect(getDifficulty?.()).toBe("normal");
+
+		fireEvent.click(screen.getByRole("button", { name: "Easy bots" }));
+		expect(getDifficulty?.()).toBe("easy");
+		expect(
+			screen.getByRole("button", { name: "Easy bots", pressed: true }),
+		).toBeInTheDocument();
+		expect(openGame).toHaveBeenCalledOnce();
+	});
+
 	it("shows the results of a match until a new one starts", async () => {
 		const { openGame, restart, loadGame } = fakeGame();
 		renderApp("/practice", loadGame);

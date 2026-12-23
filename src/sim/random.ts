@@ -10,3 +10,9 @@ export const nextRandom = (state: { random: number }): number => {
 	mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
 	return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
 };
+
+/** Random numbers from a seed, for whoever has no match state to keep them in. */
+export const createRandom = (seed: number): (() => number) => {
+	const generator = { random: seed | 0 };
+	return () => nextRandom(generator);
+};

@@ -5,8 +5,8 @@ import { teamColors } from "../match/teamColors";
 
 export type MinimapData = {
 	map: TiledMap;
-	playerId: number;
-	/** Asked before every frame. */
+	/** Both are asked before every frame. */
+	getPlayerId: () => number;
 	getState: () => MatchState;
 };
 
@@ -54,7 +54,8 @@ export class Minimap extends Phaser.Scene {
 	}
 
 	override update() {
-		const { map, playerId, getState } = this.shown;
+		const { map, getPlayerId, getState } = this.shown;
+		const playerId = getPlayerId();
 		const { heroes, minions, buildings } = getState();
 		const scale = SCALE / map.tilewidth;
 		this.dots.clear();

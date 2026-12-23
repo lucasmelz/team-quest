@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { type Loadout, defaultGear, withNextItem } from "../game/characters/gear";
 import { stepOfTime } from "../game/match/matchTime";
 import type { EndedMatch, PracticeOptions } from "../game/scenes/Practice";
+import type { Difficulty } from "../sim/bots";
 import { LoadoutPanel } from "./LoadoutPanel";
 import { Results } from "./Results";
 
@@ -29,9 +30,12 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 	const [gear, setGear] = useState(defaultGear);
 	const loadout = { heroClass, gear: gear[heroClass] };
 	const loadoutRef = useRef<Loadout>(loadout);
+	const [difficulty, setDifficulty] = useState<Difficulty>("normal");
+	const difficultyRef = useRef(difficulty);
 
 	useEffect(() => {
 		loadoutRef.current = loadout;
+		difficultyRef.current = difficulty;
 	});
 
 	useEffect(() => {
@@ -45,6 +49,7 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 				if (left) return;
 				gameRef.current = openGame(parent, {
 					getLoadout: () => loadoutRef.current,
+					getDifficulty: () => difficultyRef.current,
 					onEnded: setEnded,
 					startStep,
 				});
@@ -78,6 +83,8 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 			</Link>
 			<LoadoutPanel
 				loadout={loadout}
+				difficulty={difficulty}
+				onDifficultyChange={setDifficulty}
 				onClassChange={setHeroClass}
 				onNextItem={(slot) =>
 					setGear((current) => ({

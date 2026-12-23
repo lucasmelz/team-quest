@@ -142,4 +142,31 @@ export const balance = {
 	core: {
 		health: 5000,
 	},
+	/** How the computer plays a Hero. It has the same rules as a player. */
+	bot: {
+		/** The only differences between the levels. */
+		levels: {
+			easy: {
+				/** From when it could attack to when it does, on average. */
+				reactionTime: 0.6,
+				/** How far off its aim can be, to either side. */
+				aimError: 12,
+				/** From when an ability would help to when it uses it, on average. */
+				abilityDelay: 4,
+			},
+			normal: { reactionTime: 0.15, aimError: 4, abilityDelay: 0.5 },
+		},
+		/** The parts of its health at which it goes home, and leaves again. */
+		retreatHealth: 0.3,
+		healedHealth: 0.9,
+		/** How often it leaves its base by a side path instead of the lane. */
+		sidePathChance: 0.25,
+		/** How far beyond its own range it goes for an enemy. */
+		chase: 300,
+		/**
+		 * How much health the minions in range of an enemy Tower need together
+		 * before it goes there with them, and for it to stay.
+		 */
+		towerCover: { enter: 200, stay: 100 },
+	},
 } as const;

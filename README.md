@@ -4,7 +4,7 @@
 
 A browser game for two teams of three: a small, simple take on Dota 2 and League of Legends. Play alone or with up to five friends, and bots fill the empty places. The plan is in the [v1 spec](https://github.com/lucasmelz/team-quest/issues/1).
 
-It is an early prototype. For now you can play as the Knight, the Archer or the Mage. Both teams send waves of minions down the lane, slimes and eyeballs, which fight each other and any enemy Hero in reach. A few simple enemies also wait on the path below your base. They all hit back, so you can die too. You then respawn in your base, the paved area on the left, where you also recover health.
+It is an early prototype. For now you play for Blue as the Knight, the Archer or the Mage. Bots play your two teammates and the three Red Heroes, on Easy or Normal. Both teams send waves of minions down the lane, slimes and eyeballs, which fight each other and any enemy Hero in reach. If you die, you respawn in your base, the paved area on the left, where you also recover health.
 
 You win by destroying the Red Core, which nothing can hurt until its Tower has fallen. The Tower attacks your minions first, so let them go ahead, and it turns on you if you hit an enemy Hero near it. At 12:00 the match ends, and the healthier Core wins, then the healthier Tower, then the team with more kills.
 
@@ -12,7 +12,7 @@ You win by destroying the Red Core, which nothing can hurt until its Tower has f
 - **Aim:** the mouse
 - **Attack:** click, or Space. Hold it to keep attacking
 - **Abilities:** Q and E. Each has a cooldown, shown at the bottom left
-- **Class and gear:** the buttons at the top right
+- **Bots, class and gear:** the buttons at the top right. Another level or class starts a new match
 
 | | Q | E |
 |---|---|---|
@@ -37,8 +37,9 @@ npm run check:dist  # check that the build works from a sub-path
 
 Every pull request runs the last four in CI. Every push to `main` runs them too, then deploys to GitHub Pages if they all pass. To deploy `main` again by hand, run the CI workflow from the Actions tab.
 
-- `src/app/`: the screens around the game, in React. Each has a hash URL: `#/` is the start menu, and `#/practice` is a match with minions and a few enemy Heroes that follow a fixed routine (`src/game/scenes/practiceEnemies.ts`). `#/practice?time=11:50` starts matches at 11:50, to try out the end without the wait.
+- `src/app/`: the screens around the game, in React. Each has a hash URL: `#/` is the start menu, and `#/practice` is a whole match with you and five bots. `#/practice?time=11:50` starts matches at 11:50, to try out the end without the wait.
 - `src/sim/`: the rules, in plain TypeScript. `step(state, inputs)` moves a match on by 1/30 s and returns the new state and what happened. State is plain JSON data, and the same seed and inputs always give the same match. It imports nothing from outside its folder, and a test checks that. Every number to tune is in `balance.ts`.
+- `src/sim/bots.ts`: how the computer plays a Hero. `chooseInput(state, seat, difficulty, rng)` returns the same kind of input as the keyboard and mouse do, and remembers nothing between steps. `createBotMatches(map).play({ seed, levels })` in `botMatch.ts` plays a whole match between six bots without graphics, in about half a second.
 - `src/game/`: what draws the match, in Phaser 3.90. It turns the keyboard and mouse into inputs and draws the state, blended between steps, but holds no rules. It is only downloaded once a game opens.
 - `public/`: art and other files served as they are. Refer to them by relative path (`assets/logo.png`), never from the domain root (`/assets/logo.png`), so the site works from any folder.
 
