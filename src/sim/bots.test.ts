@@ -147,6 +147,23 @@ describe("on the lane", () => {
 		expect(ask(match([ahead], [front]))).toMatchObject({ moveX: -1 });
 	});
 
+	it("keeps up with its wave without stopping in every other step", () => {
+		const wave = minion(100, "blue", { x: 700, y: LANE_Y });
+		const start = match([{ id: BOT, x: 600, y: LANE_Y }], [wave]);
+		let changes = 0;
+		let wasMoving = false;
+		const end = watch(start, 6, (state) => {
+			const { moving } = botOf(state);
+			if (moving !== wasMoving) changes++;
+			wasMoving = moving;
+		});
+
+		// The minion walks all the time, and the bot stays with it.
+		expect(end.minions[0]?.x).toBeGreaterThan(1100);
+		expect(distance(botOf(end), end.minions[0] ?? wave)).toBeLessThan(150);
+		expect(changes).toBeLessThan(16);
+	});
+
 	it("waits at its own Tower without a wave", () => {
 		const start = match([{ id: BOT, ...MIDDLE }]);
 		const bot = botOf(watch(start, 8));
@@ -177,11 +194,12 @@ describe("attacking", () => {
 		const start = match(
 			[
 				{ id: BOT, ...MIDDLE },
-				{ id: ENEMY, ...right(200) },
+				{ id: ENEMY, ...right(-200) },
 			],
+			// Its wave alone would make it stay.
 			[minion(100, "blue", MIDDLE)],
 		);
-		expect(ask(start)).toMatchObject({ moveX: 1, buttons: { attack: false } });
+		expect(ask(start)).toMatchObject({ moveX: -1, buttons: { attack: false } });
 	});
 
 	it("prefers Heroes to minions, and the weakest Hero to the others", () => {

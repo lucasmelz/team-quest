@@ -61,6 +61,11 @@ const FORMATION: Record<HeroClass, { ahead: number; side: number }> = {
 /** Without minions, a team waits this far in front of its Tower or Core. */
 const GUARD_POST = 60;
 /**
+ * A bot that stands lets its wave get this far ahead before it follows. Minions
+ * are slower, so it would otherwise stop and go in every other step.
+ */
+const FALLS_BEHIND = 56;
+/**
  * Closer to the lane's line than this, a bot has arrived on the lane. It is more
  * than a formation is wide, or bots would go back and forth at its edge.
  */
@@ -71,9 +76,20 @@ const BESIDE_LANE = 200;
 const TOWER_MARGIN = 12;
 /** The way through the range of a Tower counts as this many times as long. */
 const TOWER_DETOUR = 4;
-/** The parts of its range at which a Hero stops, and lets others come. */
-const STOPS_AT = 0.85;
-const BACKS_OFF_AT = 0.35;
+/**
+ * The parts of its range up to which a Hero walks towards an enemy, and from
+ * which it sets off again. A Knight stays close as the enemy moves.
+ */
+const CLOSES_IN: Record<HeroClass, { to: number; from: number }> = {
+	knight: { to: 0.65, from: 0.8 },
+	archer: { to: 0.72, from: 0.87 },
+	mage: { to: 0.72, from: 0.87 },
+};
+/**
+ * An enemy Hero who comes this close makes an Archer or Mage back off, up to a
+ * larger distance, so that it doesn't stop and go in every other step.
+ */
+const BACKS_OFF = { from: 0.35, to: 0.45 };
 /** This many enemies make an ability worthwhile without a Hero among them. */
 const CROWD = 3;
 /** A Hero this close is about to hit. */
@@ -99,9 +115,9 @@ const isHero = (fighter: Fighter): fighter is HeroState =>
 
 /** How far an attack of each class reaches. */
 const rangeOf = (heroClass: HeroClass) => balance[heroClass].range;
-/** How close each class wants to be. A Knight stays close as the enemy moves. */
+/** How close each class wants to be to an enemy. */
 const stopsAt = (heroClass: HeroClass) =>
-	rangeOf(heroClass) * (heroClass === "knight" ? 0.7 : STOPS_AT);
+	rangeOf(heroClass) * CLOSES_IN[heroClass].to;
 
 /**
  * Which way a Hero takes on this trip. It is a throw of the dice that stays the
@@ -361,7 +377,8 @@ export const createBots = ({
 				distance <= range * 0.97 && canHit(me, fighter),
 		);
 		if (target) {
-			const isClose = target.distance <= stopsAt(me.heroClass);
+			const { to, from } = CLOSES_IN[me.heroClass];
+			const isClose = target.distance <= range * (me.moving ? to : from);
 			const move = isClose ? null : approach(me, target.fighter, longest);
 			return { ...target, inRange: true, move: move ?? STAND };
 		}
@@ -375,7 +392,10 @@ export const createBots = ({
 		return undefined;
 	};
 
-	/** Straight away from an enemy, or home if there is no room. */
+	/**
+	 * Straight away from an enemy. Without room for that, it goes home, or stands
+	 * and fights if that would lead back towards the enemy.
+	 */
 	const backOff = (me: HeroState, enemy: Point, home: FlowField): Move => {
 		const distance = Math.max(distanceTo(me, enemy), 1);
 		const away = {
@@ -383,7 +403,10 @@ export const createBots = ({
 			y: me.y + ((me.y - enemy.y) / distance) * 64,
 		};
 		if (canWalk(grid, me, away)) return moveTo(grid, me, away);
-		return home.moveFrom(me) ?? STAND;
+		const move = home.moveFrom(me) ?? STAND;
+		const leadsAway =
+			move.moveX * (me.x - enemy.x) + move.moveY * (me.y - enemy.y) >= 0;
+		return leadsAway ? move : STAND;
 	};
 
 	/** Along the lane with the wave, or on the way there. */
@@ -403,6 +426,7 @@ export const createBots = ({
 		const { side: offset } = FORMATION[me.heroClass];
 		// Red walks the other way, so its right is Blue's left.
 		const place = route.pointAt(front, me.team === "blue" ? offset : -offset);
+		if (!me.moving && distanceTo(me, place) < FALLS_BEHIND) return STAND;
 		return keepOut(me, moveTo(grid, me, place), tower);
 	};
 
@@ -459,7 +483,8 @@ export const createBots = ({
 			} else if (
 				me.heroClass !== "knight" &&
 				closest &&
-				closest.distance < rangeOf(me.heroClass) * BACKS_OFF_AT &&
+				closest.distance <
+					rangeOf(me.heroClass) * (me.moving ? BACKS_OFF.to : BACKS_OFF.from) &&
 				canHit(me, closest.hero)
 			) {
 				move = keepOut(me, backOff(me, closest.hero, ways.home), tower);

@@ -91,6 +91,9 @@ const watch = (level: "easy" | "normal", seed: number) => {
 	const alone = longest();
 	const lastCover = new Map<number, number>();
 	const towerHits: { sinceCover: number }[] = [];
+	/** Walking for so short that the legs hardly move before they stop again. */
+	const walkedFor = new Map<number, number>();
+	const strides = { short: 0, all: 0 };
 
 	const end = matches.play({
 		seed,
@@ -106,6 +109,13 @@ const watch = (level: "easy" | "normal", seed: number) => {
 				const wantsToWalk = input?.moveX !== 0 || input.moveY !== 0;
 				const isFree = !death && !attack && !isStunned;
 				pacing.count(id, pacesAround(hero) && isFree && wantsToWalk);
+				const walked = walkedFor.get(id) ?? 0;
+				const isBusy = death !== null || attack !== null || hero.dash !== null;
+				if (!isBusy && !hero.moving && walked > 0) {
+					strides.all++;
+					if (walked <= 3) strides.short++;
+				}
+				walkedFor.set(id, hero.moving && !isBusy ? walked + 1 : 0);
 				const isHealing =
 					health < maxHealth(heroClass) * balance.bot.healedHealth;
 				idling.count(id, idlesAround(hero) && !death && !isHealing);
@@ -143,6 +153,7 @@ const watch = (level: "easy" | "normal", seed: number) => {
 		idling: idling.seconds(),
 		alone: alone.seconds(),
 		towerHits,
+		strides,
 	};
 };
 
@@ -179,6 +190,13 @@ describe.each(["easy", "normal"] as const)("matches between six %s bots", (level
 			expect(pacing).toBeLessThan(6);
 			// Two waves can hold each other up, but the next one is 25 s away.
 			expect(idling).toBeLessThan(45);
+		}
+	});
+
+	it("have Heroes who walk in long strides, so that their legs move", () => {
+		for (const { strides } of watched) {
+			expect(strides.all).toBeGreaterThan(50);
+			expect(strides.short / strides.all).toBeLessThan(0.15);
 		}
 	});
 
