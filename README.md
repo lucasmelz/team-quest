@@ -1,5 +1,7 @@
 # Team Quest
 
+**Play it at <https://lucasmelz.github.io/team-quest/>.**
+
 A browser game for two teams of three: a small, simple take on Dota 2 and League of Legends. Play alone or with up to five friends, and bots fill the empty places. The plan is in the [v1 spec](https://github.com/lucasmelz/team-quest/issues/1).
 
 It is an early prototype. For now you can walk around as the archer and shoot:
@@ -21,7 +23,7 @@ npm run build       # build the site into dist/
 npm run check:dist  # check that the build works from a sub-path
 ```
 
-Every pull request runs the last four in CI.
+Every pull request runs the last four in CI. Every push to `main` runs them too, then deploys to GitHub Pages if they all pass. To deploy `main` again by hand, run the CI workflow from the Actions tab.
 
 - `src/app/`: the screens around the game, in React. Each has a hash URL: `#/` is the start menu, and `#/practice` runs the prototype for now.
 - `src/game/`: the game itself, in Phaser 3.90. It is only downloaded once a game opens.

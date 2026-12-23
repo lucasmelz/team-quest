@@ -2,14 +2,20 @@ name: CI
 
 on:
   pull_request:
+  push:
+    branches: [main]
+  # Deploys only when started from main. From any other branch it just checks.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  # A newer push to the same pull request replaces the run in progress.
-  cancel-in-progress: true
+  # A newer push to the same pull request replaces the run in progress. Runs on
+  # main wait for each other instead, so a deploy is never cut short and an older
+  # commit can't go live after a newer one.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -36,3 +42,25 @@ jobs:
 
       - name: Check the build works from a sub-path
         run: npm run check:dist
+
+      - name: Upload the site
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: check
+    # Never true for a pull request, whose ref is refs/pull/<number>/merge.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
