@@ -35,7 +35,7 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 	const startGold = goldFrom(search.get("gold"));
 	const [heroClass, setHeroClass] = useState<HeroClass>("archer");
 	const heroClassRef = useRef(heroClass);
-	const [difficulty, setDifficulty] = useState<Difficulty>("normal");
+	const [difficulty, setDifficulty] = useState<Difficulty>("medium");
 	const difficultyRef = useRef(difficulty);
 
 	useEffect(() => {

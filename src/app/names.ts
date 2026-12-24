@@ -16,9 +16,17 @@ export const classAbout: Record<HeroClass, string> = {
 	mage: "Fragile, hits groups",
 };
 
+/** The bots' levels, from the easiest to the hardest. */
+export const DIFFICULTIES = [
+	"easy",
+	"medium",
+	"difficult",
+] as const satisfies readonly Difficulty[];
+
 export const difficultyNames: Record<Difficulty, string> = {
 	easy: "Easy",
-	normal: "Normal",
+	medium: "Medium",
+	difficult: "Difficult",
 };
 
 export const gearNames: Record<GearSlot, string> = {

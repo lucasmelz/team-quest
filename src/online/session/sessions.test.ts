@@ -555,7 +555,7 @@ describe("starting a match", () => {
 		};
 		const { clock, host, join } = openRoom({ bots });
 		const { session: guest } = join();
-		expect(lobbyOf(guest).settings.difficulty).toBe("normal");
+		expect(lobbyOf(guest).settings.difficulty).toBe("medium");
 		host.host?.setDifficulty("easy");
 		clock.advance(1);
 		expect(lobbyOf(guest).settings.difficulty).toBe("easy");
@@ -582,7 +582,7 @@ describe("starting a match", () => {
 			expect(playersOf(session)).toEqual(["blue knight", "red knight"]);
 			expect(lobbyOf(session).settings).toMatchObject({
 				teamSize: 3,
-				difficulty: "normal",
+				difficulty: "medium",
 			});
 		}
 

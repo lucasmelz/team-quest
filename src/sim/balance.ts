@@ -168,15 +168,17 @@ export const balance = {
 	bot: {
 		/** The only differences between the levels. */
 		levels: {
+			/** For someone who is new to this kind of game. */
 			easy: {
 				/** From when it could attack to when it does, on average. */
-				reactionTime: 0.6,
+				reactionTime: 1.5,
 				/** How far off its aim can be, to either side. */
-				aimError: 12,
+				aimError: 22,
 				/** From when an ability would help to when it uses it, on average. */
-				abilityDelay: 4,
+				abilityDelay: 12,
 			},
-			normal: { reactionTime: 0.15, aimError: 4, abilityDelay: 0.5 },
+			medium: { reactionTime: 0.6, aimError: 12, abilityDelay: 4 },
+			difficult: { reactionTime: 0.15, aimError: 4, abilityDelay: 0.5 },
 		},
 		/** The parts of its health at which it goes home, and leaves again. */
 		retreatHealth: 0.3,

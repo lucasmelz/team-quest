@@ -109,7 +109,7 @@ const eager = () => {
 	let thrown = 0;
 	return () => dice[thrown++ % dice.length] ?? 0;
 };
-const ask = (state: MatchState, difficulty: Difficulty = "normal"): HeroInput =>
+const ask = (state: MatchState, difficulty: Difficulty = "difficult"): HeroInput =>
 	bots.chooseInput(state, BOT, difficulty, eager());
 
 /** Lets the bot play alone for some seconds. Everyone else stands still. */
@@ -117,11 +117,12 @@ const watch = (
 	start: MatchState,
 	seconds: number,
 	onStep: (state: MatchState, events: readonly MatchEvent[]) => void = () => {},
+	difficulty: Difficulty = "difficult",
 ) => {
 	const rng = createRandom(1);
 	let state = start;
 	for (let i = 0; i < seconds * STEPS_PER_SECOND; i++) {
-		const input = bots.chooseInput(state, BOT, "normal", rng);
+		const input = bots.chooseInput(state, BOT, difficulty, rng);
 		const result = simulation.step(state, { [BOT]: input });
 		state = result.state;
 		onStep(state, result.events);
@@ -226,7 +227,7 @@ describe("attacking", () => {
 			{ id: BOT, heroClass: "archer", ...MIDDLE },
 			{ id: ENEMY, ...right(200) },
 		]);
-		const input = createBots(walled).chooseInput(state, BOT, "normal", eager());
+		const input = createBots(walled).chooseInput(state, BOT, "difficult", eager());
 
 		expect(input.buttons.attack).toBe(false);
 	});
@@ -404,13 +405,49 @@ describe("the levels", () => {
 	};
 
 	it("differ in reaction time, aim and how readily they use abilities", () => {
-		const [easy, normal] = [sample("easy"), sample("normal")];
+		const pairs = [
+			[sample("easy"), sample("medium")],
+			[sample("medium"), sample("difficult")],
+		] as const;
 
-		expect(normal.attacks).toBeGreaterThan(easy.attacks * 2);
-		expect(normal.abilities).toBeGreaterThan(easy.abilities * 2);
-		expect(normal.error).toBeLessThan(easy.error);
-		expect(normal.moves).toEqual(easy.moves);
+		for (const [easier, harder] of pairs) {
+			expect(harder.attacks).toBeGreaterThan(easier.attacks * 2);
+			expect(harder.abilities).toBeGreaterThan(easier.abilities * 2);
+			expect(harder.error).toBeLessThan(easier.error);
+			expect(harder.moves).toEqual(easier.moves);
+		}
 	});
+
+	it.each(["knight", "archer", "mage"] as const)(
+		"make a %s deal clearly less damage on Easy than on Medium",
+		(heroClass) => {
+			/** What someone who just stands there takes in a minute. */
+			const damageOn = (difficulty: Difficulty) => {
+				let sum = 0;
+				watch(
+					match([
+						{ id: BOT, heroClass, ...MIDDLE },
+						{ id: ENEMY, ...right(150), health: 1_000_000 },
+					]),
+					60,
+					(_state, events) => {
+						for (const event of events) {
+							if (event.type === "hero-hit" && event.heroId === ENEMY) {
+								sum += event.damage;
+							}
+						}
+					},
+					difficulty,
+				);
+				return sum;
+			};
+			const [easy, medium] = [damageOn("easy"), damageOn("medium")];
+
+			expect(easy).toBeGreaterThan(0);
+			expect(easy).toBeLessThan(medium * 0.75);
+			expect(medium).toBeLessThan(damageOn("difficult"));
+		},
+	);
 });
 
 describe("a bot", () => {
@@ -430,7 +467,7 @@ describe("a bot", () => {
 		expect(JSON.stringify(state)).toBe(before);
 		// Another one that knows nothing but a saved copy does the same.
 		const saved = JSON.parse(before) as MatchState;
-		expect(createBots(map).chooseInput(saved, BOT, "normal", eager())).toEqual(
+		expect(createBots(map).chooseInput(saved, BOT, "difficult", eager())).toEqual(
 			input,
 		);
 	});

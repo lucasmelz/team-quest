@@ -7,11 +7,11 @@ import {
 	type Settings,
 } from "../online/session/room";
 import { canMoveTo, fits, lineUp, peopleIn, swapFor } from "../online/session/seating";
-import type { Difficulty } from "../sim/bots";
 import { SEATS, TEAMS, TEAM_SIZES, type TeamSize } from "../sim/seats";
 import type { Team } from "../sim/state";
 import { HeroPicture } from "./HeroPicture";
 import {
+	DIFFICULTIES,
 	classAbout,
 	classNames,
 	difficultyNames,
@@ -20,8 +20,6 @@ import {
 	sizeName,
 	teamNames,
 } from "./names";
-
-const DIFFICULTIES: readonly Difficulty[] = ["easy", "normal"];
 
 type LobbyProps = {
 	players: readonly Player[];

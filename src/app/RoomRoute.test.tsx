@@ -31,7 +31,7 @@ const lobby = (
 	playerId,
 	settings: {
 		teamSize: 3,
-		difficulty: "normal",
+		difficulty: "medium",
 		botOrder: FIRST_BOT_ORDER,
 		...settings,
 	},
@@ -113,7 +113,11 @@ describe("the lobby", () => {
 		const { set, host } = await renderRoom(true);
 		await set(lobby(0));
 		expect(button("3v3")).toHaveAttribute("aria-pressed", "true");
-		expect(button("Normal")).toHaveAttribute("aria-pressed", "true");
+		expect(button("Medium")).toHaveAttribute("aria-pressed", "true");
+		const levels = within(screen.getByRole("group", { name: "Bots" }));
+		expect(
+			levels.getAllByRole("button").map(({ textContent }) => textContent),
+		).toEqual(["Easy", "Medium", "Difficult"]);
 
 		fireEvent.click(button("1v1"));
 		expect(host.setTeamSize).toHaveBeenCalledExactlyOnceWith(1);
