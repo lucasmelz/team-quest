@@ -1,12 +1,12 @@
 import { GEAR_SLOTS } from "../../sim/gear";
 import type { GearSlot, MatchEvent } from "../../sim/state";
-import type { Player, Settings } from "./room";
+import type { Pause, Player, Settings } from "./room";
 
 /**
  * Raise this whenever a message, the state or an input changes, or the rules in
  * a way that shows. People with different numbers can't play together.
  */
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 
 /** From a Guest, over the events channel. */
 export type GuestMessage =
@@ -20,7 +20,9 @@ export type GuestMessage =
 	| { type: "sit"; seat: number }
 	| { type: "rename"; name: string }
 	/** Buys the next tier for one slot. It is ignored if the rules don't allow it. */
-	| { type: "buy"; slot: GearSlot };
+	| { type: "buy"; slot: GearSlot }
+	/** Only says that they are still there. */
+	| { type: "ping" };
 
 /** From the Host, over the events channel. */
 export type HostMessage =
@@ -28,7 +30,10 @@ export type HostMessage =
 	 * Instead of letting the Guest in, or to send them away. The connection closes
 	 * next. Other versions have to understand this one too.
 	 */
-	| { type: "refused"; reason: "version" | "full" | "removed" | "elsewhere" }
+	| {
+			type: "refused";
+			reason: "version" | "full" | "removed" | "elsewhere" | "ended";
+	  }
 	/** Everything about the Room, after every change. */
 	| {
 			type: "room";
@@ -41,6 +46,7 @@ export type HostMessage =
 				number: number;
 				/** The Seats whose Heroes bots play now. */
 				bots: readonly number[];
+				pause: Pause | null;
 			} | null;
 	  }
 	/** Instead of `room`, for someone who has no Hero in the match yet. */
@@ -58,7 +64,9 @@ export type HostMessage =
 			match: number;
 			step: number;
 			events: readonly MatchEvent[];
-	  };
+	  }
+	/** Only says that the Host is still there. */
+	| { type: "ping" };
 
 /**
  * A message from a Guest, or null if it is none. Anyone with the link can send
@@ -72,6 +80,8 @@ export const readGuestMessage = (message: unknown): GuestMessage | null => {
 	>;
 	const text = (value: unknown) => (typeof value === "string" ? value : "");
 	switch (type) {
+		case "ping":
+			return { type };
 		case "hello":
 			return {
 				type,

@@ -127,6 +127,13 @@ const createPeer = (
 	let isKnown = false;
 	let handlers: SignallingHandlers | null = null;
 
+	// Without a network, it can take the browser long to notice that the server
+	// is gone.
+	const onOffline = () => {
+		if (peer?.open) peer.disconnect();
+	};
+	window.addEventListener("offline", onOffline);
+
 	return {
 		/** The peer, while the server is there. */
 		get current() {
@@ -161,6 +168,7 @@ const createPeer = (
 		},
 		close: () => {
 			handlers = null;
+			window.removeEventListener("offline", onOffline);
 			peer?.destroy();
 		},
 	};

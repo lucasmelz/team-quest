@@ -1,7 +1,12 @@
 import { createBots } from "../sim/bots";
 import { type TiledMap, laneMapFromTiled } from "../sim/tiledMap";
 import { browserClock as clock } from "./browserClock";
-import { keepRemoved, readHostedRoom } from "./hostedRoom";
+import {
+	keepRemoved,
+	readHostedRoom,
+	readSavedRoom,
+	saveRoom,
+} from "./hostedRoom";
 import { createGuestTransport, createHostTransport } from "./peer/peerNetwork";
 import { guestToken, loadName } from "./profile";
 import { createGuestSession } from "./session/guestSession";
@@ -38,5 +43,7 @@ export const openRoom = async (id: string): Promise<RoomSession> => {
 		name,
 		removed: hosted.removed,
 		onRemoved: (token) => keepRemoved(id, token),
+		saved: readSavedRoom(id),
+		onSave: (room) => saveRoom(id, room),
 	});
 };

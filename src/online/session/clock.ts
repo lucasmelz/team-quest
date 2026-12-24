@@ -13,7 +13,7 @@ export type Clock = {
 	clearTimeout: (timer: TimerId) => void;
 };
 
-/** Calls `onTick` once for every step of a match, until the result is called. */
+/** Calls `onTick` 30 times a second, one for each step, until the result is called. */
 export type StartTicking = (onTick: () => void) => () => void;
 
 /** In ms. What each one is for is in `config.ts`. */
@@ -27,7 +27,11 @@ export type RoomTimeouts = Readonly<
 		| "inputStaleAfter"
 		| "silentAfter"
 		| "idleAfter"
-		| "holdHeroFor",
+		| "holdHeroFor"
+		| "quietAfter"
+		| "hostBackWithin"
+		| "playersBackWithin"
+		| "redialGiveUpAfter",
 		number
 	>
 >;

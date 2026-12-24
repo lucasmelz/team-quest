@@ -1,4 +1,4 @@
-import { drawBehind, roomTimeouts } from "../config";
+import { PING_EVERY, drawBehind, roomTimeouts } from "../config";
 import { type Clock, type RoomTimeouts, createTimer } from "./clock";
 import { encodeInput } from "./inputs";
 import { type Playback, createPlayback } from "./playback";
@@ -7,7 +7,12 @@ import {
 	type HostMessage,
 	PROTOCOL_VERSION,
 } from "./protocol";
-import { type RoomProblem, type RoomSession, createRoomStore } from "./room";
+import {
+	type RoomProblem,
+	type RoomSession,
+	type RoomState,
+	createRoomStore,
+} from "./room";
 import { createSignalling } from "./signalling";
 import { decodeState } from "./stateCodec";
 import type { Connection, GuestTransport } from "./transport";
@@ -38,11 +43,20 @@ export const createGuestSession = ({
 }: GuestSessionOptions): RoomSession => {
 	const store = createRoomStore();
 	let name = firstName;
+	/** The one in use. It stays while a lost Host is dialled over a new one. */
 	let connection: Connection | null = null;
+	/** The one that is being tried. */
+	let attempt: Connection | null = null;
 	/** Whether the last dial found no Host. */
 	let hostMissing = false;
+	/** How the Host said that the Room is, or null before they let the Guest in. */
+	let known: RoomState | null = null;
+	/** Whether the Guest was in, and hears nothing from the Host any more. */
+	let isCutOff = false;
 	let match: { number: number; playback: Playback } | null = null;
-	/** The last state that came while there was no match for it. */
+	/** Whether the Host has said on this connection which match is on. */
+	let isUpToDate = false;
+	/** The last state that came before that. */
 	let early: ArrayBuffer | null = null;
 	let inputs = 0;
 
@@ -51,12 +65,21 @@ export const createGuestSession = ({
 	const redial = createTimer(clock);
 	const notFound = createTimer(clock);
 	const giveUp = createTimer(clock);
-	const stopTimers = () => {
-		for (const timer of [redial, notFound, giveUp]) timer.stop();
+	const attemptEnds = createTimer(clock);
+	/** Stops looking for the Host. */
+	const stopDialling = () => {
+		for (const timer of [redial, notFound, giveUp, attemptEnds]) timer.stop();
+		const unused = attempt;
+		attempt = null;
+		unused?.close();
 	};
+	const quiet = createTimer(clock);
+	const ping = createTimer(clock);
 
 	const leave = () => {
-		stopTimers();
+		stopDialling();
+		quiet.stop();
+		ping.stop();
 		signalling.stop();
 		connection = null;
 		transport.close();
@@ -75,88 +98,148 @@ export const createGuestSession = ({
 		if (state) playback.push(state, clock.now());
 	};
 
+	const show = () => {
+		if (!known) return;
+		if (!isCutOff) store.set(known);
+		else if (known.phase !== "match") store.set({ phase: "reconnecting" });
+		// The game stays open.
+		else store.set({ ...known, pause: "host-away" });
+	};
+
+	/** Anything that the Host sends shows that they are there. */
+	const heard = () => {
+		if (!known) return;
+		quiet.start(timeouts.quietAfter, cutOff);
+		if (!isCutOff) return;
+		isCutOff = false;
+		stopDialling();
+		show();
+	};
+
+	/** Shows that the Host is gone, and looks for them for a while. */
+	const cutOff = () => {
+		quiet.stop();
+		if (isCutOff) return;
+		isCutOff = true;
+		giveUp.start(timeouts.hostBackWithin, () => close("host-lost"));
+		redial.start(timeouts.redialEvery, dial);
+		show();
+	};
+
 	const hear = (message: HostMessage) => {
 		switch (message.type) {
 			case "refused":
 				close(message.reason);
 				return;
 			case "room": {
-				stopTimers();
 				const { players, playerId, settings } = message;
 				if (!message.match) {
 					match = null;
-					store.set({ phase: "lobby", players, playerId, settings });
-					return;
+					known = { phase: "lobby", players, playerId, settings };
+				} else {
+					const { number, bots, pause } = message.match;
+					// A Host who comes back may go on from a little earlier. A playback
+					// would take that for old states.
+					if (match?.number !== number || !isUpToDate) {
+						match = { number, playback: createPlayback(drawBehind.guest) };
+						if (early) draw(match, early);
+					}
+					known = { phase: "match", players, playerId, match: number, bots, pause };
 				}
-				const { number, bots } = message.match;
-				if (match?.number !== number) {
-					match = { number, playback: createPlayback(drawBehind.guest) };
-					if (early) draw(match, early);
-					early = null;
-				}
-				store.set({
-					phase: "match",
-					players,
-					playerId,
-					match: number,
-					bots,
-					isPaused: false,
-				});
-				return;
+				break;
 			}
 			case "choose": {
-				stopTimers();
 				const { players, playerId, bots, open } = message;
 				match = null;
-				store.set({ phase: "choosing", players, playerId, bots, open });
-				return;
+				known = { phase: "choosing", players, playerId, bots, open };
+				break;
 			}
 			case "events":
 				if (match?.number !== message.match) return;
 				match.playback.pushEvents(message.step, message.events);
 				return;
+			case "ping":
+				return;
 		}
+		isUpToDate = message.type === "room" && message.match !== null;
+		early = null;
+		stopDialling();
+		show();
+	};
+
+	const pingOften = () => {
+		send({ type: "ping" });
+		ping.start(PING_EVERY, pingOften);
 	};
 
 	const dial = () => {
-		const isIn = () => store.getState().phase !== "connecting";
+		attemptEnds.stop();
+		/** Lets go of this one, and tries another one soon. */
+		const again = () => {
+			attempt = null;
+			attemptEnds.stop();
+			redial.start(timeouts.redialEvery, dial);
+		};
 		const mine = transport.connect({
 			open: () => {
+				if (attempt !== mine) return;
 				hostMissing = false;
-				if (connection === mine) send({ type: "hello", version, name, token });
+				attempt = null;
+				attemptEnds.stop();
+				const last = connection;
+				connection = mine;
+				last?.close();
+				isUpToDate = false;
+				early = null;
+				send({ type: "hello", version, name, token });
+				pingOften();
 			},
 			event: (message) => {
+				if (connection !== mine) return;
+				heard();
 				// The Host runs the match, so its messages are trusted.
-				if (connection === mine) hear(message as HostMessage);
+				hear(message as HostMessage);
 			},
 			state: (bytes) => {
 				if (connection !== mine) return;
-				if (match) draw(match, bytes);
+				heard();
+				if (match && isUpToDate) draw(match, bytes);
 				// It can overtake the message that lets the Guest into the match, and
 				// after the match has ended no other one follows.
 				else early = bytes;
 			},
 			close: () => {
 				if (connection !== mine) return;
-				if (isIn()) close("host-lost");
-				else redial.start(timeouts.redialEvery, dial);
+				connection = null;
+				if (!known) again();
+				// The Host went away again before saying anything.
+				else if (isCutOff) redial.start(timeouts.redialEvery, dial);
+				else cutOff();
 			},
 			fail: (reason) => {
-				if (connection !== mine) return;
+				if (attempt !== mine) return;
 				hostMissing = reason === "host-missing";
-				redial.start(timeouts.redialEvery, dial);
+				again();
 			},
 		});
-		connection = mine;
+		attempt = mine;
+		if (!known) return;
+		// The Host may have gone away just as they were asked. Then no answer comes.
+		attemptEnds.start(timeouts.redialGiveUpAfter, () => {
+			again();
+			mine.close();
+		});
 	};
 
+	let hasDialled = false;
 	const signalling = createSignalling({
 		clock,
 		timeouts,
 		open: transport.open,
 		reached: () => {
 			// Reached again: whatever was going on goes on.
-			if (connection) return;
+			if (hasDialled) return;
+			hasDialled = true;
 			notFound.start(timeouts.notFoundAfter, () => {
 				if (hostMissing) close("not-found");
 			});
@@ -187,5 +270,6 @@ export const createGuestSession = ({
 		},
 		host: null,
 		leave,
+		suspend: leave,
 	};
 };

@@ -6,6 +6,8 @@ import type { HeroInput, MatchState } from "../../sim/state";
 import { STEPS_PER_SECOND } from "../../sim/time";
 import {
 	BACKED_UP_BYTES,
+	CLOSE_AFTER,
+	PING_EVERY,
 	STATES_PER_SECOND,
 	drawBehind,
 	roomTimeouts,
@@ -26,12 +28,15 @@ import {
 	readGuestMessage,
 } from "./protocol";
 import {
+	type Pause,
 	type Player,
+	type RoomProblem,
 	type RoomSession,
 	type Settings,
 	cleanName,
 	createRoomStore,
 } from "./room";
+import type { LastSave, SavedRoom } from "./savedRoom";
 import {
 	canMoveTo,
 	fits,
@@ -59,6 +64,10 @@ type HostSessionOptions = {
 	removed?: readonly string[];
 	/** Told the token of every Guest who is removed, to keep it. */
 	onRemoved?: (token: string) => void;
+	/** The Room as this tab saved it, if it was its Host before. */
+	saved?: LastSave | null;
+	/** Told once a second how to go on with the Room, or that it has ended. */
+	onSave?: (room: SavedRoom | "ended") => void;
 	/** Only tests change these. */
 	timeouts?: RoomTimeouts;
 	version?: number;
@@ -71,6 +80,8 @@ type Member = {
 	token: string | null;
 	controls: Controls;
 	connection: Connection | null;
+	/** When anything at all came from them last. */
+	heardAt: number;
 	/** The last step whose state went out to them. */
 	sentStep: number;
 };
@@ -91,14 +102,21 @@ type Match = {
 	state: MatchState;
 	/** Who plays the Heroes, as everyone was told last. */
 	seats: MatchSeats;
-	/** When it was paused, or null while it goes on. */
-	pausedAt: number | null;
+	/** Null while it goes on. */
+	pause: Pausing | null;
 	/** Where the bots get their luck from. */
 	random: () => number;
 	playback: Playback;
-	/** How many steps' time has passed. It goes on after the match has ended. */
-	ticks: number;
-	stopTicking: () => void;
+};
+
+type Pausing = {
+	why: Pause;
+	/** When the match stopped. */
+	from: number;
+	/** When `why` became the reason. */
+	since: number;
+	/** The ids of the players who are expected back. */
+	missing: Set<number>;
 };
 
 /** Both are ids of Seats that are in the match. */
@@ -128,6 +146,8 @@ export const createHostSession = ({
 	name,
 	removed = [],
 	onRemoved = () => {},
+	saved = null,
+	onSave = () => {},
 	timeouts = roomTimeouts,
 	version = PROTOCOL_VERSION,
 }: HostSessionOptions): RoomSession => {
@@ -142,32 +162,63 @@ export const createHostSession = ({
 		token,
 		controls: createControls(clock, timeouts.inputStaleAfter),
 		connection,
+		heardAt: clock.now(),
 		sentStep: -1,
 	});
-	let settings: Settings = {
+	/** What this Room goes on from, if anything. */
+	const before =
+		saved && saved.room !== "ended" && saved.room.version === version
+			? saved.room
+			: null;
+	/** How much longer the Room waits for its Host. Nobody waits in an empty one. */
+	const timeLeft =
+		saved && before && (before.match || before.guests.length > 0)
+			? timeouts.hostBackWithin - saved.age
+			: null;
+	/** Once it is, nothing changes any more. */
+	let isOver = saved?.room === "ended" || (timeLeft !== null && timeLeft <= 0);
+
+	let settings: Settings = before?.settings ?? {
 		teamSize: 3,
 		difficulty: "medium",
 		botOrder: FIRST_BOT_ORDER,
 	};
 	const firstSeat = seatForNext([], settings.teamSize);
 	if (firstSeat === undefined) throw new Error("There is no Seat for the Host");
-	let people = 0;
+	let people = before?.people ?? 1;
 	const me = join(
-		{ id: people++, name: cleanName(name), seat: firstSeat },
+		{ id: 0, seat: firstSeat, ...before?.host, name: cleanName(name) },
 		null,
 		null,
 	);
 	let members: readonly Member[] = [me];
-	// Both are empty between matches.
+	/** Empty between matches. */
 	let newcomers: readonly Newcomer[] = [];
-	let absent: readonly Absent[] = [];
+	/** In the lobby, only those who haven't come back since the Host did. */
+	let absent: readonly Absent[] = (before?.guests ?? []).map(
+		({ player, token, goneFor }) => ({
+			player,
+			token,
+			since: clock.now() - (goneFor ?? 0),
+		}),
+	);
 	const removedTokens = new Set(removed);
 	let match: Match | null = null;
 	/** How many matches the Room has had. */
-	let matches = 0;
+	let matches = before?.matches ?? 0;
 	let inputs = 0;
+	let ticks = 0;
+	let stopTicking = () => {};
 
-	const playersNow = () => members.map(({ player }) => player);
+	/** In the lobby, the Seats of those who are expected back stay theirs. */
+	const playersNow = () => [
+		...members.map(({ player }) => player),
+		...(match ? [] : absent.map(({ player }) => player)),
+	];
+
+	/** Whether the connection to a Guest seems to be gone. */
+	const isQuiet = ({ heardAt }: Member) =>
+		clock.now() - heardAt >= timeouts.quietAfter;
 
 	/** Whether a bot plays for them until they are back. */
 	const isAway = ({ controls }: Member) =>
@@ -202,6 +253,7 @@ export const createHostSession = ({
 
 	/** Tells everyone, this page included, how the Room is now. */
 	const announce = () => {
+		if (isOver) return;
 		const players = playersNow();
 		if (match) {
 			match.seats = seatsOf(match.state);
@@ -221,7 +273,11 @@ export const createHostSession = ({
 				connection.sendEvent(message);
 			}
 		}
-		const now = match && { number: match.number, bots: match.seats.bots };
+		const now = match && {
+			number: match.number,
+			bots: match.seats.bots,
+			pause: match.pause?.why ?? null,
+		};
 		for (const { player, connection } of members) {
 			const message: HostMessage = {
 				type: "room",
@@ -234,14 +290,14 @@ export const createHostSession = ({
 		}
 		const playerId = me.player.id;
 		store.set(
-			match
+			now
 				? {
 						phase: "match",
 						players,
 						playerId,
-						match: match.number,
-						bots: match.seats.bots,
-						isPaused: match.pausedAt !== null,
+						match: now.number,
+						bots: now.bots,
+						pause: now.pause,
 					}
 				: { phase: "lobby", players, playerId, settings },
 		);
@@ -260,52 +316,153 @@ export const createHostSession = ({
 		}
 	};
 
-	const tick = (current: Match) => {
-		if (current.pausedAt !== null) return;
-		if (!current.state.result) {
-			// Someone may have come back, or been away for long enough.
-			if (!isSame(seatsOf(current.state), current.seats)) announce();
-			const heroInputs: Record<number, HeroInput | undefined> = {};
-			for (const { id } of current.state.heroes) {
-				heroInputs[id] = current.seats.bots.includes(id)
-					? bots.chooseInput(
-							current.state,
-							id,
-							settings.difficulty,
-							current.random,
-						)
-					: members
-							.find(({ player }) => player.seat === id)
-							?.controls.take();
-			}
-			const { state, events } = simulation.step(current.state, heroInputs);
-			current.state = state;
-			current.playback.push(state, clock.now());
-			current.playback.pushEvents(state.step, events);
+	/** What this tab needs to go on with the Room after a refresh. */
+	const save = () => {
+		const { phase } = store.getState();
+		if (phase !== "lobby" && phase !== "match") return;
+		const guests = [
+			...members.flatMap(({ player, token }) =>
+				token === null ? [] : [{ player, token, goneFor: null }],
+			),
+			...absent.map(({ player, token, since }) => ({
+				player,
+				token,
+				goneFor: clock.now() - since,
+			})),
+		];
+		onSave({
+			version,
+			people,
+			matches,
+			settings,
+			host: me.player,
+			guests,
+			match: match && {
+				state: match.state,
+				isPaused: match.pause?.why === "by-choice",
+			},
+		});
+	};
 
-			const forGuests = events.filter(isSentToGuests);
-			if (forGuests.length > 0) {
-				const message: HostMessage = {
-					type: "events",
-					match: current.number,
-					step: state.step,
-					events: forGuests,
-				};
-				for (const { connection } of members) connection?.sendEvent(message);
+	/** Stops the match, or changes why it stands still. */
+	const pause = (current: Match, why: Pause, missing: Set<number>) => {
+		const now = clock.now();
+		const from = current.pause?.from ?? now;
+		current.pause = { why, from, since: now, missing };
+		announce();
+	};
+
+	const resume = (current: Match) => {
+		if (!current.pause) return;
+		current.playback.skip(clock.now() - current.pause.from);
+		current.pause = null;
+		// They weren't away. They had no match to play.
+		for (const { controls } of members) controls.wake();
+		announce();
+	};
+
+	/** Stops a match that has lost its Guests, and lets it go on in time. */
+	const watch = (current: Match) => {
+		const guests = members.filter(({ connection }) => connection !== null);
+		if (!current.pause) {
+			// One Guest who is gone has a problem of their own. If all of them and the
+			// server are, then so does the Host.
+			const isCutOff =
+				!signalling.up && guests.length > 0 && guests.every(isQuiet);
+			if (!isCutOff) return;
+			const missing = new Set(guests.map(({ player }) => player.id));
+			pause(current, "host-away", missing);
+			return;
+		}
+		const { why, since, missing } = current.pause;
+		const waited = clock.now() - since;
+		if (why === "host-away") {
+			const isBack = signalling.up || guests.some((each) => !isQuiet(each));
+			if (isBack) pause(current, "players-away", missing);
+			else if (waited >= timeouts.hostBackWithin) end();
+		} else if (why === "players-away") {
+			if (missing.size === 0 || waited >= timeouts.playersBackWithin) {
+				resume(current);
 			}
 		}
+	};
 
-		current.ticks++;
-		const sentBy = (ticks: number) =>
-			Math.floor((ticks * STATES_PER_SECOND) / STEPS_PER_SECOND);
-		if (sentBy(current.ticks) > sentBy(current.ticks - 1)) sendState(current);
+	const step = (current: Match) => {
+		// Someone may have come back, or been away for long enough.
+		if (!isSame(seatsOf(current.state), current.seats)) announce();
+		const heroInputs: Record<number, HeroInput | undefined> = {};
+		for (const { id } of current.state.heroes) {
+			heroInputs[id] = current.seats.bots.includes(id)
+				? bots.chooseInput(
+						current.state,
+						id,
+						settings.difficulty,
+						current.random,
+					)
+				: members.find(({ player }) => player.seat === id)?.controls.take();
+		}
+		const { state, events } = simulation.step(current.state, heroInputs);
+		current.state = state;
+		current.playback.push(state, clock.now());
+		current.playback.pushEvents(state.step, events);
 
-		// Everyone has to see the end, even with a slow connection.
-		const isDone = members.every(
-			({ connection, sentStep }) =>
-				!connection || sentStep === current.state.step,
-		);
-		if (current.state.result && isDone) current.stopTicking();
+		const forGuests = events.filter(isSentToGuests);
+		if (forGuests.length === 0) return;
+		const message: HostMessage = {
+			type: "events",
+			match: current.number,
+			step: state.step,
+			events: forGuests,
+		};
+		for (const { connection } of members) connection?.sendEvent(message);
+	};
+
+	const everySecond = () => {
+		const ping: HostMessage = { type: "ping" };
+		for (const { connection } of [...members, ...newcomers]) {
+			connection?.sendEvent(ping);
+		}
+		if (!match) {
+			const expected = absent.filter(
+				({ since }) => clock.now() - since < timeouts.hostBackWithin,
+			);
+			if (expected.length < absent.length) {
+				absent = expected;
+				announce();
+			}
+		}
+		save();
+	};
+
+	/** Goes on for as long as the Room does, also in the lobby. */
+	const tick = () => {
+		ticks++;
+		if (ticks % ((PING_EVERY * STEPS_PER_SECOND) / 1000) === 0) everySecond();
+		if (!match) return;
+		if (!match.state.result) {
+			watch(match);
+			if (isOver) return;
+			if (!match.pause) step(match);
+		}
+		const sentBy = (count: number) =>
+			Math.floor((count * STATES_PER_SECOND) / STEPS_PER_SECOND);
+		// This goes on after the end, which everyone has to see, even with a slow
+		// connection.
+		if (sentBy(ticks) > sentBy(ticks - 1)) sendState(match);
+	};
+
+	/** Shows a match from a state on, whether it is new or goes on. */
+	const play = (state: MatchState, seed: number): Match => {
+		const playback = createPlayback(drawBehind.host);
+		playback.push(state, clock.now());
+		return {
+			number: matches,
+			state,
+			seats: seatsOf(state),
+			pause: null,
+			random: createRandom(seed),
+			playback,
+		};
 	};
 
 	const start = () => {
@@ -317,25 +474,13 @@ export const createHostSession = ({
 			// Nothing is left of the match before, or of the time in the lobby.
 			member.controls = createControls(clock, timeouts.inputStaleAfter);
 		}
-		const state = simulation.start({ seed, heroes });
-		const started: Match = {
-			number: ++matches,
-			state,
-			seats: seatsOf(state),
-			pausedAt: null,
-			random: createRandom(seed),
-			playback: createPlayback(drawBehind.host),
-			ticks: 0,
-			stopTicking: startTicking(() => tick(started)),
-		};
-		started.playback.push(started.state, clock.now());
-		match = started;
+		matches++;
+		match = play(simulation.start({ seed, heroes }), seed);
 		announce();
 	};
 
 	const endMatch = () => {
 		if (!match) return;
-		match.stopTicking();
 		match = null;
 		absent = [];
 		const unseated = newcomers;
@@ -350,17 +495,11 @@ export const createHostSession = ({
 
 	const setPaused = (isPaused: boolean) => {
 		if (!match || match.state.result) return;
-		if ((match.pausedAt !== null) === isPaused) return;
-		if (isPaused && members.length + newcomers.length > 1) return;
-		if (match.pausedAt === null) {
-			match.pausedAt = clock.now();
-		} else {
-			match.playback.skip(clock.now() - match.pausedAt);
-			match.pausedAt = null;
-			// They weren't away. They had no match to play.
-			me.controls.wake();
+		if (!isPaused) {
+			if (match.pause?.why === "by-choice") resume(match);
+		} else if (!match.pause && members.length + newcomers.length === 1) {
+			pause(match, "by-choice", new Set());
 		}
-		announce();
 	};
 
 	/** Nothing about the teams changes during a match. */
@@ -400,6 +539,7 @@ export const createHostSession = ({
 		connection: Connection,
 	) => {
 		members = [...members, join(player, token, connection)];
+		current.pause?.missing.delete(player.id);
 		setPaused(false);
 		announce();
 		// After the end of the match, nothing else would send it.
@@ -429,7 +569,7 @@ export const createHostSession = ({
 		enter(match, { id, name, seat }, token, connection);
 	};
 
-	/** The Hero that a returning Guest had, which is theirs again. */
+	/** Who a returning Guest was, with a Seat that is theirs again. */
 	const reclaim = (token: string): Player | undefined => {
 		const gone = absent.filter((each) => each.token === token).at(-1);
 		if (gone) {
@@ -438,10 +578,12 @@ export const createHostSession = ({
 		}
 		// The connection of a tab that crashed can seem open for a while. A tab
 		// that still plays keeps its Hero, though.
+		const isGone = (member: Member) =>
+			match
+				? member.controls.silentFor() >= timeouts.inputStaleAfter
+				: isQuiet(member);
 		const silent = members.find(
-			(member) =>
-				member.token === token &&
-				member.controls.silentFor() >= timeouts.inputStaleAfter,
+			(member) => member.token === token && isGone(member),
 		);
 		if (!silent?.connection) return undefined;
 		members = members.filter((other) => other !== silent);
@@ -468,6 +610,16 @@ export const createHostSession = ({
 	};
 
 	const remove = (playerId: number) => {
+		const gone = match
+			? undefined
+			: absent.find(({ player }) => player.id === playerId);
+		if (gone) {
+			removedTokens.add(gone.token);
+			onRemoved(gone.token);
+			absent = absent.filter((other) => other !== gone);
+			announce();
+			return;
+		}
 		const member = members.find(({ player }) => player.id === playerId);
 		// The Host has neither of the two.
 		if (!member?.connection || member.token === null) return;
@@ -482,16 +634,28 @@ export const createHostSession = ({
 		connection: Connection,
 		hello: GuestMessage & { type: "hello" },
 	) => {
-		const seat = seatForNext(playersNow(), settings.teamSize);
 		if (hello.version !== version) refuse(connection, "version");
+		else if (isOver) refuse(connection, "ended");
 		else if (removedTokens.has(hello.token)) refuse(connection, "removed");
 		else if (match) letIntoMatch(match, connection, hello);
-		else if (seat === undefined) refuse(connection, "full");
 		else {
-			const player = { id: people++, name: cleanName(hello.name), seat };
-			members = [...members, join(player, hello.token, connection)];
+			const { token } = hello;
+			const name = cleanName(hello.name);
+			const own = token === "" ? undefined : reclaim(token);
+			const seat = own?.seat ?? seatForNext(playersNow(), settings.teamSize);
+			if (seat === undefined) {
+				refuse(connection, "full");
+				return;
+			}
+			const player = { id: own?.id ?? people++, name, seat };
+			members = [...members, join(player, token, connection)];
 			announce();
 		}
+	};
+
+	const hear = (member: Member) => {
+		member.heardAt = clock.now();
+		match?.pause?.missing.delete(member.player.id);
 	};
 
 	const accept = (connection: Connection) => {
@@ -516,6 +680,7 @@ export const createHostSession = ({
 				const message = readGuestMessage(data);
 				const member = find();
 				const newcomer = findNewcomer();
+				if (member) hear(member);
 				if (message?.type === "hello") {
 					if (!member && !newcomer) letIn(connection, message);
 				} else if (newcomer && message?.type === "sit") {
@@ -526,24 +691,75 @@ export const createHostSession = ({
 					sit(member, message.seat);
 				} else if (member && message?.type === "rename") {
 					rename(member, message.name);
+				} else if (match?.pause) {
+					// What is pressed during a pause isn't for the match.
 				} else if (member && match && message?.type === "buy") {
 					member.controls.buy(message.slot);
 				}
 			},
 			state: (bytes: ArrayBuffer) => {
 				const input = decodeInput(bytes);
-				if (input) find()?.controls.hear(input);
+				const member = find();
+				if (!input || !member) return;
+				hear(member);
+				if (!match?.pause) member.controls.hear(input);
 			},
 			close: gone,
 			fail: gone,
 		};
 	};
 
-	const leave = () => {
-		match?.stopTicking();
+	const closeWith = (problem: RoomProblem) =>
+		store.set({ phase: "closed", problem });
+
+	const stop = () => {
+		isOver = true;
+		stopTicking();
 		giveUp.stop();
 		signalling.stop();
+	};
+
+	/** Ends the Room because the Host was gone for too long. */
+	const end = () => {
+		stop();
+		onSave("ended");
 		transport.close();
+		closeWith("over");
+	};
+
+	const leave = () => {
+		if (isOver) return;
+		stop();
+		onSave("ended");
+		for (const { connection } of [...members, ...newcomers]) {
+			if (connection) refuse(connection, "ended");
+		}
+		// Whoever comes in meanwhile hears the same.
+		clock.setTimeout(transport.close, CLOSE_AFTER);
+	};
+
+	const suspend = () => {
+		if (isOver) return;
+		save();
+		stop();
+		transport.close();
+	};
+
+	/** Goes on with the match that was saved, once its players are back. */
+	const restore = ({ state, isPaused }: NonNullable<SavedRoom["match"]>) => {
+		const now = clock.now();
+		match = play(state, createSeed());
+		if (state.result) return;
+		const wereThere = (before?.guests ?? []).filter(
+			({ goneFor }) => goneFor === null,
+		);
+		match.pause = {
+			why: isPaused ? "by-choice" : "players-away",
+			from: now,
+			since: now,
+			// The Host's own game has to load first, too.
+			missing: new Set([me, ...wereThere].map(({ player }) => player.id)),
+		};
 	};
 
 	const giveUp = createTimer(clock);
@@ -552,23 +768,38 @@ export const createHostSession = ({
 		timeouts,
 		open: (handlers) => transport.open({ ...handlers, accept }),
 		reached: () => {
+			if (store.getState().phase !== "connecting") return;
 			giveUp.stop();
-			if (store.getState().phase === "connecting") announce();
+			if (before?.match) restore(before.match);
+			stopTicking = startTicking(tick);
+			announce();
 		},
 	});
-	giveUp.start(timeouts.signallingGiveUpAfter, () => {
-		leave();
-		store.set({ phase: "closed", problem: "could-not-connect" });
-	});
-	signalling.reach();
+	if (isOver) {
+		closeWith("over");
+	} else {
+		giveUp.start(timeLeft ?? timeouts.signallingGiveUpAfter, () => {
+			if (timeLeft !== null) {
+				end();
+				return;
+			}
+			stop();
+			transport.close();
+			closeWith("could-not-connect");
+		});
+		signalling.reach();
+	}
 
 	return {
 		getState: store.getState,
 		subscribe: store.subscribe,
-		look: () => match?.playback.look(match.pausedAt ?? clock.now()) ?? null,
+		look: () => match?.playback.look(match.pause?.from ?? clock.now()) ?? null,
 		control: (input) => {
-			// What is pressed during a pause isn't for the match.
-			if (match && match.pausedAt !== null) return;
+			if (match?.pause) {
+				// What is pressed during a pause isn't for the match.
+				match.pause.missing.delete(me.player.id);
+				return;
+			}
 			me.controls.hear({ number: ++inputs, input });
 		},
 		sit: (seat) => sit(me, seat),
@@ -589,5 +820,6 @@ export const createHostSession = ({
 			setPaused,
 		},
 		leave,
+		suspend,
 	};
 };

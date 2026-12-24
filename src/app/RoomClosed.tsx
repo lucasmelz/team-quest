@@ -43,11 +43,23 @@ const PROBLEMS: Record<
 		next: "new-room",
 		button: "Open a Room",
 	},
+	ended: {
+		title: "The Host left",
+		text: "That ends the Room for everyone. You can open one yourself.",
+		next: "new-room",
+		button: "Open a Room",
+	},
 	"host-lost": {
-		title: "The Host is gone",
-		text: "They left the Room, or the connection to them was lost.",
+		title: "Lost the Host",
+		text: "The connection to them was lost, and didn't come back within 30 seconds.",
 		next: "refresh",
 		button: "Try again",
+	},
+	over: {
+		title: "This Room has ended",
+		text: "It ends for everyone when you, its Host, leave it or are gone for more than 30 seconds.",
+		next: "new-room",
+		button: "Open a Room",
 	},
 };
 

@@ -71,7 +71,18 @@ export const roomTimeouts: RoomTimeouts = {
 	idleAfter: 30_000,
 	/** How long a Hero is kept for a Guest who is gone, before others can take it. */
 	holdHeroFor: 60_000,
+	/** Someone who sends nothing at all for this long counts as cut off. */
+	quietAfter: 3_000,
+	/** How long a Room waits for a Host who is gone, before it ends. */
+	hostBackWithin: 30_000,
+	/** How long a match waits for its players once the Host is back. */
+	playersBackWithin: 5_000,
+	/** How long one try to reach a Host who was there before may take. */
+	redialGiveUpAfter: 8_000,
 };
+
+/** How often each side of a connection lets the other know it is there, in ms. */
+export const PING_EVERY = 1_000;
 
 /**
  * How long a connection may be interrupted before it counts as lost. It often

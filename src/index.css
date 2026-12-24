@@ -316,6 +316,24 @@ button.button {
 	margin: 0;
 }
 
+.paused p {
+	max-width: 26rem;
+	text-align: center;
+}
+
+/* Above everything else, and also over the lobby, which is lighter. */
+.leave-room {
+	z-index: 1;
+	background-color: rgba(0, 0, 0, 0.8);
+	color: #fff;
+	outline: none;
+}
+
+.leave-buttons {
+	display: flex;
+	gap: 1rem;
+}
+
 .leave-game,
 .practice-panel button {
 	padding: 0.25rem 0.75rem;
