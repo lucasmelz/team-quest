@@ -728,7 +728,7 @@ describe("a match in a Room", () => {
 		expect(stepOf(fast) - stepOf(slow)).toBeLessThan(5);
 	});
 
-	it("shows everyone each explosion and Frost once", () => {
+	it("tells everyone of each attack, ability and explosion once", () => {
 		const { clock, host, join, play } = openRoom();
 		// The Blue Mage is the fifth.
 		const guests = Array.from({ length: 4 }, () => join(30).session);
@@ -744,6 +744,7 @@ describe("a match in a Room", () => {
 				seen[index]?.push(...(session.look()?.events ?? []));
 			}
 		};
+		host.control(input({ buttons: attack }));
 		play(
 			2500,
 			[
@@ -760,6 +761,9 @@ describe("a match in a Room", () => {
 				events.filter((event) => event.type === type).length;
 			expect(count("fireball-exploded")).toBe(1);
 			expect(count("ability-used")).toBe(2);
+			expect(count("attack-started")).toBe(1);
+			// Nothing of a Guest needs it.
+			if (events !== seen[0]) expect(count("shot-fired")).toBe(0);
 		}
 	});
 

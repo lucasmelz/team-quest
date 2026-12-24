@@ -5,6 +5,7 @@ import { canMoveTo, fits, lineUp, peopleIn, swapFor } from "../online/session/se
 import { SEATS, TEAMS, TEAM_SIZES, type TeamSize } from "../sim/seats";
 import type { Team } from "../sim/state";
 import { HeroCard, TeamSection } from "./HeroCard";
+import { MuteButton } from "./MuteButton";
 import { NameField } from "./NameField";
 import {
 	DIFFICULTIES,
@@ -232,6 +233,7 @@ export const Lobby = ({ link, onRename, ...room }: LobbyProps) => {
 					Waiting for the Host to start the match.
 				</p>
 			)}
+			<MuteButton />
 			<Link to="/">Leave</Link>
 		</main>
 	);

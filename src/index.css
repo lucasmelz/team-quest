@@ -335,6 +335,7 @@ button.button {
 }
 
 .leave-game,
+.mute,
 .practice-panel button {
 	padding: 0.25rem 0.75rem;
 	border: 0;
@@ -352,6 +353,12 @@ button.button {
 	left: 0.75rem;
 }
 
+.mute-in-match {
+	position: fixed;
+	top: 3rem;
+	left: 0.75rem;
+}
+
 .practice-panel {
 	position: fixed;
 	top: 0.75rem;
@@ -362,6 +369,7 @@ button.button {
 	gap: 0.25rem;
 }
 
+.mute[aria-pressed="true"],
 .practice-panel button[aria-pressed="true"] {
 	background-color: #b45309;
 }

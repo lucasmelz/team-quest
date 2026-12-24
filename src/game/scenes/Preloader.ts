@@ -3,9 +3,10 @@ import type { TiledMap } from "../../sim/tiledMap";
 import { allBuildingArt } from "../buildings/buildingArt";
 import { characterSheets } from "../characters/animations";
 import { minionSheets } from "../minions/minionSheets";
+import { SOUND_NAMES, soundKey } from "../sound/sounds";
 import { MATCH_SCENE } from "./MatchScene";
 
-/** Loads the art and shows how far along it is. */
+/** Loads the art and the sounds, and shows how far along it is. */
 export class Preloader extends Scene {
 	constructor() {
 		super("Preloader");
@@ -45,6 +46,10 @@ export class Preloader extends Scene {
 		}
 		for (const { key, frameWidth, frameHeight } of minionSheets) {
 			this.load.spritesheet(key, `${key}.png`, { frameWidth, frameHeight });
+		}
+		// One that doesn't load is left out of the match.
+		for (const key of SOUND_NAMES.map(soundKey)) {
+			this.load.audio(key, `${key}.wav`);
 		}
 	}
 

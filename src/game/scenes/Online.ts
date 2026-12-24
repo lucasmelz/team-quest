@@ -42,7 +42,7 @@ export class Online extends MatchScene {
 			this.showOverlays(() => this.options.getBots().includes(this.playerId));
 		}
 		this.view.draw(state, this.options.getBots());
-		this.view.play(events, state);
+		this.present(events, state);
 
 		const player = state.heroes.find(({ id }) => id === this.playerId);
 		const { steps } = this.clock.advance(time);

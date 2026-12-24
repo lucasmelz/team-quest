@@ -22,6 +22,7 @@ You win by destroying the enemy Core, which nothing can hurt until its Tower has
 - **Attack:** click, or Space. Hold it to keep attacking
 - **Abilities:** Q and E. Each has a cooldown, shown at the bottom left
 - **Gear:** 1, 2 and 3 buy a better weapon, armour or boots while you are in your base
+- **Sound:** M, or the **Mute** button, turns it off and on. Your browser remembers it
 - **Pause:** Esc, while you are alone in the Room. It ends when someone comes in
 
 | | Q | E |
@@ -47,9 +48,10 @@ npm run typecheck
 npm test            # npm run test:watch reruns on changes
 npm run build       # build the site into dist/
 npm run check:dist  # check that the build works from a sub-path
+npm run sounds      # make the sound files again
 ```
 
-Every pull request runs the last four in CI. Every push to `main` runs them too, then deploys to GitHub Pages if they all pass. To deploy `main` again by hand, run the CI workflow from the Actions tab.
+Every pull request runs the type check, the tests, the build and its check in CI. Every push to `main` runs them too, then deploys to GitHub Pages if they all pass. To deploy `main` again by hand, run the CI workflow from the Actions tab.
 
 - `src/app/`: the screens around the game, in React. Each has a hash URL: `#/` is the start menu, and `#/room/:id` is a Room. The dev server also has `#/practice`, a match against bots without a Room, where you can change your class while you play. `#/practice?time=11:50` starts it at 11:50, to try out the end without the wait, and `#/practice?gold=5000` gives you gold to try out gear.
 - `src/sim/`: the rules, in plain TypeScript. `step(state, inputs)` moves a match on by 1/30 s and returns the new state and what happened. State is plain JSON data, and the same seed and inputs always give the same match. It imports nothing from outside its folder, and a test checks that. Every number to tune is in `balance.ts`.
@@ -65,14 +67,14 @@ Tests run in two Vitest projects. `*.test.ts` files belong to `sim` and run in N
 
 There is no server of ours. The browser of the Host, who opened the Room, runs the match in `src/sim/`, and the Guests connect straight to it with [PeerJS](https://peerjs.com/). PeerJS's public server only introduces them to each other.
 
-- **Two channels for each Guest.** One carries JSON in order: who is in the Room and in which Seat, the Host's settings, starts, purchases, and effects to show. The other carries binary messages in any order: 30 inputs a second from the Guest, and 20 states a second from the Host.
+- **Two channels for each Guest.** One carries JSON in order: who is in the Room and in which Seat, the Host's settings, starts, purchases, and what happened in each step, for sounds and effects. The other carries binary messages in any order: 30 inputs a second from the Guest, and 20 states a second from the Host.
 - **The Host decides** who sits where. A Guest only asks for a Seat, so two people who click the same one never both get it. The rules are in `session/seating.ts`. The same goes for gear: a Guest asks, and the Host checks the gold and the place.
 - **Bots** run in the Host's browser, and play every Hero without a player. They also play for someone who sends no input for 3 seconds, such as from a hidden tab, or presses nothing for 30.
 - **Guests are known** by a random token that each browser keeps, and only the Host gets to see it. With it, a Guest who returns gets their Hero back, and one whom the Host removed can't come in again.
 - **A Host who is gone** gets the Room back. Their tab saves all of it once a second and when the page goes away (`session/savedRoom.ts`, kept in `sessionStorage`), along with the token that proves to PeerJS that the Room's id is theirs. Guests keep their game open meanwhile, and dial again every few seconds. The match then waits up to 5 seconds for everyone. A Room that has ended is marked as such, so its tab can't open it again.
 - **Both sides ping** once a second. After 3 seconds without anything from the Host, a Guest counts them as gone. The Host only thinks that their own connection is lost, and pauses the match, if every Guest and PeerJS's server are gone at once.
 - **During a match**, the Host decides who plays which Hero in `session/hostSession.ts`. A newcomer gets a list of the Heroes that are free, and asks for one like for a Seat in the lobby.
-- **States** are numbered by their step, so a Guest ignores one that comes after a newer one. They take at most 1,100 bytes, which tests check. The Host skips a Guest whose connection is backed up.
+- **States** are numbered by their step, so a Guest ignores one that comes after a newer one. They take at most 1,100 bytes, which tests check. The Host skips a Guest whose connection is backed up. The events between them add about 650 bytes a second for each Guest, and 1,500 in a big fight.
 - **Drawing** is about 100 ms behind the newest state, to blend between two of them. For now that also goes for a Guest's own Hero.
 - **A Web Worker** keeps the match going at full speed while the Host's tab is hidden. In a hidden tab of Safari it runs in short bursts, which Guests may notice.
 - **Versions.** Raise `PROTOCOL_VERSION` in `session/protocol.ts` whenever a message, the state or the rules change. Someone with another version is asked to refresh.
@@ -106,3 +108,11 @@ Minions have one sheet for each team in `public/assets/lpc/minion/`. They are th
 Towers and Cores have one image for each team in `public/assets/lpc/building/`, and another one for their ruins. They are put together from the castle tiles in `public/assets/LPC Base Assets/`.
 
 The characters and tiles come from the [Liberated Pixel Cup](https://lpc.opengameart.org/) collections.
+
+## Sound
+
+There is no recorded sound and no music. `scripts/soundSynthesis.ts` makes every effect from sine waves and noise, and `npm run sounds` writes them to `public/assets/sounds/`, along with their credits. A test checks that the files are the ones it makes.
+
+The match plays them from its events, the same for the Host, Guests and practice. `src/game/sound/chooseSounds.ts` decides which ones and how loud: quieter further away from your Hero, and only a few at once, with your own Hero first. `SoundPlayer.ts` plays them through a limiter.
+
+To add one, put its name and volume in `src/game/sound/sounds.ts` and how to make it in `soundSynthesis.ts`, run `npm run sounds`, and say in `chooseSounds.ts` which event it belongs to. If `isSentToGuests` in `session/protocol.ts` leaves that event out, Guests won't hear it. The attack sounds hold back their hit or shot for 0.23 s, to match `hitDelay` in `balance.ts`.

@@ -6,7 +6,7 @@ import type { Pause, Player, Settings } from "./room";
  * Raise this whenever a message, the state or an input changes, or the rules in
  * a way that shows. People with different numbers can't play together.
  */
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 
 /** From a Guest, over the events channel. */
 export type GuestMessage =
@@ -58,7 +58,7 @@ export type HostMessage =
 			/** The Seats that they can take. */
 			open: readonly number[];
 	  }
-	/** What happened in one step, as far as a state doesn't show it. */
+	/** What happened in one step, for sounds and effects. */
 	| {
 			type: "events";
 			match: number;
@@ -102,6 +102,9 @@ export const readGuestMessage = (message: unknown): GuestMessage | null => {
 	}
 };
 
-/** Whether Guests need to hear of it. They see everything else in the state. */
+/**
+ * Whether Guests need to hear of it, for its sound or because the state doesn't
+ * show it. Nothing of theirs uses the others.
+ */
 export const isSentToGuests = ({ type }: MatchEvent) =>
-	type === "fireball-exploded" || type === "ability-used";
+	type !== "shot-fired" && type !== "hero-respawned";

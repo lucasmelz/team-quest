@@ -21,6 +21,7 @@ import { JoinMatch } from "./JoinMatch";
 import { LeaveRoom } from "./LeaveRoom";
 import { Lobby } from "./Lobby";
 import { MatchPaused } from "./MatchPaused";
+import { MuteButton } from "./MuteButton";
 import { Results } from "./Results";
 import { RoomClosed } from "./RoomClosed";
 import { playerName } from "./names";
@@ -178,6 +179,7 @@ const OnlineMatch = ({
 			<Link to="/" className="leave-game">
 				Leave
 			</Link>
+			<MuteButton inMatch />
 		</>
 	);
 };
