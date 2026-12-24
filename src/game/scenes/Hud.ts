@@ -18,11 +18,18 @@ const HEALTH_BAR = { width: 220, height: 20 };
 const MARGIN = 9;
 /** At the top, in the middle: the kills of Blue, the time, the kills of Red. */
 const SCORE = { width: 176, height: 34, killsFromMiddle: 62 };
+/** Under the score. */
+const COVERED = {
+	y: 62,
+	text: "A bot is playing for you. Move or attack to take over.",
+};
 
 export type HudData = {
 	/** Both are asked before every frame. This one is the player's own Hero. */
 	getHeroId: () => number;
 	getState: () => MatchState;
+	/** Whether a bot plays that Hero now, because the player is away. */
+	isCovered: () => boolean;
 	/** Where each team can buy gear. */
 	bases: Record<Team, Rect>;
 };
@@ -34,6 +41,7 @@ export class Hud extends Phaser.Scene {
 	private healthText!: Phaser.GameObjects.Text;
 	/** Why the player can't do anything, if so. */
 	private helplessText!: Phaser.GameObjects.Text;
+	private coveredText!: Phaser.GameObjects.Text;
 	private abilities!: AbilityBox[];
 	private gear!: GearPanel;
 	private timeText!: Phaser.GameObjects.Text;
@@ -55,6 +63,9 @@ export class Hud extends Phaser.Scene {
 		this.healthBar.container.setPosition(x, y);
 		this.healthText = this.addText(x, y, 16);
 		this.helplessText = this.addText(width / 2, height / 3, 32);
+		this.coveredText = this.addText(width / 2, COVERED.y, 20).setText(
+			COVERED.text,
+		);
 
 		// Side by side, above the health bar.
 		this.abilities = ABILITY_KEYS.map((key, index) => {
@@ -97,7 +108,8 @@ export class Hud extends Phaser.Scene {
 	}
 
 	override update() {
-		const { step, heroes } = this.hudData.getState();
+		const { step, heroes, result } = this.hudData.getState();
+		this.coveredText.setVisible(!result && this.hudData.isCovered());
 		this.timeText.setText(formatMatchTime(step));
 		for (const team of ["blue", "red"] as const) {
 			this.killTexts[team].setText(String(teamKills(heroes, team)));

@@ -51,6 +51,11 @@ export const createPlayback = (behind: number) => {
 			if (happened.length > 0) events.push({ step, events: happened });
 		},
 
+		/** Goes on where it was, after the match has stood still for `ms`. */
+		skip: (ms: number) => {
+			if (start !== undefined) start += ms;
+		},
+
 		/** What to draw at time `now`, or nothing before the first state. */
 		look: (now: number): Shown | null => {
 			const last = newest();

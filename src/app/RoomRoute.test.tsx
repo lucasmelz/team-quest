@@ -37,6 +37,20 @@ const lobby = (
 	},
 });
 
+/** The first match, or another one, as someone sees it. */
+const matchFor = (
+	playerId: number,
+	changes: Partial<RoomState & { phase: "match" }> = {},
+): RoomState => ({
+	phase: "match",
+	players: BOTH,
+	playerId,
+	match: 1,
+	bots: [1, 2, 4, 5],
+	isPaused: false,
+	...changes,
+});
+
 /** Opens a Room whose session and game are stand-ins. */
 const renderRoom = async (isHost: boolean) => {
 	const store = createRoomStore();
@@ -48,6 +62,7 @@ const renderRoom = async (isHost: boolean) => {
 		remove: vi.fn(),
 		start: vi.fn(),
 		endMatch: vi.fn(),
+		setPaused: vi.fn(),
 	};
 	const sit = vi.fn();
 	const rename = vi.fn();
@@ -263,11 +278,12 @@ describe("a match in a Room", () => {
 	it("opens a game for each match, and closes it after that", async () => {
 		const { set, host, openGame, closeGame } = await renderRoom(true);
 		for (const match of [1, 2]) {
-			await set({ phase: "match", players: BOTH, playerId: 0, match });
+			await set(matchFor(0, { match }));
 			expect(openGame).toHaveBeenCalledTimes(match);
 			expect(openGame.mock.calls.at(-1)?.[1].playerId).toBe(0);
 			// Someone who leaves doesn't disturb it.
-			await set({ phase: "match", players: [HOST], playerId: 0, match });
+			await set(matchFor(0, { match, players: [HOST], bots: [1, 2, 3, 4, 5] }));
+			expect(openGame.mock.calls.at(-1)?.[1].getBots()).toEqual([1, 2, 3, 4, 5]);
 			expect(openGame).toHaveBeenCalledTimes(match);
 			expect(closeGame).toHaveBeenCalledTimes(match - 1);
 
@@ -290,7 +306,7 @@ describe("a match in a Room", () => {
 
 	it("shows a Guest who played whom, and waits for the Host", async () => {
 		const { set, openGame } = await renderRoom(false);
-		await set({ phase: "match", players: BOTH, playerId: 1, match: 1 });
+		await set(matchFor(1));
 		// Their Hero has the id of their Seat.
 		expect(openGame.mock.calls[0]?.[1].playerId).toBe(3);
 
@@ -325,7 +341,7 @@ describe("a match in a Room", () => {
 
 	it("leaves the Room together with the page", async () => {
 		const { set, leave, closeGame } = await renderRoom(false);
-		await set({ phase: "match", players: BOTH, playerId: 1, match: 1 });
+		await set(matchFor(1));
 		expect(leave).not.toHaveBeenCalled();
 
 		await act(async () => {
@@ -351,6 +367,79 @@ describe("a match in a Room", () => {
 	});
 });
 
+describe("pausing", () => {
+	const pressEsc = (options = {}) =>
+		fireEvent.keyDown(window, { key: "Escape", ...options });
+
+	it("works with Esc, and ends with Esc or the button", async () => {
+		const { set, host } = await renderRoom(true);
+		const alone = { players: [HOST], bots: [1, 2, 3, 4, 5] };
+		await set(matchFor(0, alone));
+		fireEvent.keyDown(window, { key: "w" });
+		expect(host.setPaused).not.toHaveBeenCalled();
+		pressEsc();
+		// Held down, it is still one press.
+		pressEsc({ repeat: true });
+		expect(host.setPaused.mock.calls).toEqual([[true]]);
+
+		await set(matchFor(0, { ...alone, isPaused: true }));
+		expect(screen.getByRole("dialog", { name: "Paused" })).toBeVisible();
+		pressEsc();
+		fireEvent.click(button("Go on"));
+		expect(host.setPaused.mock.calls).toEqual([[true], [false], [false]]);
+
+		await set(matchFor(0, alone));
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+});
+
+describe("coming in during a match", () => {
+	const choosing = (
+		players: readonly Player[],
+		bots: readonly number[],
+		open: readonly number[],
+	): RoomState => ({ phase: "choosing", playerId: 2, players, bots, open });
+
+	it("offers the Heroes of bots, and no others", async () => {
+		const { set, sit, openGame } = await renderRoom(false);
+		// Someone left the Blue Mage a moment ago, and Player 2 is away.
+		await set(choosing(BOTH, [1, 2, 3, 4, 5], [1, 4, 5]));
+
+		expect(seatsOf("Blue")).toEqual(["Ana", "Bot", "Reserved"]);
+		expect(seatsOf("Red")).toEqual(["Player 2", "Bot", "Bot"]);
+		expect(screen.getByText(/^A reserved Hero is kept/)).toBeInTheDocument();
+		expect(button("Blue Knight: Ana")).toBeDisabled();
+		expect(button("Blue Mage: Reserved")).toBeDisabled();
+		expect(button("Red Knight: Player 2")).toBeDisabled();
+		fireEvent.click(button("Play as Red Mage: Bot"));
+		expect(sit).toHaveBeenCalledExactlyOnceWith(5);
+
+		expect(openGame).not.toHaveBeenCalled();
+		await set(
+			matchFor(2, { players: [...BOTH, { id: 2, name: "", seat: 5 }] }),
+		);
+		expect(openGame.mock.calls[0]?.[1].playerId).toBe(5);
+	});
+
+	it("shows only the Heroes that are in the match", async () => {
+		const { set } = await renderRoom(false);
+		await set(choosing([HOST], [4], [4]));
+		expect(seatsOf("Blue")).toEqual(["Ana"]);
+		expect(seatsOf("Red")).toEqual(["Bot"]);
+		expect(screen.queryByText(/reserved/)).toBeNull();
+	});
+
+	it("takes a name first", async () => {
+		const { set, rename } = await renderRoom(false);
+		await set(choosing([HOST], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]));
+		const field = screen.getByLabelText<HTMLInputElement>("Your name:");
+		expect(field.placeholder).toBe("Player 3");
+		fireEvent.change(field, { target: { value: "Cleo" } });
+		expect(rename).toHaveBeenCalledExactlyOnceWith("Cleo");
+		expect(loadName()).toBe("Cleo");
+	});
+});
+
 describe("a Room that is closed to the player", () => {
 	it("asks someone with another version to refresh", async () => {
 		const reload = vi
@@ -368,7 +457,7 @@ describe("a Room that is closed to the player", () => {
 		["could-not-connect", "Couldn't connect", "Try again"],
 		["not-found", "Room not found", "Open a Room"],
 		["full", "Room full", "Open a Room"],
-		["started", "The match has started", "Try again"],
+		["elsewhere", "Open in another tab", "Play here"],
 		["removed", "You were removed", "Open a Room"],
 		["host-lost", "The Host is gone", "Try again"],
 	])("says why and what to do: %s", async (problem, title, next) => {

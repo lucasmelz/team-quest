@@ -50,21 +50,46 @@ const LATE_PRESSES = 15;
 /** The most purchases that wait for a step. There are nine in a whole match. */
 const WAITING_PURCHASES = 9;
 
+/** Whether the player does anything. Where the mouse points doesn't count. */
+const isPress = ({ moveX, moveY, buttons, buy }: HeroInput) =>
+	moveX !== 0 ||
+	moveY !== 0 ||
+	buttons.attack ||
+	buttons.q ||
+	buttons.e ||
+	buy !== undefined;
+
 /** What one player wants, between the inputs that come in and the match's steps. */
 export const createControls = (clock: Clock, staleAfter: number) => {
 	let newest: { number: number; input: HeroInput; at: number } | null = null;
 	let pressed = { attack: false, q: false, e: false };
 	/** One for each step, from the first to the last. */
 	const purchases: GearSlot[] = [];
+	/** When any input came last, and when the player last pressed something. */
+	let heardAt = clock.now();
+	let pressedAt = heardAt;
+	const wake = () => {
+		heardAt = clock.now();
+		pressedAt = heardAt;
+	};
 	const buy = (slot: GearSlot) => {
+		wake();
 		if (purchases.length < WAITING_PURCHASES) purchases.push(slot);
 	};
 	return {
 		buy,
+		/** Counts as a press that does nothing. */
+		wake,
+		/** For how long no input has come, in ms. */
+		silentFor: () => clock.now() - heardAt,
+		/** For how long the player has pressed nothing, in ms. */
+		idleFor: () => clock.now() - pressedAt,
 		hear: ({ number, input }: NumberedInput) => {
 			const behind = (newest?.number ?? 0) - number;
 			if (input.buy) buy(input.buy);
 			if (behind > LATE_PRESSES) return;
+			heardAt = clock.now();
+			if (isPress(input)) wake();
 			const { attack, q, e } = input.buttons;
 			// So a short press counts even if a newer input came before the step.
 			pressed = {

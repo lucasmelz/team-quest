@@ -56,8 +56,11 @@ export abstract class MatchScene extends Phaser.Scene {
 		this.view = new MatchView(this);
 	}
 
-	/** Shows the minimap and the HUD. There has to be a match by then. */
-	protected showOverlays() {
+	/**
+	 * Shows the minimap and the HUD. There has to be a match by then. `isCovered`
+	 * is whether a bot plays the player's Hero now.
+	 */
+	protected showOverlays(isCovered: () => boolean = () => false) {
 		const getState = () => this.drawn;
 		const minimap: MinimapData = {
 			map: this.tiled,
@@ -69,6 +72,7 @@ export abstract class MatchScene extends Phaser.Scene {
 		const hud: HudData = {
 			getHeroId: () => this.playerId,
 			getState,
+			isCovered,
 			bases: { blue: blue.base, red: red.base },
 		};
 		this.scene.launch("Hud", hud);

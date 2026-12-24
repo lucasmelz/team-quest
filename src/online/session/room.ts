@@ -39,8 +39,8 @@ export type RoomProblem =
 	| "version"
 	/** Both teams have all the people that their size allows. */
 	| "full"
-	/** A match is on, and nobody can come in before it is over. */
-	| "started"
+	/** The same browser plays on in another tab. */
+	| "elsewhere"
 	/** By the Host, for good. */
 	| "removed"
 	/** The Host left, or the connection to them is gone. */
@@ -56,12 +56,29 @@ export type RoomState =
 			playerId: number;
 			settings: Settings;
 	  }
+	/** A match is on, and the player can take over one of its Heroes. */
+	| {
+			phase: "choosing";
+			/** Everyone who has a Hero. */
+			players: readonly Player[];
+			playerId: number;
+			/** The Seats whose Heroes bots play now. */
+			bots: readonly number[];
+			/** Those of them that the player can take. */
+			open: readonly number[];
+	  }
 	| {
 			phase: "match";
 			players: readonly Player[];
 			playerId: number;
 			/** Counts the Room's matches from 1. */
 			match: number;
+			/**
+			 * The Seats whose Heroes bots play now. That can be the Seat of a player
+			 * who is away.
+			 */
+			bots: readonly number[];
+			isPaused: boolean;
 	  }
 	| { phase: "closed"; problem: RoomProblem };
 
@@ -83,7 +100,7 @@ export type RoomSession = {
 	/** What the player's Hero does from now on. */
 	control: (input: HeroInput) => void;
 	/**
-	 * Asks for another Seat. Whoever asks the Host first gets it, and nothing
+	 * Asks for another Seat, or during a match for the Hero of a bot. Whoever asks the Host first gets it, and nothing
 	 * happens if it isn't free any more.
 	 */
 	sit: (seat: number) => void;
@@ -102,6 +119,11 @@ export type RoomSession = {
 		start: () => void;
 		/** Takes everyone back to the lobby, in the same Seats. */
 		endMatch: () => void;
+		/**
+		 * Stops a match, or lets it go on. Only someone who is alone in the Room can
+		 * stop it, and it goes on by itself when anyone comes in.
+		 */
+		setPaused: (isPaused: boolean) => void;
 	} | null;
 	/** Leaves the network for good. The others hear of it at once. */
 	leave: () => void;

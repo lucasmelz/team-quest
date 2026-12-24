@@ -6,7 +6,7 @@ import type { Player, Settings } from "./room";
  * Raise this whenever a message, the state or an input changes, or the rules in
  * a way that shows. People with different numbers can't play together.
  */
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 /** From a Guest, over the events channel. */
 export type GuestMessage =
@@ -16,7 +16,7 @@ export type GuestMessage =
 	 * as before.
 	 */
 	| { type: "hello"; version: number; name: string; token: string }
-	/** Asks for another Seat. */
+	/** Asks for another Seat, or during a match for the Hero of a bot. */
 	| { type: "sit"; seat: number }
 	| { type: "rename"; name: string }
 	/** Buys the next tier for one slot. It is ignored if the rules don't allow it. */
@@ -28,7 +28,7 @@ export type HostMessage =
 	 * Instead of letting the Guest in, or to send them away. The connection closes
 	 * next. Other versions have to understand this one too.
 	 */
-	| { type: "refused"; reason: "version" | "full" | "started" | "removed" }
+	| { type: "refused"; reason: "version" | "full" | "removed" | "elsewhere" }
 	/** Everything about the Room, after every change. */
 	| {
 			type: "room";
@@ -36,8 +36,21 @@ export type HostMessage =
 			playerId: number;
 			players: readonly Player[];
 			settings: Settings;
-			/** The number of the match that is on, or null in the lobby. */
-			match: number | null;
+			/** The match that is on, or null in the lobby. */
+			match: {
+				number: number;
+				/** The Seats whose Heroes bots play now. */
+				bots: readonly number[];
+			} | null;
+	  }
+	/** Instead of `room`, for someone who has no Hero in the match yet. */
+	| {
+			type: "choose";
+			playerId: number;
+			players: readonly Player[];
+			bots: readonly number[];
+			/** The Seats that they can take. */
+			open: readonly number[];
 	  }
 	/** What happened in one step, as far as a state doesn't show it. */
 	| {

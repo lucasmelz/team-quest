@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { balance } from "../../sim/balance";
 import type { Bots } from "../../sim/bots";
+import { maxHealth } from "../../sim/gear";
 import { SEATS, type TeamSize } from "../../sim/seats";
 import type { MatchMap } from "../../sim/simulation";
 import type { HeroInput, HeroState, MatchEvent } from "../../sim/state";
@@ -174,22 +175,6 @@ describe("joining a Room", () => {
 
 		expect(problemOf(join(0, { version: 999 }).session)).toBe("version");
 		expect(playersOf(host)).toEqual(["blue knight"]);
-	});
-
-	it("is only possible between matches", () => {
-		const { clock, host, join } = openRoom();
-		const { session } = join();
-		host.host?.start();
-		clock.advance(1);
-		expect(problemOf(join().session)).toBe("started");
-
-		host.host?.endMatch();
-		clock.advance(1);
-		expect(session.getState().phase).toBe("lobby");
-		expect(join().session.getState()).toMatchObject({
-			phase: "lobby",
-			playerId: 2,
-		});
 	});
 
 	it("says so if there is no such Room, or no way to it", () => {
@@ -843,23 +828,6 @@ describe("a match in a Room", () => {
 		});
 	});
 
-	it("goes on with a bot for a Guest who left", () => {
-		const bots: Bots = { chooseInput: () => input({ moveY: 1 }) };
-		const { clock, host, join, play } = openRoom({ bots });
-		const { session: leaver } = join();
-		const { session: stayer } = join();
-		host.host?.start();
-		clock.advance(300);
-
-		leaver.leave();
-		play(1000, [{ session: stayer, does: input({ moveX: -1 }) }]);
-
-		expect(playersOf(stayer)).toEqual(["blue knight", "blue archer"]);
-		expect(heroOf(stayer, BLUE.archer).moving).toBe(true);
-		expect(heroOf(stayer, RED.knight).moving).toBe(true);
-		expect(stepOf(stayer)).toBeGreaterThan(30);
-	});
-
 	it("is over for the Guests when the Host is gone", () => {
 		const { clock, host, join } = openRoom();
 		const { session } = join();
@@ -908,6 +876,448 @@ describe("a match in a Room", () => {
 		expect(session.getState()).toMatchObject({ phase: "match", match: 2 });
 		expect(stepOf(session)).toBeLessThan(15);
 		expect(session.look()?.state.result).toBeNull();
+	});
+});
+
+/** Bots that walk down, to tell them from players. */
+const walkingBots: Bots = { chooseInput: () => input({ moveY: 1 }) };
+
+/** The Seats that `session` sees bots in, during a match or before joining it. */
+const botsOf = (session: RoomSession) => {
+	const state = session.getState();
+	return "bots" in state ? state.bots : [];
+};
+/** The Seats that a newcomer can take. */
+const openTo = (session: RoomSession) => {
+	const state = session.getState();
+	if (state.phase !== "choosing") throw new Error(`In phase ${state.phase}`);
+	return state.open;
+};
+
+describe("a player who is away during a match", () => {
+	/** A match with the Host and one Guest, the Red Knight, who both play. */
+	const startMatch = (options: Parameters<typeof openRoom>[0] = {}) => {
+		const room = openRoom({ bots: walkingBots, ...options });
+		const { session: guest } = room.join(0, { token: "guest" });
+		room.host.host?.start();
+		const hosts = { session: room.host, does: input() };
+		const guests = { session: guest, does: input() };
+		room.play(300, [hosts, guests]);
+		return { ...room, guest, hosts, guests };
+	};
+	const others = SEATS.map(({ id }) => id).filter(
+		(id) => id !== BLUE.knight && id !== RED.knight,
+	);
+
+	it("is replaced by a bot at once after leaving", () => {
+		const { clock, host, guest } = startMatch();
+		expect(botsOf(host)).toEqual(others);
+		expect(heroOf(host, RED.knight).moving).toBe(false);
+
+		guest.leave();
+		clock.advance(100);
+
+		expect(playersOf(host)).toEqual(["blue knight"]);
+		expect(botsOf(host)).toContain(RED.knight);
+		expect(heroOf(host, RED.knight).moving).toBe(true);
+	});
+
+	it("gets the same Hero back after reopening the link", () => {
+		const { host, guest, hosts, guests, join, play } = startMatch({
+			map: wideBases,
+			bots: idleBots,
+		});
+		// Rich enough for boots, and hurt by the Host's Knight after that.
+		play(180_000, [hosts, guests]);
+		guest.control(input({ buy: "boots" }));
+		play(500, [hosts, guests]);
+		const fight = { session: host, does: input({ buttons: attack }) };
+		play(900, [fight, guests]);
+		play(500, [hosts, guests]);
+		const before = heroOf(host, RED.knight);
+		expect(before.gear.boots).toBe(1);
+		expect(before.health).toBeLessThan(maxHealth(before) - 10);
+
+		guest.leave();
+		const { session: back } = join(0, { token: "guest", name: "Bo" });
+		play(200, [hosts, { session: back, does: input() }]);
+
+		expect(back.getState()).toMatchObject({ phase: "match", playerId: 1 });
+		expect(playersOf(back)).toEqual(["blue knight", "red knight"]);
+		expect(botsOf(host)).toEqual(others);
+		const after = heroOf(back, RED.knight);
+		expect(after.gear).toEqual(before.gear);
+		expect(after.gold).toBeGreaterThanOrEqual(before.gold);
+		expect(after.gold).toBeLessThan(before.gold + 5);
+		expect(after.deaths).toBe(before.deaths);
+		// They recover a little in their base meanwhile.
+		expect(after.health).toBeGreaterThanOrEqual(before.health);
+		expect(after.health).toBeLessThan(before.health + 25);
+		// And it does what they want again.
+		const { x } = heroOf(host, RED.knight);
+		play(500, [hosts, { session: back, does: input({ moveX: 1 }) }]);
+		expect(heroOf(host, RED.knight).x).toBeGreaterThan(x + 30);
+	});
+
+	it("has a minute before someone else can take the Hero", () => {
+		const { clock, guest, host, hosts, join, play } = startMatch();
+		guest.leave();
+		const { session: late } = join(0, { token: "late" });
+		expect(openTo(late)).toEqual(others);
+		// The Host doesn't trust what a Guest asks for.
+		late.sit(RED.knight);
+		play(roomTimeouts.holdHeroFor - 1000, [hosts]);
+		expect(openTo(late)).toEqual(others);
+
+		play(1100, [hosts]);
+		expect(openTo(late)).toContain(RED.knight);
+		late.sit(RED.knight);
+		clock.advance(1);
+		expect(late.getState()).toMatchObject({ phase: "match", playerId: 2 });
+
+		// Whose Hero it was can only choose another one now.
+		const { session: back } = join(0, { token: "guest" });
+		expect(openTo(back)).toEqual(others);
+		back.sit(RED.mage);
+		clock.advance(1);
+		expect(playersOf(host)).toEqual(["blue knight", "red knight", "red mage"]);
+	});
+
+	it("still gets the Hero back later if nobody took it", () => {
+		const { guest, host, hosts, join, play } = startMatch();
+		guest.leave();
+		play(roomTimeouts.holdHeroFor * 2, [hosts]);
+
+		join(0, { token: "guest" });
+		expect(playersOf(host)).toEqual(["blue knight", "red knight"]);
+	});
+
+	it("is replaced after 3 s of silence, until they are heard again", () => {
+		const { host, hosts, guests, play } = startMatch();
+		play(roomTimeouts.silentAfter - 200, [hosts]);
+		expect(botsOf(host)).toEqual(others);
+		play(300, [hosts]);
+		expect(botsOf(host)).toContain(RED.knight);
+		expect(heroOf(host, RED.knight).moving).toBe(true);
+		// They are still in the Room.
+		expect(playersOf(host)).toEqual(["blue knight", "red knight"]);
+
+		// Being back is enough, without a press.
+		play(200, [hosts, guests]);
+		expect(botsOf(host)).toEqual(others);
+		expect(heroOf(host, RED.knight).moving).toBe(false);
+	});
+
+	it("loses the Hero after a minute of silence, but only to someone new", () => {
+		const { clock, guest, host, hosts, guests, join, play } = startMatch();
+		const { session: late } = join(0, { token: "late" });
+		play(roomTimeouts.silentAfter + roomTimeouts.holdHeroFor + 100, [hosts]);
+		expect(openTo(late)).toContain(RED.knight);
+
+		// They were only in a hidden tab.
+		play(200, [hosts, guests]);
+		expect(openTo(late)).toEqual(others);
+
+		play(roomTimeouts.silentAfter + roomTimeouts.holdHeroFor + 100, [hosts]);
+		late.sit(RED.knight);
+		clock.advance(1);
+		expect(playersOf(host)).toEqual(["blue knight", "red knight"]);
+		expect(late.getState()).toMatchObject({ phase: "match", playerId: 2 });
+		expect(openTo(guest)).toEqual(others);
+		guest.sit(BLUE.mage);
+		play(200, [hosts, guests]);
+		expect(guest.getState()).toMatchObject({ phase: "match", playerId: 1 });
+		expect(botsOf(host)).not.toContain(BLUE.mage);
+		expect(stepOf(guest)).toBeGreaterThan(1000);
+	});
+
+	it("is covered for by a bot after 30 s without a press", () => {
+		const { clock, guest, host, hosts, join, play } = startMatch();
+		const pressing = { session: host, does: input({ moveX: -1 }) };
+		// Moving the mouse alone doesn't count.
+		play(roomTimeouts.idleAfter - 1000, [
+			pressing,
+			{ session: guest, does: input({ aim: 1 }) },
+		]);
+		expect(botsOf(host)).toEqual(others);
+		const idle = { session: guest, does: input({ aim: 2 }) };
+		play(1500, [pressing, idle]);
+		for (const session of [host, guest]) {
+			expect(botsOf(session)).toEqual([...others, RED.knight].sort());
+		}
+		expect(heroOf(host, RED.knight).moving).toBe(true);
+
+		// Nobody can take it, however long that lasts.
+		play(roomTimeouts.holdHeroFor * 2, [pressing, idle]);
+		const { session: late } = join(0, { token: "late" });
+		expect(openTo(late)).toEqual(others);
+		late.sit(RED.knight);
+		clock.advance(1);
+		expect(late.getState().phase).toBe("choosing");
+
+		// Any press ends it within a step or two.
+		guest.control(input({ buttons: attack }));
+		clock.advance(70);
+		expect(botsOf(guest)).toEqual(others);
+		expect(host.look()?.state.heroes[RED.knight]?.moving).toBe(false);
+		play(200, [hosts, idle]);
+		expect(botsOf(host)).toEqual(others);
+	});
+
+	it("can also be the Host, whose Hero nobody can take", () => {
+		const { host, guest, guests, join, play } = startMatch();
+		play(roomTimeouts.holdHeroFor * 2, [
+			{ session: guest, does: input({ moveX: 1 }) },
+		]);
+		expect(botsOf(guest)).toEqual([BLUE.knight, ...others]);
+		const { session: late } = join(0, { token: "late" });
+		expect(openTo(late)).toEqual(others);
+
+		play(200, [{ session: host, does: input({ moveX: 1 }) }, guests]);
+		expect(botsOf(guest)).not.toContain(BLUE.knight);
+	});
+
+	it("can go on in another tab, but not while the first one plays", () => {
+		const { guest, host, hosts, guests, join, play } = startMatch();
+		const { session: second } = join(0, { token: "guest" });
+		expect(second.getState().phase).toBe("choosing");
+		second.leave();
+
+		// A hidden tab, or one that crashed a moment ago.
+		play(roomTimeouts.inputStaleAfter + 100, [hosts]);
+		const { session: third } = join(0, { token: "guest" });
+		expect(third.getState()).toMatchObject({ phase: "match", playerId: 1 });
+		expect(problemOf(guest)).toBe("elsewhere");
+		play(300, [hosts, { ...guests, session: third }]);
+		expect(playersOf(host)).toEqual(["blue knight", "red knight"]);
+		expect(botsOf(host)).toEqual(others);
+	});
+
+	it("can't come back after the Host has removed them", () => {
+		const { clock, host, guest, join } = startMatch();
+		host.host?.remove(1);
+		clock.advance(1);
+		expect(problemOf(guest)).toBe("removed");
+		expect(problemOf(join(0, { token: "guest" }).session)).toBe("removed");
+		// Nobody has to wait for them.
+		expect(openTo(join().session)).toContain(RED.knight);
+	});
+});
+
+describe("someone who comes in during a match", () => {
+	it("takes over the Hero of a bot, and plays on with it", () => {
+		const { clock, host, join, play } = openRoom({ bots: walkingBots });
+		const { session: guest } = join(20);
+		host.host?.start();
+		const both = [host, guest].map((session) => ({ session, does: input() }));
+		play(5000, both);
+
+		const { session: late } = join(40, { name: "Cleo" });
+		expect(openTo(late)).toEqual([1, 2, 4, 5]);
+		expect(late.look()).toBeNull();
+		// Neither of these is a bot's.
+		late.sit(BLUE.knight);
+		late.sit(RED.knight);
+		late.sit(17);
+		clock.advance(100);
+		expect(late.getState().phase).toBe("choosing");
+
+		const before = heroOf(host, BLUE.mage);
+		late.sit(BLUE.mage);
+		play(300, both);
+		play(1000, [...both, { session: late, does: input({ moveX: 1 }) }]);
+		for (const session of [host, guest, late]) {
+			expect(playersOf(session)).toEqual([
+				"blue knight",
+				"red knight",
+				"blue mage",
+			]);
+			expect(botsOf(session)).toEqual([1, 4, 5]);
+		}
+		expect(heroOf(host, BLUE.mage).x).toBeGreaterThan(before.x + 80);
+		expect(stepOf(late)).toBeGreaterThan(150);
+	});
+
+	it("can type a name before choosing", () => {
+		const { clock, host, join } = openRoom();
+		host.host?.start();
+		const { session: late } = join();
+		late.rename("Dan");
+		late.sit(BLUE.mage);
+		clock.advance(1);
+		expect(late.getState()).toMatchObject({
+			phase: "match",
+			players: [{ name: "" }, { name: "Dan", seat: BLUE.mage }],
+		});
+	});
+
+	it("doesn't get in if every Hero has a player", () => {
+		const { host, join } = openRoom();
+		for (let i = 0; i < 5; i++) join();
+		host.host?.start();
+		expect(problemOf(join().session)).toBe("full");
+	});
+
+	it("doesn't get in while the only free Hero is reserved", () => {
+		const { clock, host, join, play } = openRoom();
+		const { session: guest } = join(0, { token: "guest" });
+		host.host?.setTeamSize(1);
+		host.host?.start();
+		clock.advance(100);
+		guest.leave();
+		clock.advance(1);
+
+		const hosts = [{ session: host, does: input() }];
+		expect(problemOf(join().session)).toBe("full");
+		play(roomTimeouts.holdHeroFor, hosts);
+		expect(openTo(join().session)).toEqual([RED.knight]);
+	});
+
+	it("may be too late for the last Hero", () => {
+		const { clock, host, join } = openRoom();
+		host.host?.setTeamSize(1);
+		host.host?.start();
+		const { session: slow } = join(80);
+		const { session: fast } = join(20);
+
+		slow.sit(RED.knight);
+		fast.sit(RED.knight);
+		clock.advance(500);
+		expect(fast.getState().phase).toBe("match");
+		expect(problemOf(slow)).toBe("full");
+		expect(playersOf(host)).toEqual(["blue knight", "red knight"]);
+	});
+
+	it("is in the lobby with everyone else after the match", () => {
+		const { clock, host, join } = openRoom();
+		join();
+		host.host?.start();
+		const { session: undecided } = join();
+		const { session: late } = join();
+		late.sit(RED.mage);
+		clock.advance(1);
+
+		host.host?.endMatch();
+		clock.advance(1);
+		expect(playersOf(undecided)).toEqual([
+			"blue knight",
+			"red knight",
+			"red mage",
+			"blue archer",
+		]);
+		expect(lobbyOf(undecided).playerId).toBe(2);
+
+		// Not everyone may fit in.
+		host.host?.remove(1);
+		host.host?.remove(2);
+		host.host?.setTeamSize(1);
+		host.host?.start();
+		const [first, second] = [join().session, join().session];
+		host.host?.endMatch();
+		clock.advance(1);
+		expect(first.getState().phase).toBe("closed");
+		expect(second.getState().phase).toBe("closed");
+		expect(playersOf(late)).toEqual(["blue knight", "red mage"]);
+	});
+
+	it("also sees the end of a match that is already over", () => {
+		const { clock, host, join, play } = openRoom();
+		const { session: guest } = join(0, { token: "guest" });
+		host.host?.start();
+		clock.advance(balance.match.length * 1000 + 1000);
+		expect(host.look()?.state.result).not.toBeNull();
+
+		guest.leave();
+		// Nothing more happens, so they get only one state.
+		const { session: back } = join(30, { token: "guest" });
+		const { session: late } = join(30);
+		late.sit(BLUE.mage);
+		play(500, [{ session: back }, { session: late }]);
+		for (const session of [back, late]) {
+			expect(session.look()?.state.result).toEqual(host.look()?.state.result);
+		}
+	});
+});
+
+describe("pausing", () => {
+	const isPaused = (session: RoomSession) => {
+		const state = session.getState();
+		return state.phase === "match" && state.isPaused;
+	};
+
+	it("stops the match for someone who is alone", () => {
+		const { host, play } = openRoom({ bots: walkingBots });
+		host.host?.setPaused(true);
+		host.host?.start();
+		expect(isPaused(host)).toBe(false);
+		const hosts = [{ session: host, does: input() }];
+		play(2000, hosts);
+
+		host.host?.setPaused(true);
+		expect(isPaused(host)).toBe(true);
+		const before = host.look()?.state;
+		play(60_000, [{ session: host, does: input({ buttons: attack }) }]);
+		expect(host.look()?.state).toEqual(before);
+
+		host.host?.setPaused(false);
+		expect(stepOf(host)).toBeCloseTo(before?.step ?? -1);
+		let last = stepOf(host);
+		play(500, hosts, () => {
+			expect(stepOf(host)).toBeGreaterThanOrEqual(last);
+			last = stepOf(host);
+		});
+		expect(last - (before?.step ?? 0)).toBeGreaterThan(13);
+		expect(last - (before?.step ?? 0)).toBeLessThan(17);
+		// The pause was no time without a press, and what was pressed is forgotten.
+		expect(botsOf(host)).not.toContain(BLUE.knight);
+		expect(heroOf(host, BLUE.knight).attack).toBeNull();
+	});
+
+	it("isn't possible with others in the Room", () => {
+		const { clock, host, join } = openRoom();
+		const { session: guest } = join();
+		host.host?.start();
+		host.host?.setPaused(true);
+		expect(isPaused(host)).toBe(false);
+
+		guest.leave();
+		clock.advance(1);
+		host.host?.setPaused(true);
+		expect(isPaused(host)).toBe(true);
+
+		// Someone who is still choosing would wait for nothing.
+		host.host?.setPaused(false);
+		join();
+		host.host?.setPaused(true);
+		expect(isPaused(host)).toBe(false);
+	});
+
+	it("ends when someone comes in or comes back", () => {
+		for (const token of ["guest", "late"]) {
+			const { clock, host, join, play } = openRoom();
+			const { session: guest } = join(0, { token: "guest" });
+			host.host?.start();
+			clock.advance(1000);
+			guest.leave();
+			clock.advance(1);
+			host.host?.setPaused(true);
+			clock.advance(5000);
+			const before = stepOf(host);
+			expect(isPaused(host)).toBe(true);
+
+			join(0, { token });
+			expect(isPaused(host)).toBe(false);
+			play(1000, [{ session: host, does: input() }]);
+			expect(stepOf(host)).toBeGreaterThan(before + 25);
+		}
+	});
+
+	it("doesn't end for someone who is turned away", () => {
+		const { host, join } = openRoom();
+		host.host?.start();
+		host.host?.setPaused(true);
+		expect(problemOf(join(0, { version: 999 }).session)).toBe("version");
+		expect(isPaused(host)).toBe(true);
 	});
 });
 

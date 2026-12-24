@@ -3,13 +3,14 @@ import { Link, useHref, useNavigate, useParams } from "react-router";
 import type { EndedMatch } from "../game/scenes/MatchScene";
 import type { OnlineOptions } from "../game/scenes/Online";
 import { hostNewRoom } from "../online/hostedRoom";
-import { saveName } from "../online/profile";
+import { loadName, saveName } from "../online/profile";
 import type {
 	Player,
 	RoomProblem,
 	RoomSession,
 	RoomState,
 } from "../online/session/room";
+import { JoinMatch } from "./JoinMatch";
 import { Lobby } from "./Lobby";
 import { Results } from "./Results";
 import { RoomClosed } from "./RoomClosed";
@@ -70,7 +71,14 @@ type OnlineMatchProps = {
 	players: readonly Player[];
 	/** The id of the player's own Hero. */
 	heroId: number;
+	isPaused: boolean;
 	loadGame: LoadOnlineGame;
+};
+
+/** The Seats whose Heroes bots play now, for the game to ask at any time. */
+const botsIn = ({ getState }: RoomSession) => {
+	const state = getState();
+	return state.phase === "match" ? state.bots : [];
 };
 
 /** One match of a Room, and its results. */
@@ -78,6 +86,7 @@ const OnlineMatch = ({
 	session,
 	players,
 	heroId,
+	isPaused,
 	loadGame,
 }: OnlineMatchProps) => {
 	const parentRef = useRef<HTMLDivElement>(null);
@@ -97,6 +106,7 @@ const OnlineMatch = ({
 					playerId: heroId,
 					look,
 					control,
+					getBots: () => botsIn(session),
 					onEnded: setEnded,
 				});
 			})
@@ -111,6 +121,15 @@ const OnlineMatch = ({
 	}, [session, heroId, loadGame]);
 
 	const { host } = session;
+	useEffect(() => {
+		if (!host) return;
+		const onKeyDown = ({ key, repeat }: KeyboardEvent) => {
+			if (key === "Escape" && !repeat) host.setPaused(!isPaused);
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [host, isPaused]);
+
 	const nameOf = (seat: number) => {
 		const player = players.find((each) => each.seat === seat);
 		// It also plays on for someone who left.
@@ -125,6 +144,19 @@ const OnlineMatch = ({
 				<p role="alert" className="game-message">
 					The game could not load. Check your connection and reload the page.
 				</p>
+			)}
+			{host && isPaused && (
+				<div role="dialog" aria-label="Paused" className="paused">
+					<h1>Paused</h1>
+					<button
+						type="button"
+						className="button"
+						onClick={() => host.setPaused(false)}
+					>
+						Go on
+					</button>
+					<p>Or press Esc</p>
+				</div>
 			)}
 			{ended && names && (
 				<Results {...ended} names={names}>
@@ -153,6 +185,10 @@ type RoomRouteProps = {
 const Room = ({ id, openRoom, loadGame }: RoomRouteProps & { id: string }) => {
 	const { session, state } = useRoom(id, openRoom);
 	const link = new URL(useHref(`/room/${id}`), window.location.href).href;
+	const rename = (name: string) => {
+		saveName(name);
+		session?.rename(name);
+	};
 
 	switch (state.phase) {
 		case "connecting":
@@ -171,16 +207,24 @@ const Room = ({ id, openRoom, loadGame }: RoomRouteProps & { id: string }) => {
 						{...state}
 						link={link}
 						onSit={session.sit}
-						onRename={(name) => {
-							saveName(name);
-							session.rename(name);
-						}}
+						onRename={rename}
 						host={session.host}
 					/>
 				)
 			);
+		case "choosing":
+			return (
+				session && (
+					<JoinMatch
+						{...state}
+						name={loadName()}
+						onSit={session.sit}
+						onRename={rename}
+					/>
+				)
+			);
 		case "match": {
-			const { match, players, playerId } = state;
+			const { match, players, playerId, isPaused } = state;
 			const heroId = players.find((player) => player.id === playerId)?.seat;
 			return (
 				<main>
@@ -190,6 +234,7 @@ const Room = ({ id, openRoom, loadGame }: RoomRouteProps & { id: string }) => {
 							session={session}
 							players={players}
 							heroId={heroId}
+							isPaused={isPaused}
 							loadGame={loadGame}
 						/>
 					)}

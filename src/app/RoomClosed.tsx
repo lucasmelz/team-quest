@@ -27,15 +27,15 @@ const PROBLEMS: Record<
 	},
 	full: {
 		title: "Room full",
-		text: "Both teams have all their players. Ask the Host for larger teams, or open a Room yourself.",
+		text: "There is no free Hero for you now. Ask the Host for larger teams, or open a Room yourself.",
 		next: "new-room",
 		button: "Open a Room",
 	},
-	started: {
-		title: "The match has started",
-		text: "You can come in when the Host is back in the lobby.",
+	elsewhere: {
+		title: "Open in another tab",
+		text: "You went on in another tab or window of this browser.",
 		next: "refresh",
-		button: "Try again",
+		button: "Play here",
 	},
 	removed: {
 		title: "You were removed",

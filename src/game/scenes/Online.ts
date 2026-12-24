@@ -10,6 +10,8 @@ export type OnlineOptions = {
 	 * last time. Nothing while the match hasn't come yet.
 	 */
 	look: () => { state: MatchState; events: readonly MatchEvent[] } | null;
+	/** Asked before every frame: the ids of the Heroes that bots play now. */
+	getBots: () => readonly number[];
 	/** Told 30 times a second what the player does. */
 	control: (input: HeroInput) => void;
 	/** Told once, when the match has ended. */
@@ -37,9 +39,9 @@ export class Online extends MatchScene {
 		if (!this.isShown) {
 			this.isShown = true;
 			this.view.follow(this.cameras.main, this.playerId);
-			this.showOverlays();
+			this.showOverlays(() => this.options.getBots().includes(this.playerId));
 		}
-		this.view.draw(state);
+		this.view.draw(state, this.options.getBots());
 		this.view.play(events, state);
 
 		const player = state.heroes.find(({ id }) => id === this.playerId);

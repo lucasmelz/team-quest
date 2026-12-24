@@ -21,6 +21,7 @@ const DOWN = Math.PI / 2;
 export class DeviceInput {
 	private readonly scene: Phaser.Scene;
 	private readonly keys: Record<Direction, Phaser.Input.Keyboard.Key[]>;
+	private readonly directionsPressed = new Set<Direction>();
 	private readonly attackKey: Phaser.Input.Keyboard.Key | undefined;
 	private attackPressed = false;
 	private readonly abilityKeys = new Map<AbilityKey, Phaser.Input.Keyboard.Key>();
@@ -32,7 +33,13 @@ export class DeviceInput {
 		this.scene = scene;
 		const { keyboard } = scene.input;
 		const keysFor = (direction: Direction) =>
-			keyboard ? KEYS[direction].map((key) => keyboard.addKey(key)) : [];
+			(keyboard ? KEYS[direction] : []).flatMap((name) => {
+				const key = keyboard?.addKey(name);
+				key?.on(Phaser.Input.Keyboard.Events.DOWN, () =>
+					this.directionsPressed.add(direction),
+				);
+				return key ?? [];
+			});
 		this.keys = {
 			left: keysFor("left"),
 			right: keysFor("right"),
@@ -70,7 +77,7 @@ export class DeviceInput {
 	/**
 	 * The input for one step, aimed from where the Hero is on the screen. Holding
 	 * the button keeps attacking, and a press shorter than a step still counts.
-	 * The keys of the abilities work the same way.
+	 * All other keys work the same way.
 	 */
 	read(hero: { x: number; y: number }): HeroInput {
 		const attack =
@@ -83,9 +90,12 @@ export class DeviceInput {
 			this.abilityKeys.get(name)?.isDown === true;
 		const abilities = { q: uses("q"), e: uses("e") };
 		this.abilitiesPressed.clear();
+		const moveX = this.isDown("left") ? -1 : this.isDown("right") ? 1 : 0;
+		const moveY = this.isDown("up") ? -1 : this.isDown("down") ? 1 : 0;
+		this.directionsPressed.clear();
 		return {
-			moveX: this.isDown("left") ? -1 : this.isDown("right") ? 1 : 0,
-			moveY: this.isDown("up") ? -1 : this.isDown("down") ? 1 : 0,
+			moveX,
+			moveY,
 			aim: this.aimFrom(hero),
 			buttons: { attack, ...abilities },
 			buy: this.purchases.shift(),
@@ -93,7 +103,10 @@ export class DeviceInput {
 	}
 
 	private isDown(direction: Direction) {
-		return this.keys[direction].some((key) => key.isDown);
+		return (
+			this.directionsPressed.has(direction) ||
+			this.keys[direction].some((key) => key.isDown)
+		);
 	}
 
 	private aimFrom({ x, y }: { x: number; y: number }) {

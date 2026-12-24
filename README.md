@@ -11,7 +11,7 @@ It is an early prototype. **Play** opens a Room, where you set up the match:
 - **Team size:** the Host picks 1v1, 2v2 or 3v3. Bots fill both teams up to it, on Easy, Medium or Difficult, and start on Medium. In 1v1 and 2v2, the Host can swap a bot's class for one that is left out.
 - **Your name:** type it once, and your browser remembers it.
 
-The Host can start at any time, and can remove someone, whose browser then can't come back to that Room. After a match, everyone returns to the same lobby and can swap Seats and play again.
+Friends can also come in during a match, and take over a Hero that a bot is playing. The Host can start at any time, and can remove someone, whose browser then can't come back to that Room. After a match, everyone returns to the same lobby and can swap Seats and play again.
 
 Both teams send waves of minions down the lane, slimes and eyeballs, which fight each other and any enemy Hero in reach. If you die, you respawn in your base, the paved area on your side, where you also recover health.
 
@@ -22,6 +22,7 @@ You win by destroying the enemy Core, which nothing can hurt until its Tower has
 - **Attack:** click, or Space. Hold it to keep attacking
 - **Abilities:** Q and E. Each has a cooldown, shown at the bottom left
 - **Gear:** 1, 2 and 3 buy a better weapon, armour or boots while you are in your base
+- **Pause:** Esc, while you are alone in the Room. It ends when someone comes in
 
 | | Q | E |
 |---|---|---|
@@ -32,6 +33,8 @@ You win by destroying the enemy Core, which nothing can hurt until its Tower has
 A Hero with stars over the head is stunned and can't do anything. Ice at the feet means slowed, and a golden bubble means Guard.
 
 You earn **gold** all the time, and more for enemy minions that die near you, for killing Heroes or helping with it, and when the enemy Tower falls. Each slot has three upgrades, for 250, 500 and 900 gold. A better weapon does more damage, armour gives more health, and boots make you faster. Everyone sees what you wear, and every match starts from nothing.
+
+Heroes that a bot plays say so above their health bar. A bot also takes over when someone drops out, and covers for anyone who presses nothing for 30 seconds, until they do. If you drop out, open the link again in the same browser to get your Hero back, with everything it has. It is kept for you for a minute, and after that someone new may take it.
 
 ## Development
 
@@ -64,8 +67,9 @@ There is no server of ours. The browser of the Host, who opened the Room, runs t
 
 - **Two channels for each Guest.** One carries JSON in order: who is in the Room and in which Seat, the Host's settings, starts, purchases, and effects to show. The other carries binary messages in any order: 30 inputs a second from the Guest, and 20 states a second from the Host.
 - **The Host decides** who sits where. A Guest only asks for a Seat, so two people who click the same one never both get it. The rules are in `session/seating.ts`. The same goes for gear: a Guest asks, and the Host checks the gold and the place.
-- **Bots** run in the Host's browser, and play every Hero without a player. That includes the Hero of a Guest who leaves during a match.
-- **Removed Guests** are known by a random token that each browser keeps. Only the Host gets to see it.
+- **Bots** run in the Host's browser, and play every Hero without a player. They also play for someone who sends no input for 3 seconds, such as from a hidden tab, or presses nothing for 30.
+- **Guests are known** by a random token that each browser keeps, and only the Host gets to see it. With it, a Guest who returns gets their Hero back, and one whom the Host removed can't come in again.
+- **During a match**, the Host decides who plays which Hero in `session/hostSession.ts`. A newcomer gets a list of the Heroes that are free, and asks for one like for a Seat in the lobby.
 - **States** are numbered by their step, so a Guest ignores one that comes after a newer one. They take at most 1,100 bytes, which tests check. The Host skips a Guest whose connection is backed up.
 - **Drawing** is about 100 ms behind the newest state, to blend between two of them. For now that also goes for a Guest's own Hero.
 - **A Web Worker** keeps the match going at full speed while the Host's tab is hidden. In a hidden tab of Safari it runs in short bursts, which Guests may notice.
@@ -73,7 +77,7 @@ There is no server of ours. The browser of the Host, who opened the Room, runs t
 
 All rates, timeouts and servers are in `config.ts`. The sessions in `session/` only know a small transport interface and a clock, so tests run whole Rooms on an in-memory network. The start menu loads neither PeerJS nor Phaser.
 
-To try it on one computer, open a Room and then its link in other tabs. Only the tab that opened the Room is its Host. Keep each one in a window of its own, because a hidden tab sends no input.
+To try it on one computer, open a Room and then its link in other tabs. Only the tab that opened the Room is its Host. Keep each one in a window of its own, because a hidden tab sends no input. Tabs of one browser share their token, so a new one that opens the link during a match can take over the Hero of a hidden one. For a second player, use a private window or another browser.
 
 ## Map
 
