@@ -152,16 +152,13 @@ export const layerFrames = (
 	{ heroClass, team }: Pick<HeroState, "heroClass" | "team">,
 ): LayerFrame[] => {
 	const { body, head, beard, hair } = BODIES[heroClass];
-	const weapon = ["weapon", gear.weapon] as const;
 	const legs = ["legs", gear.legs] as const;
 	const feet = ["feet", gear.feet] as const;
 	// A robe hangs over the boots.
 	const hasRobe = heroClass === "mage";
-	const hasBow = gear.weapon === "bow";
-	// A bow hangs on the back, except when it is drawn towards the viewer.
-	const bowInFront =
-		pose.upper.action === "shoot" && pose.upper.facing === "down";
 	const layers: (readonly [Layer, string | null])[] = [
+		["cape-behind", team],
+		["weapon-behind", gear.weapon],
 		["body-legs", body],
 		["body-torso", body],
 		...(hasRobe ? [feet, legs] : [legs, feet]),
@@ -172,11 +169,9 @@ export const layerFrames = (
 		["hair", hair],
 		["helmet", gear.helmet],
 		["shield", gear.shield],
+		["weapon", gear.weapon],
+		["arrow", heroClass === "archer" ? "wooden" : null],
 	];
-	if (hasBow && !bowInFront) layers.unshift(weapon);
-	else layers.push(weapon);
-	if (hasBow) layers.push(["arrow", "wooden"]);
-	layers.unshift(["cape-behind", team], ["weapon-behind", gear.weapon]);
 
 	return layers.flatMap(([layer, item]) => {
 		if (item === null) return [];

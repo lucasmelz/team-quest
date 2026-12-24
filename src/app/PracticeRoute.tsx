@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { type Loadout, defaultGear, withNextItem } from "../game/characters/gear";
 import { stepOfTime } from "../game/match/matchTime";
 import type { EndedMatch } from "../game/scenes/MatchScene";
 import type { PracticeOptions } from "../game/scenes/Practice";
 import type { Difficulty } from "../sim/bots";
-import { LoadoutPanel } from "./LoadoutPanel";
+import type { HeroClass } from "../sim/state";
+import { PracticePanel } from "./PracticePanel";
 import { Results } from "./Results";
 
 /** A running game, drawn inside the element it was opened in. */
@@ -16,9 +16,14 @@ export type OpenGame = (
 ) => OpenedGame;
 export type LoadGame = () => Promise<OpenGame>;
 
+/** An amount such as 5000, or 0 if it is none. */
+const goldFrom = (text: string | null) =>
+	/^\d{1,5}$/.test(text ?? "") ? Number(text) : 0;
+
 /**
  * Runs the game at `#/practice` for as long as the player stays there. With
- * `#/practice?time=11:50`, matches start at that time instead of 0:00.
+ * `#/practice?time=11:50`, matches start at that time instead of 0:00, and with
+ * `#/practice?gold=5000`, the player has that much gold at the start.
  */
 export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 	const parentRef = useRef<HTMLDivElement>(null);
@@ -27,15 +32,14 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 	const [ended, setEnded] = useState<EndedMatch | null>(null);
 	const [search] = useSearchParams();
 	const startStep = stepOfTime(search.get("time"));
-	const [heroClass, setHeroClass] = useState<Loadout["heroClass"]>("archer");
-	const [gear, setGear] = useState(defaultGear);
-	const loadout = { heroClass, gear: gear[heroClass] };
-	const loadoutRef = useRef<Loadout>(loadout);
+	const startGold = goldFrom(search.get("gold"));
+	const [heroClass, setHeroClass] = useState<HeroClass>("archer");
+	const heroClassRef = useRef(heroClass);
 	const [difficulty, setDifficulty] = useState<Difficulty>("normal");
 	const difficultyRef = useRef(difficulty);
 
 	useEffect(() => {
-		loadoutRef.current = loadout;
+		heroClassRef.current = heroClass;
 		difficultyRef.current = difficulty;
 	});
 
@@ -49,10 +53,11 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 				// The player may have left while the game was still loading.
 				if (left) return;
 				gameRef.current = openGame(parent, {
-					getLoadout: () => loadoutRef.current,
+					getHeroClass: () => heroClassRef.current,
 					getDifficulty: () => difficultyRef.current,
 					onEnded: setEnded,
 					startStep,
+					startGold,
 				});
 			})
 			.catch((error: unknown) => {
@@ -66,7 +71,7 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 			gameRef.current = undefined;
 			setEnded(null);
 		};
-	}, [loadGame, startStep]);
+	}, [loadGame, startStep, startGold]);
 
 	return (
 		<main>
@@ -90,20 +95,11 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 			<Link to="/" className="leave-game">
 				Leave
 			</Link>
-			<LoadoutPanel
-				loadout={loadout}
+			<PracticePanel
+				heroClass={heroClass}
 				difficulty={difficulty}
 				onDifficultyChange={setDifficulty}
 				onClassChange={setHeroClass}
-				onNextItem={(slot) =>
-					setGear((current) => ({
-						...current,
-						[heroClass]: withNextItem(
-							{ heroClass, gear: current[heroClass] },
-							slot,
-						),
-					}))
-				}
 			/>
 		</main>
 	);

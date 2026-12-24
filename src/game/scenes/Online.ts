@@ -1,5 +1,4 @@
 import type { HeroInput, MatchEvent, MatchState } from "../../sim/state";
-import { defaultGear } from "../characters/gear";
 import { StepClock } from "../match/StepClock";
 import { type EndedMatch, MatchScene } from "./MatchScene";
 
@@ -40,7 +39,7 @@ export class Online extends MatchScene {
 			this.view.follow(this.cameras.main, this.playerId);
 			this.showOverlays();
 		}
-		this.view.draw(state, ({ heroClass }) => defaultGear[heroClass]);
+		this.view.draw(state);
 		this.view.play(events, state);
 
 		const player = state.heroes.find(({ id }) => id === this.playerId);

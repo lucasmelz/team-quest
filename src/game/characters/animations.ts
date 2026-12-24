@@ -1,5 +1,5 @@
-import type { Team } from "../../sim/state";
-import { type GearList, gearOptions } from "./gear";
+import type { HeroClass, Team } from "../../sim/state";
+import { type GearList, itemsOf } from "./gear";
 
 export const facings = ["up", "left", "down", "right"] as const;
 export type Facing = (typeof facings)[number];
@@ -67,25 +67,75 @@ const ODD_SHEETS: Record<string, Partial<SpriteSheet>> = {
 	"lpc/weapon-behind/rapier/slash": { frameSize: 192 },
 	"lpc/weapon-behind/saber/slash": { frameSize: 192 },
 	"lpc/weapon-behind/sword/slash": { frameSize: 128 },
-	"lpc/bow/walk": { frameSize: 128, columns: 13 },
 };
+/** Those of the bows have room for more steps than a character takes. */
+const BOW_WALK = { frameSize: 128, columns: 13 };
+for (const bow of itemsOf("archer", "weapon")) {
+	ODD_SHEETS[`lpc/weapon/${bow}/walk`] = BOW_WALK;
+	ODD_SHEETS[`lpc/weapon-behind/${bow}/walk`] = BOW_WALK;
+}
 
 type Art = { layer: Layer; item: string; folder: string; actions: Action[] };
 
-/** The gear of the Knight and the Archer, who share their clothes. */
-const artFor = (layer: keyof GearList, actions: Action[]): Art[] => {
-	const items = new Set<string>([
-		...gearOptions.knight[layer],
-		...gearOptions.archer[layer],
-	]);
-	items.delete("bow");
-	return [...items].map((item) => ({
-		layer,
-		item,
-		folder: `lpc/${layer}/${item}`,
-		actions,
-	}));
+/**
+ * The sheets of each class's gear. A shield, and most weapons, have none for a
+ * fall. What has none for standing still uses its first walking frame.
+ */
+const gearActions: Record<
+	HeroClass,
+	Partial<Record<keyof GearList | "weapon-behind", Action[]>>
+> = {
+	knight: {
+		legs: ["idle", "walk", "slash", "hurt"],
+		feet: ["idle", "walk", "slash", "hurt"],
+		armour: ["walk", "slash", "hurt"],
+		helmet: ["idle", "walk", "slash", "hurt"],
+		shield: ["walk", "slash"],
+		weapon: ["walk", "slash"],
+		"weapon-behind": ["walk", "slash"],
+	},
+	archer: {
+		legs: ["idle", "walk", "shoot", "hurt"],
+		feet: ["idle", "walk", "shoot", "hurt"],
+		armour: ["walk", "shoot", "hurt"],
+		helmet: ["idle", "walk", "shoot", "hurt"],
+		weapon: ["walk", "shoot"],
+		"weapon-behind": ["walk", "shoot"],
+	},
+	mage: {
+		// A falling robe is in one piece, as armour.
+		legs: ["walk", "spellcast"],
+		feet: ["idle", "walk", "spellcast", "hurt"],
+		armour: ["walk", "spellcast", "hurt"],
+		helmet: ["idle", "walk", "spellcast", "hurt"],
+		weapon: ["walk", "spellcast", "hurt"],
+		"weapon-behind": ["walk", "spellcast", "hurt"],
+	},
 };
+
+/** Nothing of a drawn great bow is behind the body. */
+const isMissing = (layer: Layer, item: string, action: Action) =>
+	layer === "weapon-behind" && item.endsWith("great-bow") && action === "shoot";
+
+/** Items that two classes share are in here twice, which does no harm. */
+const gearArt: Art[] = (["knight", "archer", "mage"] as const).flatMap(
+	(heroClass) =>
+		(
+			Object.entries(gearActions[heroClass]) as [
+				keyof GearList | "weapon-behind",
+				Action[],
+			][]
+		).flatMap(([layer, actions]) =>
+			itemsOf(heroClass, layer === "weapon-behind" ? "weapon" : layer).map(
+				(item): Art => ({
+					layer,
+					item,
+					folder: `lpc/${layer}/${item}`,
+					actions: actions.filter((action) => !isMissing(layer, item, action)),
+				}),
+			),
+		),
+);
 
 /** The Mage has the female body, which none of the others' clothes fit. */
 const mageArt: Art[] = [
@@ -118,26 +168,6 @@ const mageArt: Art[] = [
 		item: "blonde",
 		folder: "lpc/hair",
 		actions: ["idle", "walk", "spellcast", "hurt"],
-	},
-	...(
-		[
-			["armour", ["walk", "spellcast", "hurt"]],
-			// A falling robe is in one piece, as armour.
-			["legs", ["walk", "spellcast"]],
-			["feet", ["idle", "walk", "spellcast", "hurt"]],
-			["helmet", ["idle", "walk", "spellcast", "hurt"]],
-			["weapon", ["walk", "spellcast", "hurt"]],
-		] satisfies [keyof GearList, Action[]][]
-	).flatMap(([layer, actions]) =>
-		gearOptions.mage[layer].map(
-			(item): Art => ({ layer, item, folder: `lpc/${layer}/${item}`, actions }),
-		),
-	),
-	{
-		layer: "weapon-behind",
-		item: "staff",
-		folder: "lpc/weapon-behind/staff",
-		actions: ["walk", "spellcast", "hurt"],
 	},
 ];
 
@@ -177,21 +207,7 @@ const allArt: Art[] = [
 		folder: "lpc/beard",
 		actions: ["idle", "walk", "slash", "shoot", "hurt"],
 	},
-	...artFor("legs", ["idle", "walk", "slash", "shoot", "hurt"]),
-	...artFor("feet", ["idle", "walk", "slash", "shoot", "hurt"]),
-	...artFor("armour", ["walk", "slash", "shoot", "hurt"]),
-	...artFor("helmet", ["idle", "walk", "slash", "shoot", "hurt"]),
-	...artFor("weapon", ["walk", "slash"]),
-	...gearOptions.knight.weapon.map(
-		(item): Art => ({
-			layer: "weapon-behind",
-			item,
-			folder: `lpc/weapon-behind/${item}`,
-			actions: ["slash"],
-		}),
-	),
-	...artFor("shield", ["walk", "slash"]),
-	{ layer: "weapon", item: "bow", folder: "lpc/bow", actions: ["walk", "shoot"] },
+	...gearArt,
 	{ layer: "arrow", item: "wooden", folder: "lpc/arrow", actions: ["shoot"] },
 	...mageArt,
 ];

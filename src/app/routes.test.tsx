@@ -104,40 +104,18 @@ describe("practice", () => {
 		}
 	});
 
-	it("changes the player's class and gear without reopening the game", async () => {
+	it("changes the player's class without reopening the game", async () => {
 		const { openGame, loadGame } = fakeGame();
 		renderApp("/practice", loadGame);
 		await screen.findByRole("button", { name: "Archer", pressed: true });
-		const getLoadout = openGame.mock.calls[0]?.[1].getLoadout;
-		const press = (name: string) =>
-			fireEvent.click(screen.getByRole("button", { name }));
+		const getHeroClass = openGame.mock.calls[0]?.[1].getHeroClass;
+		expect(getHeroClass?.()).toBe("archer");
 
-		expect(getLoadout?.()).toMatchObject({
-			heroClass: "archer",
-			gear: { armour: "chainmail", weapon: "bow" },
-		});
-		press("Armour: chainmail");
-		expect(getLoadout?.().gear.armour).toBe("plate");
-		// There is only one bow to choose.
-		expect(screen.queryByRole("button", { name: /Weapon/ })).toBeNull();
-
-		press("Knight");
-		expect(getLoadout?.()).toMatchObject({
-			heroClass: "knight",
-			gear: { armour: "chainmail", weapon: "mace" },
-		});
-		press("Weapon: mace");
-		expect(getLoadout?.().gear.weapon).toBe("saber");
-
-		press("Mage");
-		expect(getLoadout?.()).toMatchObject({
-			heroClass: "mage",
-			gear: { armour: "brown-robe", helmet: "brown-hat", weapon: "staff" },
-		});
-
-		// Each class keeps its own gear.
-		press("Archer");
-		expect(getLoadout?.().gear.armour).toBe("plate");
+		fireEvent.click(screen.getByRole("button", { name: "Mage" }));
+		expect(getHeroClass?.()).toBe("mage");
+		expect(
+			screen.getByRole("button", { name: "Mage", pressed: true }),
+		).toBeInTheDocument();
 		expect(openGame).toHaveBeenCalledOnce();
 	});
 
@@ -179,16 +157,19 @@ describe("practice", () => {
 		expect(openGame).toHaveBeenCalledOnce();
 	});
 
-	it("can start late, to try out the end of a match", async () => {
-		for (const [path, startStep] of [
-			["/practice", 0],
-			["/practice?time=11:50", 710 * 30],
+	it("can start late or with gold, to try things out without the wait", async () => {
+		for (const [path, startStep, startGold] of [
+			["/practice", 0, 0],
+			["/practice?time=11:50", 710 * 30, 0],
+			["/practice?gold=5000", 0, 5000],
+			["/practice?gold=lots", 0, 0],
 		] as const) {
 			const { openGame, loadGame } = fakeGame();
 			renderApp(path, loadGame);
 			await vi.waitFor(() => expect(openGame).toHaveBeenCalledOnce());
 
-			expect(openGame.mock.calls[0]?.[1]).toMatchObject({ startStep });
+			const options = openGame.mock.calls[0]?.[1];
+			expect(options).toMatchObject({ startStep, startGold });
 		}
 	});
 

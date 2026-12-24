@@ -1,11 +1,9 @@
 import type { CSSProperties } from "react";
 import { type SpriteSheet, characterSheets } from "../game/characters/animations";
-import { defaultGear } from "../game/characters/gear";
+import { gearListOf } from "../game/characters/gear";
 import { type Motion, layerFrames } from "../game/characters/pose";
-import type { HeroClass, Team } from "../sim/state";
-
-/** How large a pixel of the art is on the page. */
-const SCALE = 2;
+import { FIRST_GEAR } from "../sim/gear";
+import type { Gear, HeroClass, Team } from "../sim/state";
 
 const STANDING: Motion = {
 	action: "idle",
@@ -20,8 +18,9 @@ const sheets = new Map(characterSheets.map((sheet) => [sheet.key, sheet]));
 const styleOf = (
 	{ key, frameSize, columns, rows }: SpriteSheet,
 	frame: number,
+	scale: number,
 ): CSSProperties => {
-	const size = frameSize * SCALE;
+	const size = frameSize * scale;
 	const [column, row] = [frame % columns, Math.floor(frame / columns)];
 	return {
 		width: size,
@@ -33,18 +32,28 @@ const styleOf = (
 	};
 };
 
-type HeroPictureProps = { team: Team; heroClass: HeroClass };
+type HeroPictureProps = {
+	team: Team;
+	heroClass: HeroClass;
+	gear?: Gear;
+	/** How large a pixel of the art is on the page. */
+	scale?: number;
+};
 
-/** A Hero as they look at the start of a match, in the colour of their team. */
-export const HeroPicture = (hero: HeroPictureProps) => (
+/** A Hero in the colour of their team, with the first gear if none is given. */
+export const HeroPicture = ({
+	gear = FIRST_GEAR,
+	scale = 2,
+	...hero
+}: HeroPictureProps) => (
 	<span className="hero-picture" aria-hidden>
 		{layerFrames(
 			{ upper: STANDING, legs: STANDING },
-			defaultGear[hero.heroClass],
+			gearListOf(hero.heroClass, gear),
 			hero,
 		).map(({ name, texture, frame }) => {
 			const sheet = sheets.get(texture);
-			return sheet && <span key={name} style={styleOf(sheet, frame)} />;
+			return sheet && <span key={name} style={styleOf(sheet, frame, scale)} />;
 		})}
 	</span>
 );

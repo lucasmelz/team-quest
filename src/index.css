@@ -301,7 +301,7 @@ button.button {
 }
 
 .leave-game,
-.loadout button {
+.practice-panel button {
 	padding: 0.25rem 0.75rem;
 	border: 0;
 	border-radius: 0.25rem;
@@ -318,7 +318,7 @@ button.button {
 	left: 0.75rem;
 }
 
-.loadout {
+.practice-panel {
 	position: fixed;
 	top: 0.75rem;
 	right: 0.75rem;
@@ -328,7 +328,7 @@ button.button {
 	gap: 0.25rem;
 }
 
-.loadout button[aria-pressed="true"] {
+.practice-panel button[aria-pressed="true"] {
 	background-color: #b45309;
 }
 
@@ -366,7 +366,7 @@ button.button {
 
 .results th,
 .results td {
-	padding: 0.35rem 1rem;
+	padding: 0.125rem 0.75rem;
 	border-bottom: 1px solid rgba(255, 255, 255, 0.15);
 	text-align: right;
 }
@@ -374,6 +374,35 @@ button.button {
 .results th:first-child,
 .results .player {
 	text-align: left;
+}
+
+.results .hero-picture {
+	display: inline-block;
+	width: 3rem;
+	height: 3rem;
+	margin-right: 0.5rem;
+	vertical-align: middle;
+}
+
+.results tbody th {
+	white-space: nowrap;
+}
+
+/* In a small window, the numbers matter more than the pictures. */
+@media (max-width: 52rem) {
+	.results {
+		padding: 1rem;
+		font-size: 0.8125rem;
+	}
+
+	.results th,
+	.results td {
+		padding: 0.35rem;
+	}
+
+	.results .hero-picture {
+		display: none;
+	}
 }
 
 /* Lighter than the teams' colours in the match, to be easy to read. */

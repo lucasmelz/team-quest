@@ -26,6 +26,12 @@ export type Effect =
 /** Blue starts on the left of the map, Red on the right. */
 export type Team = "blue" | "red";
 
+/** What a Hero can buy better versions of. */
+export type GearSlot = "weapon" | "armour" | "boots";
+/** How good a piece of gear is. Everyone starts with 0. */
+export type Tier = 0 | 1 | 2 | 3;
+export type Gear = Readonly<Record<GearSlot, Tier>>;
+
 /** What one Hero does in one step, whoever or whatever decides it. */
 export type HeroInput = {
 	/** -1 is left, 1 is right. */
@@ -35,6 +41,11 @@ export type HeroInput = {
 	/** In radians: 0 is right, and a quarter turn (π/2) is down. */
 	aim: number;
 	buttons: { attack: boolean } & Record<AbilityKey, boolean>;
+	/**
+	 * Buys the next tier for one slot. Nothing happens outside the Hero's base or
+	 * without enough gold.
+	 */
+	buy?: GearSlot | undefined;
 };
 
 /** Inputs by Hero id. A Hero without one stands still. */
@@ -72,6 +83,9 @@ export type HeroState = {
 	health: number;
 	/** Both are in steps. The Hero respawns when `elapsed` reaches `duration`. */
 	death: { elapsed: number; duration: number } | null;
+	/** Always a whole number. */
+	gold: number;
+	gear: Gear;
 	/** How many enemy Heroes it killed, and how often it died itself. */
 	kills: number;
 	deaths: number;
@@ -194,6 +208,7 @@ export type MatchEvent =
 	| { type: "hero-hit"; heroId: number; attackerId: number; damage: number }
 	| { type: "hero-died"; heroId: number; killerId: number }
 	| { type: "hero-respawned"; heroId: number }
+	| { type: "gear-bought"; heroId: number; slot: GearSlot; tier: Tier }
 	| { type: "minion-hit"; minionId: number; attackerId: number; damage: number }
 	| { type: "minion-died"; minionId: number; killerId: number }
 	| {

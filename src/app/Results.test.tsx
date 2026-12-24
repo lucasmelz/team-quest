@@ -18,6 +18,8 @@ const hero = (changes: Partial<HeroState>): HeroState => ({
 	health: 450,
 	death: null,
 	kills: 0,
+	gold: 0,
+	gear: { weapon: 0, armour: 0, boots: 0 },
 	deaths: 0,
 	damage: 0,
 	...changes,
@@ -77,19 +79,24 @@ describe("results", () => {
 		);
 	});
 
-	it("list every Hero's kills, deaths and damage, Blue first", () => {
+	it("list every Hero's kills, deaths, damage and gear, Blue first", () => {
 		show({ end: "time", winner: null, decidedBy: null }, [
 			hero({ id: 9, team: "red", heroClass: "knight", deaths: 4 }),
-			hero({ kills: 4, deaths: 1, damage: 12345.6 }),
+			hero({
+				kills: 4,
+				deaths: 1,
+				damage: 12345.6,
+				gear: { weapon: 3, armour: 1, boots: 2 },
+			}),
 		]);
 
 		const rows = screen.getAllByRole("row").map((row) =>
 			Array.from(row.children, (cell) => cell.textContent),
 		);
 		expect(rows).toEqual([
-			["Hero", "Kills", "Deaths", "Damage"],
-			["Blue Archer (you)", "4", "1", "12,346"],
-			["Red Knight", "0", "4", "0"],
+			["Hero", "Kills", "Deaths", "Damage", "Weapon", "Armour", "Boots"],
+			["Blue Archer (you)", "4", "1", "12,346", "3", "1", "2"],
+			["Red Knight", "0", "4", "0", "0", "0", "0"],
 		]);
 	});
 

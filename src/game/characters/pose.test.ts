@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { HIT_STEPS, attackSteps } from "../../sim/simulation";
-import type { HeroState } from "../../sim/state";
-import { defaultGear, gearOptions } from "./gear";
+import type { Gear, HeroState } from "../../sim/state";
+import { type SpriteSheet, characterSheets, findAnimation } from "./animations";
+import { TIERS, gearListOf, itemsOf } from "./gear";
 import { facingOf, layerFrames, poseOf } from "./pose";
 
 const RIGHT = 0;
@@ -22,13 +23,25 @@ const hero = (changes: Partial<HeroState> = {}): HeroState => ({
 	health: 700,
 	death: null,
 	kills: 0,
+	gold: 0,
+	gear: { weapon: 0, armour: 0, boots: 0 },
 	deaths: 0,
 	damage: 0,
 	...changes,
 });
 
-const draw = (state: HeroState, gear = defaultGear[state.heroClass], seconds = 0) =>
-	layerFrames(poseOf(state, seconds), gear, state);
+const draw = (state: HeroState, seconds = 0) =>
+	layerFrames(
+		poseOf(state, seconds),
+		gearListOf(state.heroClass, state.gear),
+		state,
+	);
+const gear = (changes: Partial<Gear> = {}): Gear => ({
+	weapon: 0,
+	armour: 0,
+	boots: 0,
+	...changes,
+});
 const namesOf = (...args: Parameters<typeof draw>) =>
 	draw(...args).map(({ name }) => name);
 
@@ -36,53 +49,53 @@ describe("gear", () => {
 	const walking = hero({ moving: true });
 
 	it("gives each character the animations of its own items", () => {
-		const gold = {
-			...defaultGear.knight,
-			armour: "gold",
-			helmet: "plate",
-			weapon: "sword",
-		} as const;
+		const better = { ...walking, gear: { weapon: 2, armour: 3, boots: 1 } as const };
 
 		expect(namesOf(walking)).toEqual([
 			"cape-behind-blue-walk-down",
+			"weapon-behind-mace-walk-down",
 			"body-legs-male-walk-down",
 			"body-torso-male-walk-down",
-			"legs-plate-walk-down",
-			"feet-plate-walk-down",
+			"legs-brown-pants-walk-down",
+			"feet-brown-walk-down",
 			"armour-chainmail-walk-down",
 			"cape-blue-walk-down",
 			"head-human-walk-down",
 			"beard-brown-walk-down",
 			"helmet-chainmail-walk-down",
-			"shield-crusader-walk-down",
+			"shield-leather-walk-down",
 			"weapon-mace-walk-down",
 		]);
-		expect(namesOf(walking, gold)).toEqual(
-			expect.arrayContaining([
-				"armour-gold-walk-down",
-				"helmet-plate-walk-down",
-				"weapon-sword-walk-down",
-			]),
-		);
+		expect(namesOf(better)).toEqual([
+			"cape-behind-blue-walk-down",
+			"weapon-behind-sword-walk-down",
+			"body-legs-male-walk-down",
+			"body-torso-male-walk-down",
+			"legs-gold-walk-down",
+			"feet-bronze-walk-down",
+			"armour-gold-walk-down",
+			"cape-blue-walk-down",
+			"head-human-walk-down",
+			"beard-brown-walk-down",
+			"helmet-gold-walk-down",
+			"shield-gold-walk-down",
+			"weapon-sword-walk-down",
+		]);
 	});
 
 	it("changes in mid-stride without losing step", () => {
 		const seconds = 0.45;
-		const before = draw(walking, defaultGear.knight, seconds);
-		const after = draw(
-			walking,
-			{ ...defaultGear.knight, armour: "plate" },
-			seconds,
-		);
+		const before = draw(walking, seconds);
+		const after = draw({ ...walking, gear: gear({ boots: 2 }) }, seconds);
 
 		expect(before[5]).toEqual({
-			name: "armour-chainmail-walk-down",
-			texture: "lpc/armour/chainmail/walk",
+			name: "feet-brown-walk-down",
+			texture: "lpc/feet/brown/walk",
 			frame: 18 + 4,
 		});
 		expect(after[5]).toEqual({
-			name: "armour-plate-walk-down",
-			texture: "lpc/armour/plate/walk",
+			name: "feet-plate-walk-down",
+			texture: "lpc/feet/plate/walk",
 			frame: 18 + 4,
 		});
 		expect(after.filter((_, layer) => layer !== 5)).toEqual(
@@ -90,26 +103,53 @@ describe("gear", () => {
 		);
 	});
 
+	it.each(["knight", "archer", "mage"] as const)(
+		"looks different for the %s with every tier of every slot",
+		(heroClass) => {
+			for (const slot of ["weapon", "armour", "boots"] as const) {
+				const looks = TIERS.map((tier) =>
+					namesOf(hero({ heroClass, gear: gear({ [slot]: tier }) })).join(),
+				);
+				expect(new Set(looks).size).toBe(4);
+			}
+		},
+	);
+
 	it("has art for every item, whatever its owner is doing", () => {
 		for (const heroClass of ["knight", "archer", "mage"] as const) {
 			const attack = { elapsed: 3, aim: RIGHT, ability: null };
 			const death = { elapsed: 3, duration: 150 };
-			for (const [slot, items] of Object.entries(gearOptions[heroClass])) {
-				for (const item of items) {
-					const gear = { ...defaultGear[heroClass], [slot]: item };
+			for (const tier of TIERS) {
+				const all = gear({ weapon: tier, armour: tier, boots: tier });
+				const items = Object.entries(gearListOf(heroClass, all)).filter(
+					([, item]) => item !== null,
+				);
+				expect(items).toHaveLength(heroClass === "knight" ? 6 : 5);
+				for (const [layer, item] of items) {
 					for (const state of [{}, { moving: true }, { attack }]) {
-						const names = namesOf(hero({ heroClass, ...state }), gear);
-						expect(names.join()).toContain(`${slot}-${item}-`);
+						const names = namesOf(hero({ heroClass, gear: all, ...state }));
+						expect(names.join()).toContain(`${layer}-${item}-`);
 					}
 					// Most of the dead drop what they hold, and a falling robe is all armour.
-					if (slot === "weapon" || slot === "shield") continue;
-					if (item === "brown-robe" && slot === "legs") continue;
-					expect(namesOf(hero({ heroClass, death }), gear).join()).toContain(
-						`${slot}-${item}-hurt`,
-					);
+					if (layer === "weapon" || layer === "shield") continue;
+					if (item?.endsWith("robe") && layer === "legs") continue;
+					expect(
+						namesOf(hero({ heroClass, gear: all, death })).join(),
+					).toContain(`${layer}-${item}-hurt`);
 				}
 			}
 		}
+	});
+
+	it("needs no more sheets than the classes use", () => {
+		const keys = characterSheets.map(({ key }: SpriteSheet) => key);
+
+		expect(new Set(keys).size).toBe(keys.length);
+		expect(keys).toContain("lpc/armour/chainmail/slash");
+		expect(keys).toContain("lpc/armour/chainmail/shoot");
+		// Only a Knight wears gold armour, and Knights don't shoot.
+		expect(keys).toContain("lpc/armour/gold/slash");
+		expect(keys).not.toContain("lpc/armour/gold/shoot");
 	});
 });
 
@@ -124,8 +164,8 @@ describe("poses", () => {
 		expect(namesOf(attacking)).toEqual(
 			expect.arrayContaining([
 				"body-legs-male-walk-right",
-				"legs-plate-walk-right",
-				"feet-plate-walk-right",
+				"legs-brown-pants-walk-right",
+				"feet-brown-walk-right",
 				"body-torso-male-slash-down",
 				"weapon-mace-slash-down",
 			]),
@@ -234,9 +274,10 @@ describe("poses", () => {
 	});
 
 	it("keep the weapon in sight through the whole swing, in any direction", () => {
-		for (const weapon of gearOptions.knight.weapon) {
-			const gear = { ...defaultGear.knight, weapon };
-			const names = namesOf(hero({ attack: { elapsed: 12, aim: RIGHT, ability: null } }), gear);
+		for (const [tier, weapon] of itemsOf("knight", "weapon").entries()) {
+			const attack = { elapsed: 12, aim: RIGHT, ability: null };
+			const worn = gear({ weapon: TIERS[tier] ?? 0 });
+			const names = namesOf(hero({ attack, gear: worn }));
 
 			expect(names).toContain(`weapon-${weapon}-slash-right`);
 			expect(names).toContain(`weapon-behind-${weapon}-slash-right`);
@@ -253,7 +294,7 @@ describe("poses", () => {
 			expect.arrayContaining([
 				"head-human-shoot-down",
 				"beard-brown-shoot-down",
-				"helmet-morion-shoot-down",
+				"helmet-brown-hood-shoot-down",
 			]),
 		);
 	});
@@ -265,8 +306,8 @@ describe("poses", () => {
 		expect(dead(0).map(({ name }) => name)).toEqual([
 			"cape-behind-red-hurt-down",
 			"body-torso-male-hurt-down",
-			"legs-plate-hurt-down",
-			"feet-plate-hurt-down",
+			"legs-brown-pants-hurt-down",
+			"feet-brown-hurt-down",
 			"armour-chainmail-hurt-down",
 			"cape-red-hurt-down",
 			"head-human-hurt-down",
@@ -294,19 +335,22 @@ describe("poses", () => {
 		}
 	});
 
-	it("bring the bow to the front only when it is drawn towards the viewer", () => {
-		const shooting = (aim: number) =>
-			namesOf(hero({ heroClass: "archer", attack: { elapsed: 0, aim, ability: null } }));
+	it("show the bow on both sides of the Archer, with the arrow in front", () => {
+		const names = (changes: Partial<HeroState>) =>
+			namesOf(hero({ heroClass: "archer", ...changes }));
+		const shooting = { attack: { elapsed: 0, aim: DOWN, ability: null } };
 
-		expect(shooting(DOWN).slice(-2)).toEqual([
-			"weapon-bow-shoot-down",
+		expect(names(shooting)[1]).toBe("weapon-behind-normal-bow-shoot-down");
+		expect(names(shooting).slice(-2)).toEqual([
+			"weapon-normal-bow-shoot-down",
 			"arrow-wooden-shoot-down",
 		]);
-		// Only the cape is further back.
-		expect(shooting(RIGHT)[1]).toBe("weapon-bow-shoot-right");
-		expect(namesOf(hero({ heroClass: "archer" }))[1]).toBe(
-			"weapon-bow-idle-down",
-		);
+		expect(names({})[1]).toBe("weapon-behind-normal-bow-idle-down");
+		expect(names({}).at(-1)).toBe("weapon-normal-bow-idle-down");
+		// Nothing of a drawn great bow is behind the body.
+		const great = { ...shooting, gear: gear({ weapon: 2 }) };
+		expect(names(great).join()).not.toContain("weapon-behind");
+		expect(findAnimation("weapon-behind", "great-bow", "walk", "up")).toBeDefined();
 	});
 
 	it("face the way that is nearest to the aim", () => {

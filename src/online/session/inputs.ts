@@ -1,4 +1,4 @@
-import type { HeroInput } from "../../sim/state";
+import type { GearSlot, HeroInput } from "../../sim/state";
 import { createReader, createWriter } from "./bytes";
 import type { Clock } from "./clock";
 
@@ -7,6 +7,7 @@ export type NumberedInput = { number: number; input: HeroInput };
 
 const INPUT_BYTES = 7;
 
+/** Purchases are left out: each is a message of its own, which can't get lost. */
 export const encodeInput = ({ number, input }: NumberedInput): ArrayBuffer => {
 	const { moveX, moveY, aim, buttons } = input;
 	const to = createWriter(INPUT_BYTES);
@@ -46,13 +47,23 @@ export const decodeInput = (bytes: unknown): NumberedInput | null => {
 /** A press in an input that is late by more than this many no longer counts. */
 const LATE_PRESSES = 15;
 
+/** The most purchases that wait for a step. There are nine in a whole match. */
+const WAITING_PURCHASES = 9;
+
 /** What one player wants, between the inputs that come in and the match's steps. */
 export const createControls = (clock: Clock, staleAfter: number) => {
 	let newest: { number: number; input: HeroInput; at: number } | null = null;
 	let pressed = { attack: false, q: false, e: false };
+	/** One for each step, from the first to the last. */
+	const purchases: GearSlot[] = [];
+	const buy = (slot: GearSlot) => {
+		if (purchases.length < WAITING_PURCHASES) purchases.push(slot);
+	};
 	return {
+		buy,
 		hear: ({ number, input }: NumberedInput) => {
 			const behind = (newest?.number ?? 0) - number;
+			if (input.buy) buy(input.buy);
 			if (behind > LATE_PRESSES) return;
 			const { attack, q, e } = input.buttons;
 			// So a short press counts even if a newer input came before the step.
@@ -76,6 +87,7 @@ export const createControls = (clock: Clock, staleAfter: number) => {
 					q: q || input.buttons.q,
 					e: e || input.buttons.e,
 				},
+				buy: purchases.shift(),
 			};
 		},
 	};

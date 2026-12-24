@@ -1,11 +1,12 @@
-import type { MatchEvent } from "../../sim/state";
+import { GEAR_SLOTS } from "../../sim/gear";
+import type { GearSlot, MatchEvent } from "../../sim/state";
 import type { Player, Settings } from "./room";
 
 /**
  * Raise this whenever a message, the state or an input changes, or the rules in
  * a way that shows. People with different numbers can't play together.
  */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 /** From a Guest, over the events channel. */
 export type GuestMessage =
@@ -17,7 +18,9 @@ export type GuestMessage =
 	| { type: "hello"; version: number; name: string; token: string }
 	/** Asks for another Seat. */
 	| { type: "sit"; seat: number }
-	| { type: "rename"; name: string };
+	| { type: "rename"; name: string }
+	/** Buys the next tier for one slot. It is ignored if the rules don't allow it. */
+	| { type: "buy"; slot: GearSlot };
 
 /** From the Host, over the events channel. */
 export type HostMessage =
@@ -50,7 +53,7 @@ export type HostMessage =
  */
 export const readGuestMessage = (message: unknown): GuestMessage | null => {
 	if (typeof message !== "object" || message === null) return null;
-	const { type, version, name, token, seat } = message as Record<
+	const { type, version, name, token, seat, slot } = message as Record<
 		string,
 		unknown
 	>;
@@ -67,6 +70,10 @@ export const readGuestMessage = (message: unknown): GuestMessage | null => {
 			return typeof seat === "number" ? { type, seat } : null;
 		case "rename":
 			return { type, name: text(name) };
+		case "buy": {
+			const known = GEAR_SLOTS.find((each) => each === slot);
+			return known ? { type, slot: known } : null;
+		}
 		default:
 			return null;
 	}

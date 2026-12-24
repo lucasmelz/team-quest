@@ -1,7 +1,7 @@
 import type { Player } from "../online/session/room";
 import type { Difficulty } from "../sim/bots";
 import type { TeamSize } from "../sim/seats";
-import type { HeroClass, Team } from "../sim/state";
+import type { GearSlot, HeroClass, Team } from "../sim/state";
 
 export const classNames: Record<HeroClass, string> = {
 	knight: "Knight",
@@ -19,6 +19,12 @@ export const classAbout: Record<HeroClass, string> = {
 export const difficultyNames: Record<Difficulty, string> = {
 	easy: "Easy",
 	normal: "Normal",
+};
+
+export const gearNames: Record<GearSlot, string> = {
+	weapon: "Weapon",
+	armour: "Armour",
+	boots: "Boots",
 };
 
 export const teamNames: Record<Team, string> = { blue: "Blue", red: "Red" };

@@ -1,13 +1,16 @@
 import { balance } from "../../sim/balance";
 import { hasEffect } from "../../sim/effects";
+import { GEAR_SLOTS } from "../../sim/gear";
 import type {
 	BuildingState,
 	Effect,
+	Gear,
 	HeroState,
 	MatchResult,
 	MatchState,
 	MinionState,
 	ShotState,
+	Tier,
 } from "../../sim/state";
 import { type Reader, type Writer, createReader, createWriter } from "./bytes";
 
@@ -44,6 +47,17 @@ const NOBODY = 0xffff;
 /** Match numbers start over after this many. */
 const MATCHES = 0x100;
 
+/** The tiers of all three slots fit in one byte, with two bits for each. */
+const TIERS = 4;
+const writeGear = (to: Writer, gear: Gear) =>
+	to.uint8(GEAR_SLOTS.reduce((sum, slot) => sum * TIERS + gear[slot], 0));
+const readGear = (from: Reader): Gear => {
+	const byte = from.uint8();
+	const tierAt = (place: number) =>
+		(Math.floor(byte / TIERS ** place) % TIERS) as Tier;
+	return { weapon: tierAt(2), armour: tierAt(1), boots: tierAt(0) };
+};
+
 const writeHero = (to: Writer, hero: HeroState) => {
 	const { attack, dash, death } = hero;
 	to.uint8(hero.id);
@@ -61,6 +75,8 @@ const writeHero = (to: Writer, hero: HeroState) => {
 	to.health(hero.health);
 	to.uint16(hero.cooldowns.q);
 	to.uint16(hero.cooldowns.e);
+	to.uint16(hero.gold);
+	writeGear(to, hero.gear);
 	to.uint8(hero.kills);
 	to.uint8(hero.deaths);
 	to.uint32(hero.damage);
@@ -95,6 +111,8 @@ const readHero = (from: Reader): HeroState => {
 		aim: from.angle(),
 		health: from.health(),
 		cooldowns: { q: from.uint16(), e: from.uint16() },
+		gold: from.uint16(),
+		gear: readGear(from),
 		kills: from.uint8(),
 		deaths: from.uint8(),
 		damage: from.uint32(),

@@ -29,6 +29,8 @@ const hero = (changes: Partial<HeroState> = {}): HeroState => ({
 	],
 	health: 412.375,
 	death: { elapsed: 599, duration: 600 },
+	gold: 12345,
+	gear: { weapon: 3, armour: 1, boots: 2 },
 	kills: 31,
 	deaths: 12,
 	damage: 123456,
@@ -102,7 +104,14 @@ describe("the encoded state", () => {
 		const state = match({
 			heroes: [
 				hero(),
-				hero({ id: 0, team: "blue", heroClass: "knight", attack: null }),
+				hero({
+					id: 0,
+					team: "blue",
+					heroClass: "knight",
+					attack: null,
+					gold: 0,
+					gear: { weapon: 0, armour: 3, boots: 1 },
+				}),
 				hero({ id: 2, heroClass: "archer", dash: null, effects: [] }),
 				hero({ id: 3, death: null, moving: false }),
 			],

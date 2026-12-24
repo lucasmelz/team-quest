@@ -150,6 +150,7 @@ export const createGuestSession = ({
 		control: (input) => {
 			if (!match) return;
 			connection?.sendState(encodeInput({ number: ++inputs, input }));
+			if (input.buy) send({ type: "buy", slot: input.buy });
 		},
 		sit: (seat) => send({ type: "sit", seat }),
 		rename: (next) => {

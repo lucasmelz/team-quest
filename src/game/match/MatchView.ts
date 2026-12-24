@@ -2,7 +2,6 @@ import * as Phaser from "phaser";
 import { STEPS_PER_SECOND } from "../../sim/simulation";
 import type {
 	BuildingState,
-	HeroState,
 	MatchEvent,
 	MatchState,
 	MinionState,
@@ -10,7 +9,6 @@ import type {
 } from "../../sim/state";
 import { BuildingView } from "../buildings/BuildingView";
 import { CharacterView } from "../characters/CharacterView";
-import type { GearList } from "../characters/gear";
 import { MinionView } from "../minions/MinionView";
 import { showExplosion, showFrost } from "./EffectsView";
 import { teamColors } from "./teamColors";
@@ -59,10 +57,10 @@ export class MatchView {
 		this.healthBarLayer = scene.add.layer();
 	}
 
-	draw(state: MatchState, gearOf: (hero: HeroState) => GearList) {
+	draw(state: MatchState) {
 		const now = state.step / STEPS_PER_SECOND;
 		for (const hero of state.heroes) {
-			this.characterOf(hero.id).draw(hero, gearOf(hero), now);
+			this.characterOf(hero.id).draw(hero, now);
 		}
 		for (const minion of state.minions) this.minionOf(minion).draw(minion, now);
 		for (const shot of state.shots) {
