@@ -6,7 +6,7 @@ import {
 	type RoomSession,
 	type Settings,
 } from "../online/session/room";
-import { canMoveTo, fits, peopleIn } from "../online/session/seating";
+import { canMoveTo, fits, lineUp, peopleIn, swapFor } from "../online/session/seating";
 import type { Difficulty } from "../sim/bots";
 import { SEATS, TEAMS, TEAM_SIZES, type TeamSize } from "../sim/seats";
 import type { Team } from "../sim/state";
@@ -95,71 +95,92 @@ const TeamCards = ({
 	team,
 	players,
 	playerId,
-	settings: { teamSize },
+	settings,
 	onSit,
 	host,
-}: TeamCardsProps) => (
-	<section
-		className="team"
-		data-team={team}
-		aria-label={`${teamNames[team]} team`}
-	>
-		<h2>{teamNames[team]} team</h2>
-		<ul>
-			{SEATS.filter((seat) => seat.team === team).map(({ id, heroClass }) => {
-				const player = players.find(({ seat }) => seat === id);
-				const isOwn = player?.id === playerId;
-				const isFree = canMoveTo(players, teamSize, playerId, id);
-				const hero = `${teamNames[team]} ${classNames[heroClass]}`;
-				const status = isOwn
-					? "You"
-					: player
-						? playerName(player)
-						: isFree
-							? "Free"
-							: "Team full";
-				return (
-					<li key={id}>
-						{/* Always a button, so that it keeps the focus once it is taken. */}
-						<button
-							type="button"
-							className="hero-card"
-							aria-label={isFree ? `Play as ${hero}` : `${hero}: ${status}`}
-							aria-pressed={isOwn}
-							disabled={!isOwn && !isFree}
-							data-closed={(!player && !isFree) || undefined}
-							onClick={isFree ? () => onSit(id) : undefined}
-						>
-							<HeroPicture team={team} heroClass={heroClass} />
-							<span className="hero-class">{classNames[heroClass]}</span>
-							<span className="hero-about">{classAbout[heroClass]}</span>
-							<span className="hero-status">
-								<span>{status}</span>
-								{isFree && <span>Play as {classNames[heroClass]}</span>}
-							</span>
-						</button>
-						{host && player && !isOwn && (
+}: TeamCardsProps) => {
+	const inMatch = lineUp(players, settings);
+	return (
+		<section
+			className="team"
+			data-team={team}
+			aria-label={`${teamNames[team]} team`}
+		>
+			<h2>{teamNames[team]} team</h2>
+			<ul>
+				{SEATS.filter((seat) => seat.team === team).map(({ id, heroClass }) => {
+					const player = players.find(({ seat }) => seat === id);
+					const isOwn = player?.id === playerId;
+					const isFree = canMoveTo(players, settings.teamSize, playerId, id);
+					const isBot = !player && inMatch.some((seat) => seat.id === id);
+					const other = SEATS.find(
+						(seat) => seat.id === swapFor(players, settings, id),
+					);
+					const hero = `${teamNames[team]} ${classNames[heroClass]}`;
+					const status = isOwn
+						? "You"
+						: player
+							? playerName(player)
+							: isBot
+								? "Bot"
+								: isFree
+									? "Left out"
+									: "Team full";
+					return (
+						<li key={id}>
+							{/* Always a button, so that it keeps the focus once it is taken. */}
 							<button
 								type="button"
-								className="remove"
-								aria-label={`Remove ${playerName(player)}`}
-								title={`Remove ${playerName(player)}`}
-								onClick={() => host.remove(player.id)}
+								className="hero-card"
+								aria-label={`${isFree ? "Play as " : ""}${hero}: ${status}`}
+								aria-pressed={isOwn}
+								disabled={!isOwn && !isFree}
+								data-closed={(!player && !isFree) || undefined}
+								data-left-out={(!player && !isBot) || undefined}
+								onClick={isFree ? () => onSit(id) : undefined}
 							>
-								✕
+								<HeroPicture team={team} heroClass={heroClass} />
+								<span className="hero-class">{classNames[heroClass]}</span>
+								<span className="hero-about">{classAbout[heroClass]}</span>
+								<span className="hero-status">
+									<span>{status}</span>
+									{isFree && <span>Play as {classNames[heroClass]}</span>}
+								</span>
 							</button>
-						)}
-					</li>
-				);
-			})}
-		</ul>
-	</section>
-);
+							{host && player && !isOwn && (
+								<button
+									type="button"
+									className="hero-corner remove"
+									aria-label={`Remove ${playerName(player)}`}
+									title={`Remove ${playerName(player)}`}
+									onClick={() => host.remove(player.id)}
+								>
+									✕
+								</button>
+							)}
+							{host && other && (
+								<button
+									type="button"
+									className="hero-corner"
+									aria-label={`Swap the bot's ${hero} for the ${classNames[other.heroClass]}`}
+									title={`Swap for the ${classNames[other.heroClass]}`}
+									onClick={() => host.swapBot(id)}
+								>
+									⇄
+								</button>
+							)}
+						</li>
+					);
+				})}
+			</ul>
+		</section>
+	);
+};
 
-/** What happens to the Heroes that are still free when the match starts. */
-const aboutBots: Record<TeamSize, string> = {
-	1: "Each team has one Hero. A bot plays for a team without a player.",
-	2: "Each team has two Heroes. Bots fill the free places.",
+/** Which Heroes are in the match. */
+const aboutTeams: Record<TeamSize, string> = {
+	1: "Each team has one Hero, so two classes are left out.",
+	2: "Each team has two Heroes, so one class is left out.",
 	3: "Bots play the Heroes that nobody picks.",
 };
 
@@ -226,7 +247,7 @@ export const Lobby = ({ link, onRename, ...room }: LobbyProps) => {
 					<TeamCards key={team} team={team} {...room} />
 				))}
 			</div>
-			<p>{aboutBots[teamSize]}</p>
+			<p>{aboutTeams[teamSize]}</p>
 			{host ? (
 				<>
 					<div className="settings">

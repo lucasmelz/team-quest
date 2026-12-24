@@ -1,6 +1,6 @@
 import type { Bots } from "../../sim/bots";
 import { createRandom } from "../../sim/random";
-import { fillTeams, placeHeroes } from "../../sim/seats";
+import { FIRST_BOT_ORDER, placeHeroes } from "../../sim/seats";
 import { type MatchMap, createSimulation } from "../../sim/simulation";
 import type { HeroInput, MatchState } from "../../sim/state";
 import { STEPS_PER_SECOND } from "../../sim/time";
@@ -32,7 +32,14 @@ import {
 	cleanName,
 	createRoomStore,
 } from "./room";
-import { canMoveTo, fits, seatForNext } from "./seating";
+import {
+	canMoveTo,
+	fits,
+	lineUp,
+	seatForNext,
+	swapFor,
+	withSwap,
+} from "./seating";
 import { createSignalling } from "./signalling";
 import { encodeState } from "./stateCodec";
 import type { Connection, HostTransport } from "./transport";
@@ -110,7 +117,11 @@ export const createHostSession = ({
 		connection,
 		sentStep: -1,
 	});
-	let settings: Settings = { teamSize: 3, difficulty: "normal" };
+	let settings: Settings = {
+		teamSize: 3,
+		difficulty: "normal",
+		botOrder: FIRST_BOT_ORDER,
+	};
 	const firstSeat = seatForNext([], settings.teamSize);
 	if (firstSeat === undefined) throw new Error("There is no Seat for the Host");
 	let people = 0;
@@ -209,8 +220,7 @@ export const createHostSession = ({
 
 	const start = () => {
 		if (store.getState().phase !== "lobby") return;
-		const taken = playersNow().map(({ seat }) => seat);
-		const heroes = placeHeroes(map, fillTeams(taken, settings.teamSize));
+		const heroes = placeHeroes(map, lineUp(playersNow(), settings));
 		const seed = createSeed();
 		for (const member of members) member.sentStep = -1;
 		const started: Match = {
@@ -355,6 +365,11 @@ export const createHostSession = ({
 				if (fits(playersNow(), teamSize)) change({ teamSize });
 			},
 			setDifficulty: (difficulty) => change({ difficulty }),
+			swapBot: (seat) => {
+				const other = swapFor(playersNow(), settings, seat);
+				if (other === undefined) return;
+				change({ botOrder: withSwap(settings.botOrder, seat, other) });
+			},
 			remove,
 			start,
 			endMatch,

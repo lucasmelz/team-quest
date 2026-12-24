@@ -475,6 +475,60 @@ describe("starting a match", () => {
 		expect(heroesOf(guest)).toEqual(heroes);
 	});
 
+	it("gives a bot the class that the Host swaps it to", () => {
+		const { clock, host, join, play } = openRoom();
+		const { session: guest } = join();
+		guest.sit(BLUE.archer);
+		host.host?.setTeamSize(2);
+		clock.advance(1);
+		// Blue has no bots, and Red has a Knight and an Archer.
+		host.host?.swapBot(BLUE.knight);
+		host.host?.swapBot(BLUE.mage);
+		host.host?.swapBot(RED.mage);
+		host.host?.start();
+		play(300, [{ session: guest }]);
+		const blue = ["blue knight", "blue archer"];
+		expect(heroesOf(guest)).toEqual([...blue, "red knight", "red archer"]);
+
+		host.host?.endMatch();
+		host.host?.swapBot(RED.knight);
+		host.host?.start();
+		play(300, [{ session: guest }]);
+		expect(heroesOf(guest)).toEqual([...blue, "red archer", "red mage"]);
+
+		// It stays for the next match, unless a player takes that class.
+		host.host?.endMatch();
+		clock.advance(1);
+		guest.sit(RED.mage);
+		clock.advance(1);
+		host.host?.start();
+		play(300, [{ session: guest }]);
+		expect(heroesOf(guest)).toEqual([...blue, "red archer", "red mage"]);
+	});
+
+	it("goes through every class for the only bot of a team", () => {
+		const { clock, host } = openRoom();
+		host.host?.setTeamSize(1);
+		const classes: string[] = [];
+		for (let i = 0; i < 4; i++) {
+			host.host?.start();
+			clock.advance(300);
+			const bot = heroesOf(host)?.[1] ?? "";
+			classes.push(bot);
+			host.host?.endMatch();
+			const seat = SEATS.find(
+				({ team, heroClass }) => `${team} ${heroClass}` === bot,
+			);
+			host.host?.swapBot(seat?.id ?? -1);
+		}
+		expect(classes).toEqual([
+			"red knight",
+			"red archer",
+			"red mage",
+			"red knight",
+		]);
+	});
+
 	it("gives the bots the level that the Host picks", () => {
 		const levels = new Set<string>();
 		const bots: Bots = {
@@ -510,7 +564,7 @@ describe("starting a match", () => {
 
 		for (const session of [host, guest]) {
 			expect(playersOf(session)).toEqual(["blue knight", "red knight"]);
-			expect(lobbyOf(session).settings).toEqual({
+			expect(lobbyOf(session).settings).toMatchObject({
 				teamSize: 3,
 				difficulty: "normal",
 			});

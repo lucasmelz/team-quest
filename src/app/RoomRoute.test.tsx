@@ -11,6 +11,7 @@ import {
 } from "../online/session/room";
 import { loadName } from "../online/profile";
 import type { LoadOnlineGame, OpenOnlineGame, OpenRoom } from "./RoomRoute";
+import { FIRST_BOT_ORDER } from "../sim/seats";
 import type { HeroState } from "../sim/state";
 import { appRoutes } from "./routes";
 
@@ -28,7 +29,12 @@ const lobby = (
 	phase: "lobby",
 	players,
 	playerId,
-	settings: { teamSize: 3, difficulty: "normal", ...settings },
+	settings: {
+		teamSize: 3,
+		difficulty: "normal",
+		botOrder: FIRST_BOT_ORDER,
+		...settings,
+	},
 });
 
 /** Opens a Room whose session and game are stand-ins. */
@@ -38,6 +44,7 @@ const renderRoom = async (isHost: boolean) => {
 	const host = {
 		setTeamSize: vi.fn(),
 		setDifficulty: vi.fn(),
+		swapBot: vi.fn(),
 		remove: vi.fn(),
 		start: vi.fn(),
 		endMatch: vi.fn(),
@@ -95,8 +102,8 @@ describe("the lobby", () => {
 		expect(screen.getByRole("heading")).toHaveTextContent("Connecting…");
 
 		await set(lobby(0, [HOST]));
-		expect(seatsOf("Blue")).toEqual(["You", "Free", "Free"]);
-		expect(seatsOf("Red")).toEqual(["Free", "Free", "Free"]);
+		expect(seatsOf("Blue")).toEqual(["You", "Bot", "Bot"]);
+		expect(seatsOf("Red")).toEqual(["Bot", "Bot", "Bot"]);
 		expect(screen.getByText(/^Bots play/)).toBeInTheDocument();
 		fireEvent.click(button("Start"));
 		expect(host.start).toHaveBeenCalledOnce();
@@ -116,7 +123,7 @@ describe("the lobby", () => {
 		await set(lobby(0, BOTH, { teamSize: 1, difficulty: "easy" }));
 		expect(button("1v1")).toHaveAttribute("aria-pressed", "true");
 		expect(button("Easy")).toHaveAttribute("aria-pressed", "true");
-		expect(seatsOf("Blue")).toEqual(["You", "Free", "Free"]);
+		expect(seatsOf("Blue")).toEqual(["You", "Left out", "Left out"]);
 		expect(seatsOf("Red")).toEqual(["Player 2", "Team full", "Team full"]);
 		expect(screen.getByText(/^Each team has one Hero/)).toBeInTheDocument();
 	});
@@ -153,12 +160,33 @@ describe("the lobby", () => {
 		expect(host.remove).toHaveBeenCalledExactlyOnceWith(1);
 	});
 
+	it("lets the Host swap a bot's class for one that is left out", async () => {
+		const { set, host } = await renderRoom(true);
+		const swaps = () => screen.queryAllByRole("button", { name: /^Swap/ });
+		// With three on each team, no class is left out.
+		await set(lobby(0));
+		expect(swaps()).toEqual([]);
+
+		await set(lobby(0, [HOST], { teamSize: 2 }));
+		expect(seatsOf("Blue")).toEqual(["You", "Bot", "Left out"]);
+		expect(seatsOf("Red")).toEqual(["Bot", "Bot", "Left out"]);
+		expect(swaps().map(({ title }) => title)).toEqual(
+			Array(3).fill("Swap for the Mage"),
+		);
+		fireEvent.click(button("Swap the bot's Red Knight for the Mage"));
+		expect(host.swapBot).toHaveBeenCalledExactlyOnceWith(3);
+
+		const botOrder = [0, 1, 2, 5, 4, 3];
+		await set(lobby(0, [HOST], { teamSize: 2, botOrder }));
+		expect(seatsOf("Red")).toEqual(["Left out", "Bot", "Bot"]);
+	});
+
 	it("shows a Guest the same, but only lets them move and wait", async () => {
 		const { set, sit } = await renderRoom(false);
 		await set(lobby(1, BOTH, { teamSize: 2, difficulty: "easy" }));
 
-		expect(seatsOf("Blue")).toEqual(["Ana", "Free", "Free"]);
-		expect(seatsOf("Red")).toEqual(["You", "Free", "Free"]);
+		expect(seatsOf("Blue")).toEqual(["Ana", "Bot", "Left out"]);
+		expect(seatsOf("Red")).toEqual(["You", "Bot", "Left out"]);
 		expect(screen.getByText(/^2v2, with bots on Easy/)).toHaveTextContent(
 			/Waiting for the Host/,
 		);
@@ -168,18 +196,18 @@ describe("the lobby", () => {
 			.map((each) => each.getAttribute("aria-label") ?? each.textContent);
 		expect(names).toEqual([
 			"Copy link",
-			"Play as Blue Archer",
-			"Play as Blue Mage",
+			"Play as Blue Archer: Bot",
+			"Play as Blue Mage: Left out",
 			"Red Knight: You",
-			"Play as Red Archer",
-			"Play as Red Mage",
+			"Play as Red Archer: Bot",
+			"Play as Red Mage: Left out",
 		]);
 		expect(button("Red Knight: You")).toHaveAttribute("aria-pressed", "true");
 		expect(button("Blue Knight: Ana")).toBeDisabled();
 
 		fireEvent.click(button("Red Knight: You"));
 		expect(sit).not.toHaveBeenCalled();
-		fireEvent.click(button("Play as Blue Mage"));
+		fireEvent.click(button("Play as Blue Mage: Left out"));
 		expect(sit).toHaveBeenCalledExactlyOnceWith(2);
 		// The Host decides, so nothing has changed yet.
 		expect(seatsOf("Red")[0]).toBe("You");

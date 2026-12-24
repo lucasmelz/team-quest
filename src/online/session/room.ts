@@ -1,5 +1,5 @@
 import type { Difficulty } from "../../sim/bots";
-import type { TeamSize } from "../../sim/seats";
+import type { BotOrder, TeamSize } from "../../sim/seats";
 import type { HeroInput, MatchEvent, MatchState } from "../../sim/state";
 
 /** Someone in the Room. */
@@ -13,7 +13,12 @@ export type Player = {
 };
 
 /** What the Host picks for every match. */
-export type Settings = { teamSize: TeamSize; difficulty: Difficulty };
+export type Settings = {
+	teamSize: TeamSize;
+	difficulty: Difficulty;
+	/** Decides which classes bots play in teams of fewer than three. */
+	botOrder: BotOrder;
+};
 
 /** The most characters that a name can have. */
 export const NAME_LENGTH = 16;
@@ -89,6 +94,8 @@ export type RoomSession = {
 		/** Nothing happens if there are too many people for that size. */
 		setTeamSize: (teamSize: TeamSize) => void;
 		setDifficulty: (difficulty: Difficulty) => void;
+		/** Gives a bot the next class of its team that is left out. */
+		swapBot: (seat: number) => void;
 		/** Sends a Guest away, whose browser can't come back to this Room. */
 		remove: (playerId: number) => void;
 		/** Starts a match with everyone in the Room, and bots for the rest. */

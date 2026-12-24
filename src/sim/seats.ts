@@ -25,13 +25,20 @@ export const SEATS: readonly Seat[] = TEAMS.flatMap((team, teamIndex) =>
 	})),
 );
 
+/** The ids of all Seats, with the ones that bots take first at the front. */
+export type BotOrder = readonly number[];
+
+/** For each team, a Knight, then an Archer, then a Mage. */
+export const FIRST_BOT_ORDER: BotOrder = SEATS.map(({ id }) => id);
+
 /**
  * The Seats of a match in which people have taken some. Bots fill each team up
- * to its size, with the free classes in the order Knight, Archer, Mage.
+ * to its size.
  */
 export const fillTeams = (
 	taken: readonly number[],
 	teamSize: TeamSize,
+	botOrder: BotOrder = FIRST_BOT_ORDER,
 ): readonly Seat[] =>
 	TEAMS.flatMap((team) => {
 		const seats = SEATS.filter((seat) => seat.team === team);
@@ -39,6 +46,7 @@ export const fillTeams = (
 		const people = seats.filter(isTaken);
 		const bots = seats
 			.filter((seat) => !isTaken(seat))
+			.sort((a, b) => botOrder.indexOf(a.id) - botOrder.indexOf(b.id))
 			.slice(0, Math.max(teamSize - people.length, 0));
 		return seats.filter((seat) => [...people, ...bots].includes(seat));
 	});
