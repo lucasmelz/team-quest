@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { balance } from "./balance";
 import { TOWER_ATTACK_STEPS, isProtected } from "./buildings";
 import { minionMaxHealth } from "./minions";
-import { MATCH_STEPS } from "./result";
+import { MATCH_STEPS, teamScore } from "./result";
 import { type MatchSetup, STEPS_PER_SECOND, createSimulation } from "./simulation";
 import type {
 	BuildingKind,
@@ -497,7 +497,7 @@ describe("Heroes' scores", () => {
 		expect(heroOf(later, RED)).toMatchObject({ health: balance.knight.health, deaths: 1 });
 	});
 
-	it("give nobody a kill when a Tower or minion kills", () => {
+	it("give nobody a kill when a Tower or minion kills, but the other team a point", () => {
 		const state = match([hero(BLUE, "blue", near(200))]);
 		const weak = {
 			...state,
@@ -507,6 +507,8 @@ describe("Heroes' scores", () => {
 
 		expect(heroOf(after, BLUE)).toMatchObject({ deaths: 1, health: 0 });
 		expect(after.heroes.every(({ kills }) => kills === 0)).toBe(true);
+		expect(teamScore(after.heroes, "red")).toBe(1);
+		expect(teamScore(after.heroes, "blue")).toBe(0);
 	});
 });
 
@@ -517,17 +519,18 @@ describe("the end of a match", () => {
 		hero(BLUE, "blue", { x: 900, y: 1000 }),
 		hero(RED, "red", { x: 1100, y: 1000 }),
 	];
-	const withKills = (state: MatchState, blue: number, red: number) => ({
+	/** A team scores when a Hero of the other one dies. */
+	const withScore = (state: MatchState, blue: number, red: number) => ({
 		...state,
 		heroes: state.heroes.map((one) => ({
 			...one,
-			kills: one.team === "blue" ? blue : red,
+			deaths: one.team === "blue" ? red : blue,
 		})),
 	});
 	const resultAt = (state: MatchState) => run(state, 1).state.result;
 
 	it("comes when a Core falls, whoever has more of anything else", () => {
-		const state = withKills(
+		const state = withScore(
 			match([hero(BLUE, "blue", { x: 1730, y: 640 }), ...heroes.slice(1)], {
 				health: { red: { tower: 0, core: 50 }, blue: { tower: 1, core: 1 } },
 			}),
@@ -566,11 +569,11 @@ describe("the end of a match", () => {
 		/** Every tiebreak favours Red, except for the ones that are changed. */
 		const at12 = (
 			health: NonNullable<Changes["health"]>,
-			blueKills: number,
-			redKills: number,
+			blueScore: number,
+			redScore: number,
 		) =>
 			resultAt(
-				withKills(match(heroes, { step: LAST, health }), blueKills, redKills),
+				withScore(match(heroes, { step: LAST, health }), blueScore, redScore),
 			);
 
 		it("goes to the healthier Core first", () => {
@@ -596,7 +599,7 @@ describe("the end of a match", () => {
 			});
 		});
 
-		it("goes to the team with more kills if the Towers are equal too", () => {
+		it("goes to the team with the higher score if the Towers are equal too", () => {
 			expect(at12({}, 3, 2)).toMatchObject({ winner: "blue", decidedBy: "kills" });
 			expect(at12({}, 2, 3)).toMatchObject({ winner: "red", decidedBy: "kills" });
 		});
@@ -617,7 +620,7 @@ describe("the end of a match", () => {
 	});
 
 	describe("with both Cores falling in the same step", () => {
-		const bothFall = (blueKills: number, redKills: number) => {
+		const bothFall = (blueScore: number, redScore: number) => {
 			const state = match(
 				[
 					hero(BLUE, "blue", { x: 1730, y: 640 }),
@@ -628,7 +631,7 @@ describe("the end of a match", () => {
 				},
 			);
 			const { state: after, events } = run(
-				withKills(state, blueKills, redKills),
+				withScore(state, blueScore, redScore),
 				10,
 				{ [BLUE]: attack(), [RED]: attack(Math.PI) },
 			);
@@ -638,7 +641,7 @@ describe("the end of a match", () => {
 			return after.result;
 		};
 
-		it("goes to the team with more kills", () => {
+		it("goes to the team with the higher score", () => {
 			expect(bothFall(1, 2)).toEqual({
 				end: "core",
 				winner: "red",

@@ -43,7 +43,7 @@ describe("results", () => {
 		[
 			{ end: "core", winner: "red", decidedBy: "kills" },
 			"Red wins!",
-			"Both Cores fell at the same moment. Red had more kills.",
+			"Both Cores fell at the same moment. Red had the higher score.",
 		],
 		[
 			{ end: "core", winner: null, decidedBy: null },
@@ -63,7 +63,7 @@ describe("results", () => {
 		[
 			{ end: "time", winner: "blue", decidedBy: "kills" },
 			"Blue wins!",
-			"The time ran out. Blue had more kills.",
+			"The time ran out. Blue had the higher score.",
 		],
 		[
 			{ end: "time", winner: null, decidedBy: null },

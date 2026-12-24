@@ -8,7 +8,7 @@ import { classNames, gearNames, teamNames } from "./names";
 const LEADS = {
 	"core-health": "had the healthier Core",
 	"tower-health": "had the healthier Tower",
-	kills: "had more kills",
+	kills: "had the higher score",
 };
 
 /** Why a match ended the way it did, in a sentence or two. */
