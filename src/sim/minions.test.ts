@@ -129,27 +129,27 @@ const hitsIn = (events: readonly MatchEvent[]) =>
 	});
 
 describe("waves", () => {
-	it("bring three melee minions and a ranged one to each team at the start", () => {
+	it("bring five melee minions and a ranged one to each team at the start", () => {
 		const { state, run } = setUp({ step: 0 });
 		const { minions } = run(state, 1).state;
 
 		for (const team of ["blue", "red"] as const) {
 			const kinds = minions.filter((one) => one.team === team).map(({ kind }) => kind);
-			expect(kinds).toEqual(["melee", "melee", "melee", "ranged"]);
+			expect(kinds).toEqual([...Array<string>(5).fill("melee"), "ranged"]);
 		}
 	});
 
-	it("come every 25 s", () => {
+	it("come every 35 s", () => {
 		const { state, run } = setUp({ step: 0 });
 		const arrivals: number[] = [];
 		let now = state;
-		while (now.step < seconds(80)) {
+		while (now.step < seconds(110)) {
 			const before = now.nextMinionId;
 			now = run(now, 1).state;
 			if (now.nextMinionId > before) arrivals.push(now.step);
 		}
 
-		expect(arrivals).toEqual([1, 751, 1501, 2251]);
+		expect(arrivals).toEqual([1, 1051, 2101, 3151]);
 	});
 
 	it("start at their own Core, side by side", () => {
@@ -158,11 +158,12 @@ describe("waves", () => {
 
 		for (const { team, x, y } of minions) {
 			expect(Math.abs(x - (team === "blue" ? 100 : 1180))).toBeLessThan(50);
-			expect(Math.abs(y - LANE_Y)).toBeLessThan(60);
+			expect(Math.abs(y - LANE_Y)).toBeLessThan(balance.minion.laneWidth);
 		}
-		const ys = minions.slice(0, 3).map(({ y }) => y);
-		expect((ys[1] ?? 0) - (ys[0] ?? 0)).toBeGreaterThan(15);
-		expect((ys[2] ?? 0) - (ys[1] ?? 0)).toBeGreaterThan(15);
+		const ys = minions.slice(0, 5).map(({ y }) => y);
+		for (const [index, y] of ys.slice(1).entries()) {
+			expect(y - (ys[index] ?? 0)).toBeGreaterThan(15);
+		}
 	});
 
 	it("never bring a team above 20, and fill it up to that", () => {
@@ -170,7 +171,7 @@ describe("waves", () => {
 		const waiting = (count: number) =>
 			Array.from({ length: count }, (_, id) => minion({ id: id + 1, x: 1180 }));
 		const alive = (count: number) => {
-			const { state, run } = setUp({ step: 750, minions: waiting(count) });
+			const { state, run } = setUp({ step: seconds(35), minions: waiting(count) });
 			return idsOf(run(state, 1).state, "blue").length;
 		};
 
@@ -179,8 +180,8 @@ describe("waves", () => {
 		expect(alive(20)).toBe(20);
 
 		// The limit is each team's own.
-		const { state, run } = setUp({ step: 750, minions: waiting(20) });
-		expect(idsOf(run(state, 1).state, "red")).toHaveLength(4);
+		const { state, run } = setUp({ step: seconds(35), minions: waiting(20) });
+		expect(idsOf(run(state, 1).state, "red")).toHaveLength(6);
 	});
 
 	it("give every minion an id of its own, apart from the Heroes'", () => {
@@ -204,14 +205,17 @@ describe("waves", () => {
 				seen.set(id, known);
 			}
 		}
-		expect(seen.size).toBe(32);
+		// Three waves for each team.
+		expect(seen.size).toBe(3 * 2 * 6);
 	});
 
 	it("are 20% stronger every 3 minutes", () => {
 		/** The health and damage of the wave that comes at some time. */
 		const waveAt = (time: number) => {
 			const { state, run } = setUp({ step: seconds(time) });
-			const [melee, , , ranged] = run(state, 1).state.minions;
+			const wave = run(state, 1).state.minions;
+			const melee = wave.find(({ kind }) => kind === "melee");
+			const ranged = wave.find(({ kind }) => kind === "ranged");
 			if (!melee || !ranged) throw new Error("no wave came");
 			// Each hits a Hero right in front of it, in its first moment.
 			const damage = [melee, ranged].map((one) => {
@@ -224,13 +228,13 @@ describe("waves", () => {
 			return [melee.health, ranged.health, ...damage];
 		};
 		const times = (factor: number) =>
-			[250, 150, 15, 20].map((value) => expect.closeTo(value * factor));
+			[250, 150, 25, 20].map((value) => expect.closeTo(value * factor));
 
 		expect(waveAt(0)).toEqual(times(1));
 		expect(waveAt(175)).toEqual(times(1));
-		expect(waveAt(200)).toEqual(times(1.2));
+		expect(waveAt(210)).toEqual(times(1.2));
 		expect(waveAt(350)).toEqual(times(1.2));
-		expect(waveAt(375)).toEqual(times(1.2 ** 2));
+		expect(waveAt(385)).toEqual(times(1.2 ** 2));
 		expect(waveAt(700)).toEqual(times(1.2 ** 3));
 	});
 
@@ -260,16 +264,16 @@ describe("waves", () => {
 });
 
 describe("a minion on its way", () => {
-	it("walks along the lane at 80 px/s, towards the enemy Core", () => {
+	it("walks along the lane at 120 px/s, towards the enemy Core", () => {
 		const { state, run } = setUp({
 			minions: [minion({ id: 1 }), minion({ id: 2, team: "red", y: 1000 })],
 		});
 		// The red one starts off the lane and out of sight.
 		const after = run(state, STEPS_PER_SECOND).state;
 
-		expect(minionOf(after, 1).x).toBeCloseTo(720);
+		expect(minionOf(after, 1).x).toBeCloseTo(640 + 120);
 		expect(minionOf(after, 1)).toMatchObject({ moving: true });
-		expect(minionOf(after, 2).y).toBeCloseTo(920);
+		expect(minionOf(after, 2).y).toBeCloseTo(1000 - 120);
 		const later = run(after, seconds(5)).state;
 		expect(minionOf(later, 2).x).toBeLessThan(640);
 	});
@@ -396,9 +400,9 @@ describe("a minion's target", () => {
 });
 
 describe("a minion's attack", () => {
-	it("takes 15 health a second when melee, and 20 every 1.2 s when ranged", () => {
+	it("takes 25 health a second when melee, and 20 every 1.2 s when ranged", () => {
 		for (const [kind, damage, time] of [
-			["melee", 15, 1],
+			["melee", 25, 1],
 			["ranged", 20, 1.2],
 		] as const) {
 			const { state, run } = setUp({

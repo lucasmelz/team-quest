@@ -174,7 +174,7 @@ describe("gold", () => {
 		expect(heroOf(next)).toMatchObject({
 			gold: 0,
 			gear: { weapon: 0, armour: 0, boots: 0 },
-			health: 700,
+			health: balance.knight.health,
 		});
 	});
 
@@ -188,9 +188,9 @@ describe("gold", () => {
 			expect(Number.isInteger(goldOf(state))).toBe(true);
 		}
 
-		expect(goldOf(state)).toBe(15);
-		expect(goldOf(state, ALLY)).toBe(15);
-		expect(goldOf(run(state, seconds(50)).state)).toBe(90);
+		expect(goldOf(state)).toBe(20);
+		expect(goldOf(state, ALLY)).toBe(20);
+		expect(goldOf(run(state, seconds(50)).state)).toBe(120);
 	});
 
 	it("comes from each enemy minion that dies nearby, in full for everyone", () => {
@@ -384,7 +384,7 @@ describe("buying gear", () => {
 			death: null,
 			gear: worn,
 			gold: 40,
-			health: 868,
+			health: maxHealth({ heroClass: "knight", gear: worn }),
 		});
 	});
 });
@@ -440,15 +440,15 @@ describe("better gear", () => {
 	it("gives 12% more health for each tier, at once", () => {
 		const healths = (heroClass: HeroClass) =>
 			TIERS.map((armour) => maxHealth({ heroClass, gear: gear({ armour }) }));
-		expect(healths("knight")).toEqual([700, 784, 868, 952]);
+		expect(healths("knight")).toEqual([650, 728, 806, 884]);
 		expect(healths("archer")).toEqual([450, 504, 558, 612]);
 		expect(healths("mage")).toEqual([400, 448, 496, 544]);
 
 		// Whoever is hurt still lacks as much as before.
 		const hurt = match([{ id: HERO, ...IN_BASE, gold: 250, health: 300 }]);
 		const { state } = run(hurt, 1, { [HERO]: input({ buy: "armour" }) });
-		const healed = (700 * balance.hero.healing) / STEPS_PER_SECOND;
-		expect(heroOf(state).health).toBeCloseTo(300 + healed + 84);
+		const healed = (650 * balance.hero.healing) / STEPS_PER_SECOND;
+		expect(heroOf(state).health).toBeCloseTo(300 + healed + 78);
 	});
 
 	it("heals up to the new maximum, and a tenth of it each second", () => {
@@ -456,8 +456,8 @@ describe("better gear", () => {
 			{ id: HERO, ...IN_BASE, gear: gear({ armour: 3 }), health: 100 },
 		]);
 
-		expect(heroOf(run(hurt, seconds(1)).state).health).toBeCloseTo(195.2);
-		expect(heroOf(run(hurt, seconds(12)).state).health).toBe(952);
+		expect(heroOf(run(hurt, seconds(1)).state).health).toBeCloseTo(188.4);
+		expect(heroOf(run(hurt, seconds(12)).state).health).toBe(884);
 	});
 
 	it("makes a Hero walk 5% faster for each tier, but not dash further", () => {

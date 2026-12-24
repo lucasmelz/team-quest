@@ -49,6 +49,7 @@ npm test            # npm run test:watch reruns on changes
 npm run build       # build the site into dist/
 npm run check:dist  # check that the build works from a sub-path
 npm run sounds      # make the sound files again
+npm run balance     # play many matches between bots, and report how balanced they were
 ```
 
 Every pull request runs the type check, the tests, the build and its check in CI. Every push to `main` runs them too, then deploys to GitHub Pages if they all pass. To deploy `main` again by hand, run the CI workflow from the Actions tab.
@@ -60,6 +61,8 @@ Every pull request runs the type check, the tests, the build and its check in CI
 - `src/game/`: what draws the match, in Phaser 3.90. It turns the keyboard and mouse into inputs and draws the state, blended between steps, but holds no rules. It is only downloaded once a game opens.
 - `src/online/`: Rooms. See [Playing online](#playing-online).
 - `public/`: art and other files served as they are. Refer to them by relative path (`assets/bg.png`), never from the domain root (`/assets/bg.png`), so the site works from any folder. Every file needs an entry in a `CREDITS.csv`, see [Art](#art).
+
+`npm run balance` takes about a minute, and is for whoever changes numbers in `balance.ts`. It plays 200 matches on each level and many fights one on one, in up to six threads, and never runs in CI. `-- --matches 400` plays more, `-- --fights 50` too, and `-- --seed 1001` plays others, to check that numbers aren't only good for the seeds they were tuned with. Each report is saved in `balance-reports/`, which git ignores, with its seeds and all the numbers it was played with. `-- --repeat <file>` plays one again with those numbers, and says whether everything went the same way. Bots aren't people, so it finds what is far off, not what is fun.
 
 Tests run in two Vitest projects. `*.test.ts` files belong to `sim` and run in Node, without a DOM. `*.test.tsx` files belong to `ui` and run in happy-dom with Testing Library.
 
