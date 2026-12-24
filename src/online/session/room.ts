@@ -43,12 +43,27 @@ export type RoomProblem =
 	| "elsewhere"
 	/** By the Host, for good. */
 	| "removed"
-	/** The Host left, or the connection to them is gone. */
-	| "host-lost";
+	/** The Host left on purpose, which ends the Room for everyone. */
+	| "ended"
+	/** The connection to the Host is gone, and didn't come back in time. */
+	| "host-lost"
+	/** Only for the Host: they left the Room before, or were gone for too long. */
+	| "over";
+
+/** Why a match stands still. */
+export type Pause =
+	/** The Host is alone in the Room, and pressed Esc. */
+	| "by-choice"
+	/** The Host has no connection. */
+	| "host-away"
+	/** The Host is back, and the match waits a moment for the others. */
+	| "players-away";
 
 /** Everything that the Room's page shows. */
 export type RoomState =
 	| { phase: "connecting" }
+	/** Only for a Guest. During a match, its `pause` says so instead. */
+	| { phase: "reconnecting" }
 	| {
 			phase: "lobby";
 			players: readonly Player[];
@@ -78,7 +93,8 @@ export type RoomState =
 			 * who is away.
 			 */
 			bots: readonly number[];
-			isPaused: boolean;
+			/** Why the match stands still, or null while it goes on. */
+			pause: Pause | null;
 	  }
 	| { phase: "closed"; problem: RoomProblem };
 
@@ -125,8 +141,13 @@ export type RoomSession = {
 		 */
 		setPaused: (isPaused: boolean) => void;
 	} | null;
-	/** Leaves the network for good. The others hear of it at once. */
+	/** Leaves for good. If the Host does, the Room ends for everyone at once. */
 	leave: () => void;
+	/**
+	 * Goes off the network because the page is closed or refreshed. If the Host
+	 * does, the others wait for a while, and the Host can go on with the Room.
+	 */
+	suspend: () => void;
 };
 
 /** Keeps a Room's state for whoever listens. */

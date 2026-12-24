@@ -1,17 +1,26 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Link, useHref, useNavigate, useParams } from "react-router";
+import {
+	Link,
+	useBlocker,
+	useHref,
+	useNavigate,
+	useParams,
+} from "react-router";
 import type { EndedMatch } from "../game/scenes/MatchScene";
 import type { OnlineOptions } from "../game/scenes/Online";
 import { hostNewRoom } from "../online/hostedRoom";
 import { loadName, saveName } from "../online/profile";
 import type {
+	Pause,
 	Player,
 	RoomProblem,
 	RoomSession,
 	RoomState,
 } from "../online/session/room";
 import { JoinMatch } from "./JoinMatch";
+import { LeaveRoom } from "./LeaveRoom";
 import { Lobby } from "./Lobby";
+import { MatchPaused } from "./MatchPaused";
 import { Results } from "./Results";
 import { RoomClosed } from "./RoomClosed";
 import { playerName } from "./names";
@@ -37,8 +46,9 @@ const useRoom = (id: string, openRoom: OpenRoom) => {
 		let opened: RoomSession | undefined;
 		openRoom(id)
 			.then((room) => {
-				// The player may have left while the Room was still loading.
-				if (left) room.leave();
+				// The player may have left while the Room was still loading. They can
+				// still come back to it.
+				if (left) room.suspend();
 				else setSession((opened = room));
 			})
 			.catch((error: unknown) => {
@@ -46,8 +56,9 @@ const useRoom = (id: string, openRoom: OpenRoom) => {
 				if (!left) setFailed(true);
 			});
 		// A page that is closed doesn't clean up, and the browser may even keep it
-		// asleep in case the player comes back. The others would wait for it.
-		const onHide = () => opened?.leave();
+		// asleep in case the player comes back. It could also be a refresh, and
+		// then the Host goes on with the Room.
+		const onHide = () => opened?.suspend();
 		window.addEventListener("pagehide", onHide);
 		return () => {
 			left = true;
@@ -71,7 +82,8 @@ type OnlineMatchProps = {
 	players: readonly Player[];
 	/** The id of the player's own Hero. */
 	heroId: number;
-	isPaused: boolean;
+	/** Why the match stands still, or null while it goes on. */
+	pause: Pause | null;
 	loadGame: LoadOnlineGame;
 };
 
@@ -86,7 +98,7 @@ const OnlineMatch = ({
 	session,
 	players,
 	heroId,
-	isPaused,
+	pause,
 	loadGame,
 }: OnlineMatchProps) => {
 	const parentRef = useRef<HTMLDivElement>(null);
@@ -124,11 +136,11 @@ const OnlineMatch = ({
 	useEffect(() => {
 		if (!host) return;
 		const onKeyDown = ({ key, repeat }: KeyboardEvent) => {
-			if (key === "Escape" && !repeat) host.setPaused(!isPaused);
+			if (key === "Escape" && !repeat) host.setPaused(pause === null);
 		};
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [host, isPaused]);
+	}, [host, pause]);
 
 	const nameOf = (seat: number) => {
 		const player = players.find((each) => each.seat === seat);
@@ -145,19 +157,6 @@ const OnlineMatch = ({
 					The game could not load. Check your connection and reload the page.
 				</p>
 			)}
-			{host && isPaused && (
-				<div role="dialog" aria-label="Paused" className="paused">
-					<h1>Paused</h1>
-					<button
-						type="button"
-						className="button"
-						onClick={() => host.setPaused(false)}
-					>
-						Go on
-					</button>
-					<p>Or press Esc</p>
-				</div>
-			)}
 			{ended && names && (
 				<Results {...ended} names={names}>
 					{host ? (
@@ -168,6 +167,13 @@ const OnlineMatch = ({
 						<p>The Host can now take everyone back to the lobby.</p>
 					)}
 				</Results>
+			)}
+			{pause && (
+				<MatchPaused
+					why={pause}
+					isHost={host !== null}
+					onGoOn={() => host?.setPaused(false)}
+				/>
 			)}
 			<Link to="/" className="leave-game">
 				Leave
@@ -184,6 +190,39 @@ type RoomRouteProps = {
 /** A Room at `#/room/:id`, from entering it to leaving it. */
 const Room = ({ id, openRoom, loadGame }: RoomRouteProps & { id: string }) => {
 	const { session, state } = useRoom(id, openRoom);
+	const hasGuests = "players" in state && state.players.length > 1;
+	// Whichever way the player leaves, such as with the browser's back button.
+	const blocker = useBlocker(
+		session?.host != null && (state.phase === "match" || hasGuests),
+	);
+	return (
+		<>
+			<RoomScreen
+				id={id}
+				session={session}
+				state={state}
+				loadGame={loadGame}
+			/>
+			{blocker.state === "blocked" && (
+				<LeaveRoom
+					hasGuests={hasGuests}
+					onLeave={blocker.proceed}
+					onStay={blocker.reset}
+				/>
+			)}
+		</>
+	);
+};
+
+type RoomScreenProps = {
+	id: string;
+	session: RoomSession | null;
+	state: RoomState;
+	loadGame: LoadOnlineGame;
+};
+
+/** What the Room shows now. */
+const RoomScreen = ({ id, session, state, loadGame }: RoomScreenProps) => {
 	const link = new URL(useHref(`/room/${id}`), window.location.href).href;
 	const rename = (name: string) => {
 		saveName(name);
@@ -195,6 +234,18 @@ const Room = ({ id, openRoom, loadGame }: RoomRouteProps & { id: string }) => {
 			return (
 				<main className="screen">
 					<h1>Connecting…</h1>
+					<Link to="/" className="button">
+						Leave
+					</Link>
+				</main>
+			);
+		case "reconnecting":
+			return (
+				<main className="screen">
+					<h1>Host reconnecting…</h1>
+					<p role="alert">
+						The Room ends if they aren't back within 30 seconds.
+					</p>
 					<Link to="/" className="button">
 						Leave
 					</Link>
@@ -224,7 +275,7 @@ const Room = ({ id, openRoom, loadGame }: RoomRouteProps & { id: string }) => {
 				)
 			);
 		case "match": {
-			const { match, players, playerId, isPaused } = state;
+			const { match, players, playerId, pause } = state;
 			const heroId = players.find((player) => player.id === playerId)?.seat;
 			return (
 				<main>
@@ -234,7 +285,7 @@ const Room = ({ id, openRoom, loadGame }: RoomRouteProps & { id: string }) => {
 							session={session}
 							players={players}
 							heroId={heroId}
-							isPaused={isPaused}
+							pause={pause}
 							loadGame={loadGame}
 						/>
 					)}

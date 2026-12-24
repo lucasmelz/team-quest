@@ -6,7 +6,7 @@ A browser game for two teams of up to three: a small, simple take on Dota 2 and 
 
 It is an early prototype. **Play** opens a Room, where you set up the match:
 
-- **Friends:** send them the Room's link, or start alone. The Room lives in the browser of whoever opened it, the Host: if they close the tab, it is over for everyone.
+- **Friends:** send them the Room's link, or start alone. The Room lives in the browser of whoever opened it, the Host. They can refresh the page or lose the connection for up to 30 seconds, and everyone waits for them. If they leave, or are gone for longer, the Room ends for everyone.
 - **Teams and classes:** everyone picks a free Seat, a Knight, an Archer or a Mage for Blue or Red. You can all sit on the same team.
 - **Team size:** the Host picks 1v1, 2v2 or 3v3. Bots fill both teams up to it, on Easy, Medium or Difficult, and start on Medium. In 1v1 and 2v2, the Host can swap a bot's class for one that is left out.
 - **Your name:** type it once, and your browser remembers it.
@@ -69,6 +69,8 @@ There is no server of ours. The browser of the Host, who opened the Room, runs t
 - **The Host decides** who sits where. A Guest only asks for a Seat, so two people who click the same one never both get it. The rules are in `session/seating.ts`. The same goes for gear: a Guest asks, and the Host checks the gold and the place.
 - **Bots** run in the Host's browser, and play every Hero without a player. They also play for someone who sends no input for 3 seconds, such as from a hidden tab, or presses nothing for 30.
 - **Guests are known** by a random token that each browser keeps, and only the Host gets to see it. With it, a Guest who returns gets their Hero back, and one whom the Host removed can't come in again.
+- **A Host who is gone** gets the Room back. Their tab saves all of it once a second and when the page goes away (`session/savedRoom.ts`, kept in `sessionStorage`), along with the token that proves to PeerJS that the Room's id is theirs. Guests keep their game open meanwhile, and dial again every few seconds. The match then waits up to 5 seconds for everyone. A Room that has ended is marked as such, so its tab can't open it again.
+- **Both sides ping** once a second. After 3 seconds without anything from the Host, a Guest counts them as gone. The Host only thinks that their own connection is lost, and pauses the match, if every Guest and PeerJS's server are gone at once.
 - **During a match**, the Host decides who plays which Hero in `session/hostSession.ts`. A newcomer gets a list of the Heroes that are free, and asks for one like for a Seat in the lobby.
 - **States** are numbered by their step, so a Guest ignores one that comes after a newer one. They take at most 1,100 bytes, which tests check. The Host skips a Guest whose connection is backed up.
 - **Drawing** is about 100 ms behind the newest state, to blend between two of them. For now that also goes for a Guest's own Hero.

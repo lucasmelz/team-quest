@@ -48,6 +48,12 @@ const createLine = (delay: number): OpenLine => {
 export const createFakeNetwork = (clock: Clock) => {
 	let hosting: ((connection: Connection) => ConnectionHandlers) | null = null;
 	const signalling = new Set<SignallingHandlers>();
+	/** What the Host says to the server, while it is reached. */
+	let hostSignalling: SignallingHandlers | null = null;
+	/** Both ends of every connection that has opened. */
+	const pairs: [End, End][] = [];
+	/** Whatever arrives while the Host has no network, for later. */
+	let held: (() => void)[] = [];
 
 	const endpoint = (self: End, other: End, line: OpenLine): Connection => {
 		/** When the last event arrives. The next one can't come before it. */
@@ -55,7 +61,11 @@ export const createFakeNetwork = (clock: Clock) => {
 		let waiting: ArrayBuffer[] = [];
 		const arriveIn = (ms: number, tell: (to: ConnectionHandlers) => void) =>
 			clock.setTimeout(() => {
-				if (!other.closed && other.handlers) tell(other.handlers);
+				const arrive = () => {
+					if (!other.closed && other.handlers) tell(other.handlers);
+				};
+				if (network.isHostOnline) arrive();
+				else held.push(arrive);
 			}, ms);
 		const inOrder = (tell: (to: ConnectionHandlers) => void) => {
 			lastEvent = Math.max(lastEvent, clock.now() + line.delay());
@@ -99,6 +109,8 @@ export const createFakeNetwork = (clock: Clock) => {
 		serverAnswers: true,
 		/** Whether two browsers can reach each other once introduced. */
 		reachable: true,
+		/** Whether a dial gets no answer at all, not even that it failed. */
+		ignoresDials: false,
 		/** Everyone loses the server. Open connections live on. */
 		loseServer: () => {
 			hosting = null;
@@ -106,11 +118,44 @@ export const createFakeNetwork = (clock: Clock) => {
 			signalling.clear();
 			for (const { lost } of told) lost();
 		},
+		/** Only `plugHost` changes it. */
+		isHostOnline: true,
+		/**
+		 * Takes the Host's network away, or gives it back. What was sent meanwhile
+		 * arrives then, unless the connections were lost.
+		 */
+		plugHost: (isOnline: boolean) => {
+			network.isHostOnline = isOnline;
+			if (isOnline) {
+				const late = held;
+				held = [];
+				for (const arrive of late) arrive();
+				return;
+			}
+			hosting = null;
+			const told = hostSignalling;
+			hostSignalling = null;
+			if (told) signalling.delete(told);
+			told?.lost();
+		},
+		/** Both sides of every connection give up on it. */
+		loseConnections: () => {
+			held = [];
+			for (const ends of pairs) {
+				const open = ends.filter(({ closed }) => !closed);
+				for (const end of open) end.closed = true;
+				for (const { handlers } of open) handlers?.close();
+			}
+		},
 	};
 
-	const reach = (handlers: SignallingHandlers, reached: () => void) =>
+	const reach = (
+		handlers: SignallingHandlers,
+		reached: () => void,
+		canReach = () => true,
+	) =>
 		clock.setTimeout(() => {
-			if (!network.serverAnswers) {
+			if (!network.serverAnswers || !canReach()) {
 				handlers.lost();
 				return;
 			}
@@ -123,12 +168,17 @@ export const createFakeNetwork = (clock: Clock) => {
 		const mine: Connection[] = [];
 		return {
 			open: (handlers) =>
-				reach(handlers, () => {
-					hosting = (connection) => {
-						mine.push(connection);
-						return handlers.accept(connection);
-					};
-				}),
+				reach(
+					handlers,
+					() => {
+						hostSignalling = handlers;
+						hosting = (connection) => {
+							mine.push(connection);
+							return handlers.accept(connection);
+						};
+					},
+					() => network.isHostOnline,
+				),
 			close: () => {
 				hosting = null;
 				for (const connection of mine) connection.close();
@@ -150,12 +200,13 @@ export const createFakeNetwork = (clock: Clock) => {
 				const connection = endpoint(guestEnd, hostEnd, line);
 				mine.push(connection);
 				clock.setTimeout(() => {
-					if (guestEnd.closed) return;
+					if (guestEnd.closed || network.ignoresDials) return;
 					if (!hosting || !network.reachable) {
 						guestEnd.closed = true;
 						handlers.fail(hosting ? "unreachable" : "host-missing");
 						return;
 					}
+					pairs.push([guestEnd, hostEnd]);
 					hostEnd.handlers = hosting(endpoint(hostEnd, guestEnd, line));
 					hostEnd.handlers.open();
 					handlers.open();

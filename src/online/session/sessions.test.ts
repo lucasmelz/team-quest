@@ -14,6 +14,7 @@ import { createHostSession } from "./hostSession";
 import { PROTOCOL_VERSION } from "./protocol";
 import { type RoomSession, cleanName } from "./room";
 import { testMap } from "./testMap";
+import type { LastSave, SavedRoom } from "./savedRoom";
 import type { HostTransport } from "./transport";
 
 const FRAME = 1000 / 60;
@@ -836,7 +837,7 @@ describe("a match in a Room", () => {
 
 		host.leave();
 		clock.advance(1);
-		expect(problemOf(session)).toBe("host-lost");
+		expect(problemOf(session)).toBe("ended");
 	});
 
 	it("goes on when only the server is lost", () => {
@@ -1242,7 +1243,7 @@ describe("someone who comes in during a match", () => {
 describe("pausing", () => {
 	const isPaused = (session: RoomSession) => {
 		const state = session.getState();
-		return state.phase === "match" && state.isPaused;
+		return state.phase === "match" && state.pause === "by-choice";
 	};
 
 	it("stops the match for someone who is alone", () => {
@@ -1318,6 +1319,469 @@ describe("pausing", () => {
 		host.host?.setPaused(true);
 		expect(problemOf(join(0, { version: 999 }).session)).toBe("version");
 		expect(isPaused(host)).toBe(true);
+	});
+});
+
+/** A Room whose Host keeps it like a browser does, and can open it again. */
+const openKeptRoom = (options: Parameters<typeof openRoom>[0] = {}) => {
+	const kept: { at: number; json: string }[] = [];
+	let room: ReturnType<typeof openRoom> | null = null;
+	const onSave = (saved: SavedRoom | "ended") => {
+		kept.push({ at: room?.clock.now() ?? 0, json: JSON.stringify(saved) });
+	};
+	const opened = (room = openRoom({ onSave, ...options }));
+	const { clock, network } = opened;
+	/** As the browser gives it to the refreshed page. */
+	const lastSave = (): LastSave | null => {
+		const last = kept.at(-1);
+		return last
+			? {
+					room: JSON.parse(last.json) as SavedRoom | "ended",
+					age: clock.now() - last.at,
+				}
+			: null;
+	};
+	/** The Host opens the Room again, in the same tab. */
+	const reopen = (changes: Parameters<typeof openRoom>[0] = {}) =>
+		createHost(clock, network.host(), {
+			onSave,
+			saved: lastSave(),
+			...options,
+			...changes,
+		});
+	return { ...opened, lastSave, reopen };
+};
+
+const pauseOf = (session: RoomSession) => {
+	const state = session.getState();
+	if (state.phase !== "match") throw new Error(`In phase ${state.phase}`);
+	return state.pause;
+};
+
+describe("a Host who refreshes the page", () => {
+	/** A match with the Host, the Red Knight and the Blue Archer, for 5 s. */
+	const startMatch = (options: Parameters<typeof openRoom>[0] = {}) => {
+		const room = openKeptRoom({ bots: walkingBots, ...options });
+		const { session: red } = room.join(10, { token: "red", name: "Rob" });
+		const { session: blue } = room.join(30, { token: "blue" });
+		room.host.host?.start();
+		const playing = (host: RoomSession) =>
+			[host, red, blue].map((session) => ({ session, does: input() }));
+		room.play(5000, playing(room.host));
+		return { ...room, red, blue, playing };
+	};
+
+	it("goes on with the match, with everyone in their Seats", () => {
+		const { host, red, blue, clock, reopen, playing, play } = startMatch();
+		const before = host.look()?.state;
+		host.suspend();
+		clock.advance(100);
+		for (const session of [red, blue]) {
+			expect(pauseOf(session)).toBe("host-away");
+			// The match is still on their screens.
+			expect(stepOf(session)).toBeGreaterThan(140);
+		}
+		clock.advance(1400);
+
+		const back = reopen();
+		clock.advance(1);
+		expect(pauseOf(back)).toBe("players-away");
+		const resumedAt = host.look()?.state.step ?? 0;
+		expect(stepOf(back)).toBeCloseTo(resumedAt, -1);
+		play(3000, playing(back));
+
+		for (const session of [back, red, blue]) {
+			expect(session.getState()).toMatchObject({
+				phase: "match",
+				match: 1,
+				pause: null,
+				bots: [2, 4, 5],
+			});
+			expect(playersOf(session).sort()).toEqual([
+				"blue archer",
+				"blue knight",
+				"red knight",
+			]);
+			expect(stepOf(session)).toBeGreaterThan(before?.step ?? Infinity);
+		}
+		expect(red.getState()).toMatchObject({ playerId: 1 });
+		expect(blue.getState()).toMatchObject({ playerId: 2 });
+	});
+
+	it("loses at most a second of play if the tab crashed", () => {
+		const { clock, network, host, red, blue, lastSave, reopen, playing, play } =
+			startMatch();
+		play(700, playing(host));
+		const { room } = lastSave() ?? {};
+		if (!room || room === "ended") throw new Error("Nothing was saved");
+		const step = host.look()?.state.step ?? 0;
+		expect(room.match?.state.step).toBeGreaterThan(step - 31);
+
+		// It says nothing any more, and saves nothing.
+		const saved = lastSave();
+		host.leave();
+		network.loseConnections();
+		clock.advance(3000);
+		const back = reopen({ saved: saved && { ...saved, age: 3000 } });
+		// The game of the Host is still loading. The Guests had seen more already.
+		clock.advance(3000);
+		expect(stepOf(back)).toBe(room.match?.state.step);
+		for (const session of [red, blue]) {
+			expect(pauseOf(session)).toBe("players-away");
+			expect(stepOf(session)).toBe(stepOf(back));
+		}
+		play(5000, playing(back));
+		for (const session of [back, red, blue]) {
+			expect(pauseOf(session)).toBeNull();
+			expect(stepOf(session)).toBeGreaterThan(step + 30);
+		}
+		expect(stepOf(back) - stepOf(red)).toBeLessThan(6);
+	});
+
+	it("gives everyone their gear, gold and place back", () => {
+		const { clock, host, red, reopen, playing, play } = startMatch({
+			map: wideBases,
+			bots: idleBots,
+		});
+		play(180_000, playing(host));
+		red.control(input({ buy: "boots" }));
+		play(500, playing(host));
+		const before = heroOf(host, RED.knight);
+		expect(before.gear.boots).toBe(1);
+
+		host.suspend();
+		clock.advance(1000);
+		const back = reopen();
+		clock.advance(1);
+		expect(heroOf(back, RED.knight)).toEqual(before);
+	});
+
+	it("waits a moment for the others, but not for one who stays away", () => {
+		const { clock, host, red, blue, reopen, play } = startMatch();
+		host.suspend();
+		blue.leave();
+		clock.advance(1000);
+		const back = reopen();
+		clock.advance(1);
+		const both = [back, red].map((session) => ({ session, does: input() }));
+		const step = stepOf(back);
+
+		play(roomTimeouts.playersBackWithin - 500, both);
+		for (const session of [back, red]) {
+			expect(pauseOf(session)).toBe("players-away");
+		}
+		expect(stepOf(back)).toBe(step);
+
+		play(1500, both);
+		for (const session of [back, red]) {
+			expect(pauseOf(session)).toBeNull();
+			expect(botsOf(session)).toContain(BLUE.archer);
+		}
+		expect(stepOf(back)).toBeGreaterThan(step);
+	});
+
+	it("finds Guests who were back first", () => {
+		const { clock, host, red, blue, reopen, playing, play } = startMatch();
+		host.suspend();
+		// Both have dialled in vain for a while.
+		clock.advance(20_000);
+		expect(pauseOf(red)).toBe("host-away");
+
+		const back = reopen();
+		play(4000, playing(back));
+		for (const session of [back, red, blue]) {
+			expect(pauseOf(session)).toBeNull();
+		}
+		expect(botsOf(back)).toEqual([2, 4, 5]);
+	});
+
+	it("is not in time after 30 s, and can't open the Room again later", () => {
+		const { clock, host, red, reopen } = startMatch();
+		host.suspend();
+		clock.advance(roomTimeouts.hostBackWithin - 100);
+		expect(pauseOf(red)).toBe("host-away");
+		clock.advance(200);
+		expect(problemOf(red)).toBe("host-lost");
+
+		for (let i = 0; i < 2; i++) {
+			const back = reopen();
+			clock.advance(1);
+			expect(problemOf(back)).toBe("over");
+		}
+	});
+
+	it("is not in time either if the server doesn't answer before that", () => {
+		const { clock, network, host, reopen } = startMatch();
+		host.suspend();
+		network.serverAnswers = false;
+		clock.advance(10_000);
+		const back = reopen();
+		clock.advance(roomTimeouts.hostBackWithin - 10_100);
+		expect(back.getState().phase).toBe("connecting");
+		clock.advance(200);
+		expect(problemOf(back)).toBe("over");
+	});
+
+	it("goes on alone as soon as the game is there", () => {
+		const { clock, host, play, reopen } = openKeptRoom();
+		host.host?.start();
+		play(2000, [{ session: host, does: input() }]);
+		host.suspend();
+		clock.advance(500);
+		const back = reopen();
+		play(2000, []);
+		expect(pauseOf(back)).toBe("players-away");
+		play(100, [{ session: back, does: input() }]);
+		expect(pauseOf(back)).toBeNull();
+	});
+
+	it("keeps a pause that they chose", () => {
+		const { clock, host, play, reopen } = openKeptRoom();
+		host.host?.start();
+		play(2000, [{ session: host, does: input() }]);
+		host.host?.setPaused(true);
+		host.suspend();
+		clock.advance(500);
+		const back = reopen();
+		play(10_000, [{ session: back, does: input() }]);
+		expect(pauseOf(back)).toBe("by-choice");
+		back.host?.setPaused(false);
+		expect(pauseOf(back)).toBeNull();
+	});
+
+	it("still has the results of a match that is over", () => {
+		const { clock, host, red, blue, reopen, playing, play } = startMatch();
+		clock.advance(balance.match.length * 1000);
+		const result = host.look()?.state.result;
+		expect(result).toBeTruthy();
+		host.suspend();
+		clock.advance(1000);
+		const back = reopen();
+		play(4000, playing(back));
+		for (const session of [back, red, blue]) {
+			expect(pauseOf(session)).toBeNull();
+			expect(session.look()?.state.result).toEqual(result);
+		}
+		back.host?.endMatch();
+		clock.advance(100);
+		expect(lobbyOf(red).players).toHaveLength(3);
+	});
+
+	it("keeps the lobby, its settings and the Seats", () => {
+		const { clock, host, join, reopen } = openKeptRoom();
+		const { session: near } = join(10, { token: "near", name: "Nia" });
+		const { session: far } = join(40, { token: "far" });
+		near.sit(RED.mage);
+		host.sit(BLUE.archer);
+		clock.advance(100);
+		host.host?.setTeamSize(2);
+		host.host?.setDifficulty("easy");
+		clock.advance(100);
+		const before = lobbyOf(far);
+
+		host.suspend();
+		clock.advance(1000);
+		expect(near.getState().phase).toBe("reconnecting");
+		const back = reopen();
+		clock.advance(1);
+		// They are only expected yet, but nobody else gets their Seats.
+		expect(playersOf(back)).toHaveLength(3);
+		join(0, { token: "new" });
+		clock.advance(3000);
+
+		for (const session of [back, near, far]) {
+			const { players, settings } = lobbyOf(session);
+			expect(settings).toEqual(before.settings);
+			expect(players).toEqual(expect.arrayContaining([...before.players]));
+			expect(players).toHaveLength(4);
+		}
+		expect(lobbyOf(near).playerId).toBe(1);
+	});
+
+	it("frees the Seat of someone who doesn't come back to the lobby", () => {
+		const { clock, host, join, reopen } = openKeptRoom();
+		const { session: guest } = join();
+		host.suspend();
+		guest.leave();
+		const back = reopen();
+		clock.advance(roomTimeouts.hostBackWithin - 1000);
+		expect(playersOf(back)).toHaveLength(2);
+		clock.advance(2000);
+		expect(playersOf(back)).toEqual(["blue knight"]);
+	});
+
+	it("can remove someone who is only expected back", () => {
+		const { clock, host, join, reopen } = openKeptRoom();
+		const { session: guest } = join(0, { token: "guest" });
+		host.suspend();
+		clock.advance(100);
+		const back = reopen();
+		clock.advance(1);
+		back.host?.remove(1);
+		expect(playersOf(back)).toEqual(["blue knight"]);
+		clock.advance(3000);
+		expect(problemOf(guest)).toBe("removed");
+	});
+
+	it("can open a Room again that nobody else was in, at any time", () => {
+		const { clock, host, reopen } = openKeptRoom();
+		host.sit(RED.mage);
+		host.suspend();
+		clock.advance(600_000);
+		const back = reopen();
+		clock.advance(1);
+		expect(playersOf(back)).toEqual(["red mage"]);
+	});
+
+	it("starts over if the game has changed since", () => {
+		const { clock, host, red, reopen } = startMatch();
+		host.suspend();
+		clock.advance(100);
+		const back = reopen({ version: 999 });
+		clock.advance(3000);
+		expect(playersOf(back)).toEqual(["blue knight"]);
+		expect(problemOf(red)).toBe("version");
+	});
+});
+
+describe("a Host without a network", () => {
+	const startMatch = (guests = 1) => {
+		const room = openKeptRoom({ bots: walkingBots });
+		const sessions = Array.from({ length: guests }, () => room.join(20).session);
+		room.host.host?.start();
+		const everyone = [room.host, ...sessions];
+		const playing = everyone.map((session) => ({ session, does: input() }));
+		room.play(5000, playing);
+		return { ...room, guests: sessions, everyone, playing };
+	};
+
+	it("pauses the match for everyone, and goes on 10 s later", () => {
+		for (const isLost of [false, true]) {
+			const { network, host, everyone, playing, play } = startMatch(2);
+			network.plugHost(false);
+			play(4000, playing);
+			for (const session of everyone) {
+				expect(pauseOf(session)).toBe("host-away");
+			}
+			const step = stepOf(host);
+			// The connections may survive that or not.
+			if (isLost) network.loseConnections();
+			play(6000, playing);
+			expect(stepOf(host)).toBe(step);
+
+			network.plugHost(true);
+			play(6000, playing);
+			for (const session of everyone) {
+				expect(pauseOf(session)).toBeNull();
+				expect(stepOf(session)).toBeGreaterThan(step + 15);
+				expect(playersOf(session)).toHaveLength(3);
+				expect(botsOf(session)).toHaveLength(3);
+			}
+		}
+	});
+
+	it("ends the Room for everyone if that takes 40 s", () => {
+		const { network, host, guests, playing, play, reopen, clock } = startMatch();
+		network.plugHost(false);
+		play(40_000, playing);
+		expect(problemOf(host)).toBe("over");
+		for (const guest of guests) expect(problemOf(guest)).toBe("host-lost");
+
+		network.plugHost(true);
+		const back = reopen();
+		clock.advance(1);
+		expect(problemOf(back)).toBe("over");
+	});
+
+	it("plays on if nobody else is there", () => {
+		const { clock, network, host, play, playing, guests } = startMatch();
+		for (const guest of guests) guest.leave();
+		clock.advance(100);
+		network.plugHost(false);
+		play(60_000, playing.slice(0, 1));
+		expect(pauseOf(host)).toBeNull();
+		expect(stepOf(host)).toBeGreaterThan(1800);
+	});
+
+	it("isn't what a Guest without one looks like", () => {
+		const { host, join, play } = openRoom({ bots: walkingBots });
+		const { session, line } = join(20);
+		host.host?.start();
+		const both = [host, session].map((each) => ({
+			session: each,
+			does: input(),
+		}));
+		play(1000, both);
+		// Nothing of what either says gets through any more.
+		line.delay = () => 1_000_000;
+		play(10_000, both, () => expect(pauseOf(host)).toBeNull());
+		expect(botsOf(host)).toContain(RED.knight);
+		expect(stepOf(host)).toBeGreaterThan(300);
+	});
+
+	it("isn't what a Guest in a hidden tab looks like", () => {
+		const { network, host, play, playing } = startMatch();
+		network.loseServer();
+		network.serverAnswers = false;
+		// A hidden tab sends no input, but still says that it is there.
+		play(60_000, playing.slice(0, 1));
+		expect(pauseOf(host)).toBeNull();
+		expect(botsOf(host)).toContain(RED.knight);
+	});
+});
+
+describe("a Guest who loses the Host", () => {
+	it("goes on as before if they are heard again", () => {
+		const { host, join, play } = openRoom();
+		const { session, line } = join(20);
+		host.host?.start();
+		const both = [host, session].map((each) => ({
+			session: each,
+			does: input(),
+		}));
+		play(1000, both);
+		// Longer than the Host pings, and longer than anyone waits.
+		line.delay = () => 4500;
+		play(4000, both);
+		expect(pauseOf(session)).toBe("host-away");
+		line.delay = () => 20;
+		play(2000, both);
+		expect(pauseOf(session)).toBeNull();
+		expect(playersOf(host)).toEqual(["blue knight", "red knight"]);
+		expect(stepOf(host) - stepOf(session)).toBeLessThan(6);
+	});
+
+	it("tries again if a dial gets no answer", () => {
+		const { clock, network, host, join, reopen } = openKeptRoom();
+		const { session } = join();
+		host.suspend();
+		network.ignoresDials = true;
+		clock.advance(roomTimeouts.redialEvery + 500);
+		network.ignoresDials = false;
+		reopen();
+		clock.advance(roomTimeouts.redialGiveUpAfter + roomTimeouts.redialEvery);
+		expect(session.getState().phase).toBe("lobby");
+	});
+
+	it("hears it at once if they left on purpose, also while choosing", () => {
+		const { clock, host, join, lastSave, reopen } = openKeptRoom();
+		const { session: guest } = join();
+		host.host?.start();
+		const { session: late } = join();
+		expect(late.getState().phase).toBe("choosing");
+
+		host.leave();
+		clock.advance(1);
+		expect(problemOf(guest)).toBe("ended");
+		expect(problemOf(late)).toBe("ended");
+		expect(lastSave()?.room).toBe("ended");
+		const back = reopen();
+		clock.advance(1);
+		expect(problemOf(back)).toBe("over");
+
+		// Closing the page after that changes nothing.
+		host.suspend();
+		expect(lastSave()?.room).toBe("ended");
 	});
 });
 

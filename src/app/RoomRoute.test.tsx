@@ -47,7 +47,7 @@ const matchFor = (
 	playerId,
 	match: 1,
 	bots: [1, 2, 4, 5],
-	isPaused: false,
+	pause: null,
 	...changes,
 });
 
@@ -55,6 +55,7 @@ const matchFor = (
 const renderRoom = async (isHost: boolean) => {
 	const store = createRoomStore();
 	const leave = vi.fn();
+	const suspend = vi.fn();
 	const host = {
 		setTeamSize: vi.fn(),
 		setDifficulty: vi.fn(),
@@ -75,6 +76,7 @@ const renderRoom = async (isHost: boolean) => {
 		rename,
 		host: isHost ? host : null,
 		leave,
+		suspend,
 	};
 	const openRoom = vi.fn<OpenRoom>(async () => session);
 	const closeGame = vi.fn();
@@ -92,6 +94,7 @@ const renderRoom = async (isHost: boolean) => {
 		sit,
 		rename,
 		leave,
+		suspend,
 		openRoom,
 		openGame,
 		closeGame,
@@ -351,12 +354,37 @@ describe("a match in a Room", () => {
 		expect(leave).toHaveBeenCalledOnce();
 	});
 
-	it("leaves when the page is closed, and comes back with it", async () => {
-		const { set, leave, openRoom } = await renderRoom(false);
-		await set(lobby(1));
+	it("doesn't end a Room that was still loading", async () => {
+		const leave = vi.fn();
+		const suspend = vi.fn();
+		let open = (_: RoomSession) => {};
+		const openRoom: OpenRoom = () =>
+			new Promise((resolve) => {
+				open = resolve;
+			});
+		const { unmount } = render(
+			<RouterProvider
+				router={createMemoryRouter(
+					appRoutes({ loadOnlineGame: vi.fn(), openRoom }),
+					{ initialEntries: ["/room/teamquest-1"] },
+				)}
+			/>,
+		);
+		unmount();
+		const session: Partial<RoomSession> = { leave, suspend };
+		await act(async () => open(session as RoomSession));
+		expect(suspend).toHaveBeenCalledOnce();
+		expect(leave).not.toHaveBeenCalled();
+	});
+
+	it("goes to sleep when the page is closed, and comes back with it", async () => {
+		const { set, leave, suspend, openRoom } = await renderRoom(true);
+		await set(lobby(0));
 
 		fireEvent(window, new Event("pagehide"));
-		expect(leave).toHaveBeenCalledOnce();
+		// It could be a refresh, so the Room doesn't end yet.
+		expect(suspend).toHaveBeenCalledOnce();
+		expect(leave).not.toHaveBeenCalled();
 		expect(openRoom).toHaveBeenCalledOnce();
 
 		const shown = Object.assign(new Event("pageshow"), { persisted: true });
@@ -382,7 +410,7 @@ describe("pausing", () => {
 		pressEsc({ repeat: true });
 		expect(host.setPaused.mock.calls).toEqual([[true]]);
 
-		await set(matchFor(0, { ...alone, isPaused: true }));
+		await set(matchFor(0, { ...alone, pause: "by-choice" }));
 		expect(screen.getByRole("dialog", { name: "Paused" })).toBeVisible();
 		pressEsc();
 		fireEvent.click(button("Go on"));
@@ -390,6 +418,91 @@ describe("pausing", () => {
 
 		await set(matchFor(0, alone));
 		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+});
+
+describe("a Host who is gone", () => {
+	it("leaves the game of a Guest open, under a message", async () => {
+		const { set, openGame, closeGame } = await renderRoom(false);
+		await set(matchFor(1));
+		await set(matchFor(1, { pause: "host-away" }));
+		expect(screen.getByRole("alert")).toHaveTextContent(/^Host reconnecting…/);
+		await set(matchFor(1, { pause: "players-away" }));
+		expect(screen.getByRole("alert")).toHaveTextContent(/^Get ready…/);
+		await set(matchFor(1));
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(openGame).toHaveBeenCalledOnce();
+		expect(closeGame).not.toHaveBeenCalled();
+	});
+
+	it("is told that it is their own connection", async () => {
+		const { set } = await renderRoom(true);
+		await set(matchFor(0, { pause: "host-away" }));
+		expect(screen.getByRole("alert")).toHaveTextContent(
+			/^Reconnecting…You lost the connection/,
+		);
+		expect(screen.queryByRole("button")).toBeNull();
+	});
+
+	it("is waited for in the lobby, too", async () => {
+		const { set } = await renderRoom(false);
+		await set(lobby(1));
+		await set({ phase: "reconnecting" });
+		expect(screen.getByRole("heading")).toHaveTextContent("Host reconnecting…");
+	});
+});
+
+describe("a Host who leaves", () => {
+	const leaveLink = () => screen.getByRole("link", { name: "Leave" });
+	const click = (element: HTMLElement) =>
+		act(async () => {
+			fireEvent.click(element);
+		});
+	const question = () => screen.queryByRole("alertdialog");
+
+	it("is asked first, because that ends the Room for everyone", async () => {
+		const { set, host, leave, router } = await renderRoom(true);
+		await set(matchFor(0));
+		await click(leaveLink());
+		expect(question()).toHaveTextContent(/the Room ends for everyone/);
+		expect(question()).toHaveFocus();
+		expect(leave).not.toHaveBeenCalled();
+
+		await click(button("Stay"));
+		expect(question()).toBeNull();
+		await click(leaveLink());
+		fireEvent.keyDown(question() ?? window, { key: "Escape" });
+		expect(question()).toBeNull();
+		expect(host.setPaused).not.toHaveBeenCalled();
+		expect(leave).not.toHaveBeenCalled();
+
+		await click(leaveLink());
+		await click(button("End it for everyone"));
+		expect(leave).toHaveBeenCalledOnce();
+		expect(router.state.location.pathname).toBe("/");
+	});
+
+	it("is also asked with the browser's back button, and in the lobby", async () => {
+		const { set, leave, router } = await renderRoom(true);
+		await set(lobby(0, [HOST]));
+		await set(lobby(0));
+		await act(() => router.navigate("/"));
+		expect(question()).toBeInTheDocument();
+		await click(button("End it for everyone"));
+		expect(leave).toHaveBeenCalledOnce();
+	});
+
+	it("is asked about their match if they are alone, but not about a lobby", async () => {
+		const { set, leave } = await renderRoom(true);
+		await set(matchFor(0, { players: [HOST] }));
+		await click(leaveLink());
+		expect(question()).not.toHaveTextContent(/everyone/);
+		await click(button("Stay"));
+
+		await set(lobby(0, [HOST]));
+		await click(leaveLink());
+		expect(question()).toBeNull();
+		expect(leave).toHaveBeenCalledOnce();
 	});
 });
 
@@ -459,7 +572,9 @@ describe("a Room that is closed to the player", () => {
 		["full", "Room full", "Open a Room"],
 		["elsewhere", "Open in another tab", "Play here"],
 		["removed", "You were removed", "Open a Room"],
-		["host-lost", "The Host is gone", "Try again"],
+		["ended", "The Host left", "Open a Room"],
+		["host-lost", "Lost the Host", "Try again"],
+		["over", "This Room has ended", "Open a Room"],
 	])("says why and what to do: %s", async (problem, title, next) => {
 		const { set } = await renderRoom(false);
 		await set({ phase: "closed", problem });
