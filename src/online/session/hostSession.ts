@@ -119,7 +119,7 @@ export const createHostSession = ({
 	});
 	let settings: Settings = {
 		teamSize: 3,
-		difficulty: "normal",
+		difficulty: "medium",
 		botOrder: FIRST_BOT_ORDER,
 	};
 	const firstSeat = seatForNext([], settings.teamSize);

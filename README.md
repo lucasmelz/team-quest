@@ -8,7 +8,7 @@ It is an early prototype. **Play** opens a Room, where you set up the match:
 
 - **Friends:** send them the Room's link, or start alone. The Room lives in the browser of whoever opened it, the Host: if they close the tab, it is over for everyone.
 - **Teams and classes:** everyone picks a free Seat, a Knight, an Archer or a Mage for Blue or Red. You can all sit on the same team.
-- **Team size:** the Host picks 1v1, 2v2 or 3v3. Bots fill both teams up to it, on Easy or Normal. In 1v1 and 2v2, the Host can swap a bot's class for one that is left out.
+- **Team size:** the Host picks 1v1, 2v2 or 3v3. Bots fill both teams up to it, on Easy, Medium or Difficult, and start on Medium. In 1v1 and 2v2, the Host can swap a bot's class for one that is left out.
 - **Your name:** type it once, and your browser remembers it.
 
 The Host can start at any time, and can remove someone, whose browser then can't come back to that Room. After a match, everyone returns to the same lobby and can swap Seats and play again.

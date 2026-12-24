@@ -5,7 +5,7 @@ import { STATE_BYTES } from "../src/online/config.ts";
 import { encodeState } from "../src/online/session/stateCodec.ts";
 import { balance } from "../src/sim/balance.ts";
 import { type BotStep, createBotMatches } from "../src/sim/botMatch.ts";
-import { createBots } from "../src/sim/bots.ts";
+import { type Difficulty, createBots } from "../src/sim/bots.ts";
 import { middleOf, withBuildings } from "../src/sim/buildings.ts";
 import { groundBelow } from "../src/sim/combat.ts";
 import { hasEffect } from "../src/sim/effects.ts";
@@ -28,13 +28,15 @@ const matches = createBotMatches(map);
 const walls = withBuildings(map.grid, map.buildings);
 const { tileSize } = map.grid;
 
+const LEVELS = ["easy", "medium", "difficult"] as const;
+
 /** A whole match takes about half a second, but CI may be busy. */
 const TIMEOUT = 60_000;
 
 const seconds = (steps: number) => steps / STEPS_PER_SECOND;
 const distance = (from: Point, to: Point) =>
 	Math.hypot(to.x - from.x, to.y - from.y);
-const both = (level: "easy" | "normal") => ({ blue: level, red: level });
+const both = (level: Difficulty) => ({ blue: level, red: level });
 
 /** Measures how long each Hero does something without a break. */
 const longest = () => {
@@ -84,7 +86,7 @@ const illegalIn = ({ inputs, after }: BotStep) =>
 
 /** Plays a match and measures everything that the tests below look at. */
 const watch = (
-	level: "easy" | "normal",
+	level: Difficulty,
 	seed: number,
 	seats: readonly Seat[] = SEATS,
 ) => {
@@ -170,7 +172,7 @@ const watch = (
 	};
 };
 
-describe.each(["easy", "normal"] as const)("matches between six %s bots", (level) => {
+describe.each(LEVELS)("matches between six %s bots", (level) => {
 	const watched: ReturnType<typeof watch>[] = [];
 	beforeAll(() => {
 		watched.push(...[1, 2, 3, 4].map((seed) => watch(level, seed)));
@@ -231,11 +233,13 @@ describe.each(["easy", "normal"] as const)("matches between six %s bots", (level
 	});
 });
 
-describe.each<[TeamSize, "easy" | "normal"]>([
+describe.each<[TeamSize, Difficulty]>([
 	[1, "easy"],
-	[1, "normal"],
+	[1, "medium"],
+	[1, "difficult"],
 	[2, "easy"],
-	[2, "normal"],
+	[2, "medium"],
+	[2, "difficult"],
 ])("matches between teams of %i", (teamSize, level) => {
 	it(
 		`end legally between ${level} bots, whatever their classes`,
@@ -263,19 +267,22 @@ describe.each<[TeamSize, "easy" | "normal"]>([
 });
 
 describe("levels", () => {
-	it(
-		"make a Normal team beat an Easy one clearly more often than not",
-		() => {
-			const winners: (string | undefined)[] = [];
+	it.each([
+		["medium", "easy"],
+		["difficult", "medium"],
+	] as const)(
+		"make a team on %s beat one on %s clearly more often than not",
+		(better, worse) => {
+			const winners: string[] = [];
 			for (const seed of [1, 2, 3, 4]) {
-				for (const normal of ["blue", "red"] as const satisfies Team[]) {
-					const levels = { ...both("easy"), [normal]: "normal" as const };
+				for (const team of ["blue", "red"] as const) {
+					const levels = { ...both(worse), [team]: better };
 					const { result } = matches.play({ seed, levels });
-					winners.push(result?.winner === normal ? "normal" : "easy or nobody");
+					winners.push(result?.winner === team ? better : `${worse} or nobody`);
 				}
 			}
 
-			const wins = winners.filter((winner) => winner === "normal").length;
+			const wins = winners.filter((winner) => winner === better).length;
 			expect(winners).toHaveLength(8);
 			expect(wins).toBeGreaterThanOrEqual(7);
 		},
@@ -301,7 +308,7 @@ describe("ways", () => {
 		const rng = createRandom(1);
 		let state = start;
 		for (let step = 0; step < 90 * STEPS_PER_SECOND; step++) {
-			const input = bots.chooseInput(state, BOT, "normal", rng);
+			const input = bots.chooseInput(state, BOT, "difficult", rng);
 			// Always just after a wave.
 			state = { ...simulation.step({ ...state, step: 1 }, { [BOT]: input }).state };
 			state = { ...state, minions: [] };

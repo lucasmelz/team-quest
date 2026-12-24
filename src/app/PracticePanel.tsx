@@ -1,11 +1,9 @@
 import type { MouseEvent } from "react";
 import type { Difficulty } from "../sim/bots";
 import type { HeroClass } from "../sim/state";
-import { classNames, difficultyNames } from "./names";
+import { DIFFICULTIES, classNames, difficultyNames } from "./names";
 
 const CLASSES = ["knight", "archer", "mage"] as const;
-
-const DIFFICULTIES = ["easy", "normal"] as const;
 
 /** A clicked button would otherwise take the focus, and Space with it. */
 const keepFocus = (event: MouseEvent) => event.preventDefault();

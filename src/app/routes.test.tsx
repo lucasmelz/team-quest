@@ -122,9 +122,9 @@ describe("practice", () => {
 	it("changes the bots' level without reopening the game", async () => {
 		const { openGame, loadGame } = fakeGame();
 		renderApp("/practice", loadGame);
-		await screen.findByRole("button", { name: "Normal bots", pressed: true });
+		await screen.findByRole("button", { name: "Medium bots", pressed: true });
 		const getDifficulty = openGame.mock.calls[0]?.[1].getDifficulty;
-		expect(getDifficulty?.()).toBe("normal");
+		expect(getDifficulty?.()).toBe("medium");
 
 		fireEvent.click(screen.getByRole("button", { name: "Easy bots" }));
 		expect(getDifficulty?.()).toBe("easy");
