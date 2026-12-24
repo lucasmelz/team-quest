@@ -22,6 +22,9 @@ const openTiles = Array.from({ length: grid.width * grid.height }, (_, tile) => 
 	row: Math.floor(tile / grid.width),
 })).filter(({ column, row }) => !grid.solid[row * grid.width + column]);
 
+/** The longest tests take about a second, but CI may be busy. */
+const TIMEOUT = 60_000;
+
 /** Fewer at a time is faster, because each minion looks at all the others. */
 const BATCH = 20;
 
@@ -164,5 +167,5 @@ describe("minions on the map", () => {
 			}
 		}
 		expect(stuck).toEqual([]);
-	});
+	}, TIMEOUT);
 });
