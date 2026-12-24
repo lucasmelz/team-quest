@@ -4,6 +4,7 @@ import { allBuildingArt } from "../buildings/buildingArt";
 import { characterSheets } from "../characters/animations";
 import { minionSheets } from "../minions/minionSheets";
 import { MATCH_SCENE } from "./MatchScene";
+import { IMAGE_FILES, MAP_FILE } from "./matchFiles";
 
 /** Loads the art and shows how far along it is. */
 export class Preloader extends Scene {
@@ -33,9 +34,10 @@ export class Preloader extends Scene {
 				for (const { name, image } of map.tilesets) this.load.image(name, image);
 			},
 		);
-		this.load.tilemapTiledJSON("map", "lane-map.json");
-		this.load.image("arrow-projectile", "lpc/arrow/arrow-facing-right.png");
-		this.load.image("bolt-projectile", "magic-bolt.png");
+		this.load.tilemapTiledJSON("map", MAP_FILE);
+		for (const [key, file] of Object.entries(IMAGE_FILES)) {
+			this.load.image(key, file);
+		}
 		for (const { key } of allBuildingArt) this.load.image(key, `${key}.png`);
 		for (const { key, frameSize } of characterSheets) {
 			this.load.spritesheet(key, `${key}.png`, {

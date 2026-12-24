@@ -6,7 +6,8 @@ body {
 }
 
 a:focus-visible,
-button:focus-visible {
+button:focus-visible,
+summary:focus-visible {
 	outline: 3px solid #fff;
 	outline-offset: 3px;
 }
@@ -35,6 +36,71 @@ button:focus-visible {
 
 .screen a:not(.button) {
 	color: inherit;
+}
+
+.credits {
+	min-height: 100vh;
+	box-sizing: border-box;
+	padding: 1.5rem max(1rem, 50vw - 24rem) 3rem;
+	background-color: #1f3d2b;
+	line-height: 1.5;
+	/* Paths of files are long. */
+	overflow-wrap: anywhere;
+}
+
+.credits a {
+	color: #fcd34d;
+}
+
+.credits h2 {
+	margin: 2.5rem 0 0;
+}
+
+.credits article {
+	padding: 1rem 0;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.credits h3 {
+	margin: 0 0 0.5rem;
+}
+
+.credits dl {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: 0.25rem 1rem;
+	margin: 0 0 0.5rem;
+}
+
+.credits dt {
+	font-weight: bold;
+}
+
+.credits dd {
+	margin: 0;
+}
+
+.credits dd ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 1.25rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.credits summary {
+	width: fit-content;
+	cursor: pointer;
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 
 .button {

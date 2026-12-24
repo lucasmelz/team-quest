@@ -43,7 +43,7 @@ describe("listSiteFiles", () => {
 		const files = listSiteFiles(join(root, "public"));
 
 		expect(files).toContain("favicon.png");
-		expect(files).toContain("assets/logo.png");
+		expect(files).toContain("assets/bg.png");
 	});
 });
 
