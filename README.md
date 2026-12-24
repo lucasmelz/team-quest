@@ -53,13 +53,13 @@ npm run sounds      # make the sound files again
 
 Every pull request runs the type check, the tests, the build and its check in CI. Every push to `main` runs them too, then deploys to GitHub Pages if they all pass. To deploy `main` again by hand, run the CI workflow from the Actions tab.
 
-- `src/app/`: the screens around the game, in React. Each has a hash URL: `#/` is the start menu, and `#/room/:id` is a Room. The dev server also has `#/practice`, a match against bots without a Room, where you can change your class while you play. `#/practice?time=11:50` starts it at 11:50, to try out the end without the wait, and `#/practice?gold=5000` gives you gold to try out gear.
+- `src/app/`: the screens around the game, in React. Each has a hash URL: `#/` is the start menu, `#/room/:id` is a Room, and `#/credits` says who made the art and the sounds. The dev server also has `#/practice`, a match against bots without a Room, where you can change your class while you play. `#/practice?time=11:50` starts it at 11:50, to try out the end without the wait, and `#/practice?gold=5000` gives you gold to try out gear.
 - `src/sim/`: the rules, in plain TypeScript. `step(state, inputs)` moves a match on by 1/30 s and returns the new state and what happened. State is plain JSON data, and the same seed and inputs always give the same match. It imports nothing from outside its folder, and a test checks that. Every number to tune is in `balance.ts`.
 - `src/sim/bots.ts`: how the computer plays a Hero. `chooseInput(state, seat, difficulty, rng)` returns the same kind of input as the keyboard and mouse do, and remembers nothing between steps. `createBotMatches(map).play({ seed, levels })` in `botMatch.ts` plays a whole match between six bots without graphics, in about half a second. Add `seats` for smaller teams.
 - `src/sim/seats.ts`: the six Seats, and how bots fill the teams. A Hero has the id of its Seat.
 - `src/game/`: what draws the match, in Phaser 3.90. It turns the keyboard and mouse into inputs and draws the state, blended between steps, but holds no rules. It is only downloaded once a game opens.
 - `src/online/`: Rooms. See [Playing online](#playing-online).
-- `public/`: art and other files served as they are. Refer to them by relative path (`assets/logo.png`), never from the domain root (`/assets/logo.png`), so the site works from any folder.
+- `public/`: art and other files served as they are. Refer to them by relative path (`assets/bg.png`), never from the domain root (`/assets/bg.png`), so the site works from any folder. Every file needs an entry in a `CREDITS.csv`, see [Art](#art).
 
 Tests run in two Vitest projects. `*.test.ts` files belong to `sim` and run in Node, without a DOM. `*.test.tsx` files belong to `ui` and run in happy-dom with Testing Library.
 
@@ -91,23 +91,35 @@ The map is `public/assets/lane-map.json`. Open and edit it in [Tiled](https://ww
 - **`Collision`** is hidden. Any tile on it is a wall, whatever is drawn there, so change it along with the trees.
 - **`Bases`, `Spawns`, `Buildings` and `Lane`** hold objects. The name is the team, `blue` or `red`, and the class says what it is: `base`, `spawn`, `tower` or `core`. The one `lane` line runs from the Blue Core to the Red one. Minions walk along it, so keep walls and buildings at least 100 px away from it (`laneWidth` in `balance.ts`). The ground under a `tower` or `core` is a wall in the game, without a tile on `Collision`, and stays one when the building has fallen. A spawn point is the middle of a Hero's sprite, so the feet are 32 px below it.
 
-The right half mirrors the left, with every tile flipped (X in Tiled). `npm test` reads the same file and fails if the halves differ, a side path is closed, a gap is too narrow for a Hero, a minion could get stuck, or walking from base to base takes much more or less than 20 s. Keep tilesets embedded in the map, with their images in `public/assets/`.
+The right half mirrors the left, with every tile flipped (X in Tiled). `npm test` reads the same file and fails if the halves differ, a side path is closed, a gap is too narrow for a Hero, a minion could get stuck, or walking from base to base takes much more or less than 20 s. Keep tilesets embedded in the map, with their images in `public/assets/` and [their authors](#art) in a `CREDITS.csv`. The game loads the image of every tileset in the map, so remove those that no tile uses.
 
 Everyone sees 960×540 px of the map, scaled to fit the window, with black bars if its shape differs.
 
 ## Art
 
-Characters are drawn in layers, one for each piece of gear, and a cape in the colour of their team. `src/game/characters/gear.ts` says what each class wears at each tier. No item is blue or red, because those are the teams' colours. To add one, put its sheets in `public/assets/lpc/<layer>/<item>/`, its name in `gear.ts` and its authors in `public/assets/lpc/CREDITS-gear.txt`. Frames of another size than 64 px go in `animations.ts` next to it. A test checks that every sheet is there and has the right size.
+Characters are drawn in layers, one for each piece of gear, and a cape in the colour of their team. `src/game/characters/gear.ts` says what each class wears at each tier. No item is blue or red, because those are the teams' colours. To add one, put its sheets in `public/assets/lpc/<layer>/<item>/`, its name in `gear.ts` and [their authors](#credits) in `public/assets/lpc/CREDITS.csv`. Frames of another size than 64 px go in `animations.ts` next to it. A test checks that every sheet is there and has the right size.
 
 What a character holds has a second image in `weapon-behind/`, for the part that is behind the body.
 
 A robe is cut in two at the belt, with the lower part in `legs/`, so that a Mage can walk while casting.
 
-Minions have one sheet for each team in `public/assets/lpc/minion/`. They are the slime and the eyeball from `public/assets/LPC Base Assets/`, with only the colours changed.
+Minions have one sheet for each team in `public/assets/lpc/minion/`. They are the slime and the eyeball from the LPC Base Assets, with only the colours changed.
 
-Towers and Cores have one image for each team in `public/assets/lpc/building/`, and another one for their ruins. They are put together from the castle tiles in `public/assets/LPC Base Assets/`.
+Towers and Cores have one image for each team in `public/assets/lpc/building/`, and another one for their ruins. They are put together from the castle tiles of the LPC Base Assets.
 
-The characters and tiles come from the [Liberated Pixel Cup](https://lpc.opengameart.org/) collections.
+The characters and tiles come from the [Liberated Pixel Cup](https://lpc.opengameart.org/) collections. Art that the game doesn't use yet, such as the rest of the LPC Base Assets, is in [`art-library/`](art-library/README.md) and doesn't get into the build.
+
+### Credits
+
+Only files that the game uses belong in `public/`, and each has a row in the `CREDITS.csv` of its folder or of one around it. `#/credits` shows them all. A new `CREDITS.csv` anywhere in `public/assets/` is found without a change to the code. To add a file:
+
+1. Find out who made it, and under which licences. The [LPC generator](https://github.com/liberatedpixelcup/Universal-LPC-Spritesheet-Character-Generator) has a `CREDITS.csv` with the same columns to copy from. If you can't find out, don't use the file.
+2. Add a row: `"filename","notes","authors","licenses","urls"`. The filename is relative to the CSV, and commas separate several authors, licences or links. The notes say where the file comes from and what you changed, which most of the licences ask for.
+3. Load it through one of the lists that the game loads from: `gear.ts` and `animations.ts` for characters, the tilesets of the map, `src/game/scenes/matchFiles.ts` for single images, or `src/game/sound/sounds.ts` for [sounds](#sound).
+
+If a pack has its own credits or licence text that has to stay with it, keep that next to the files, and name it in `urls` too. A licence that is new to the game needs a link in `src/app/credits/credits.ts`.
+
+`npm test` fails if a file has no row, a row has no file, or the game doesn't use a file.
 
 ## Sound
 

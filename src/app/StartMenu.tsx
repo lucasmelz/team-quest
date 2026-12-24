@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { hostNewRoom } from "../online/hostedRoom";
 import { MuteButton } from "./MuteButton";
 
@@ -17,6 +17,7 @@ export const StartMenu = () => {
 			</button>
 			<p>Play with up to five friends, with bots, or with both.</p>
 			<MuteButton />
+			<Link to="/credits">Credits</Link>
 		</main>
 	);
 };
