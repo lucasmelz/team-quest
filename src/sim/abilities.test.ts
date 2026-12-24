@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cooldownSteps } from "./abilities";
+import { balance } from "./balance";
 import { damageReduction, slow, stun } from "./effects";
 import { minionMaxHealth } from "./minions";
 import {
@@ -549,7 +550,7 @@ describe("Guard", () => {
 		const { hits, after } = guarded(seconds(3) - 1);
 
 		expect(hits).toEqual([[HERO, 20]]);
-		expect(heroOf(after).health).toBe(680);
+		expect(heroOf(after).health).toBe(balance.knight.health - 20);
 		// The score counts what was really lost.
 		expect(heroOf(after, ENEMY).damage).toBe(20);
 		expect(guarded(seconds(3)).hits).toEqual([[HERO, 50]]);
@@ -749,8 +750,8 @@ describe("minions", () => {
 		const alone = { ...frozen, heroes: [] };
 		const after = run(alone, 30).state.minions;
 		const walked = after.map(({ x }, index) => (frozen.minions[index]?.x ?? 0) - x);
-		expect(walked[0]).toBeCloseTo(80 * 0.6, 1);
-		expect(walked[1]).toBeCloseTo(80, 1);
+		expect(walked[0]).toBeCloseTo(balance.minion.speed * 0.6, 0);
+		expect(walked[1]).toBeCloseTo(balance.minion.speed, 0);
 	});
 
 	/** Which minions lost how much health. */

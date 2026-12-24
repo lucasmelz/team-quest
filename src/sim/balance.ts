@@ -27,7 +27,7 @@ export const balance = {
 		target: { left: -16, right: 16, top: -20, bottom: 30 },
 	},
 	knight: {
-		health: 700,
+		health: 650,
 		damage: 60,
 		/** From the start of one attack to the next. */
 		attackTime: 0.8,
@@ -66,7 +66,7 @@ export const balance = {
 	},
 	gold: {
 		/** Everyone gets this, even the dead. */
-		perSecond: 1.5,
+		perSecond: 2,
 		/** For an enemy minion, to every Hero within reach, whoever killed it. */
 		minion: 20,
 		/** For an enemy Hero, to the Hero who killed it. */
@@ -102,9 +102,9 @@ export const balance = {
 	},
 	wave: {
 		/** From one wave to the next. The first comes as the match starts. */
-		interval: 25,
+		interval: 35,
 		/** How many of each kind a team gets. */
-		melee: 3,
+		melee: 5,
 		ranged: 1,
 		/** The most minions that a team can have alive. */
 		limit: 20,
@@ -112,7 +112,7 @@ export const balance = {
 		spacing: 40,
 	},
 	minion: {
-		speed: 80,
+		speed: 120,
 		/** How often new minions get stronger than the last, and how much. */
 		growth: { factor: 1.2, every: 180 },
 		/** How far away a minion notices an enemy. */
@@ -130,7 +130,7 @@ export const balance = {
 		target: { left: -12, right: 12, top: -8, bottom: 28 },
 		melee: {
 			health: 250,
-			damage: 15,
+			damage: 25,
 			attackTime: 1,
 			/** Between the two positions, so that the bodies just touch. */
 			range: 36,
@@ -155,14 +155,14 @@ export const balance = {
 		depth: 12,
 	},
 	tower: {
-		health: 4000,
-		damage: 100,
+		health: 2000,
+		damage: 50,
 		attackTime: 1,
 		/** From the middle of the Tower to the enemy's position. */
 		range: 400,
 	},
 	core: {
-		health: 5000,
+		health: 1500,
 	},
 	/** How the computer plays a Hero. It has the same rules as a player. */
 	bot: {

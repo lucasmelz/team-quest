@@ -564,9 +564,9 @@ describe("death", () => {
 		]);
 	});
 
-	it("takes 12 swings, 9 arrows or 9 bolts for a healthy Hero of the same class", () => {
+	it("takes 11 swings, 9 arrows or 9 bolts for a healthy Hero of the same class", () => {
 		for (const [attacker, target, hits] of [
-			["knight", "knight", 12],
+			["knight", "knight", 11],
 			["archer", "archer", 9],
 			["mage", "mage", 9],
 		] as const) {
@@ -595,7 +595,7 @@ describe("death", () => {
 		expect(new Set(events.map(({ type }) => type))).toEqual(
 			new Set(["attack-started"]),
 		);
-		expect(heroOf(later).health).toBe(700);
+		expect(heroOf(later).health).toBe(balance.knight.health);
 	});
 
 	it("can come to both Heroes at once", () => {
@@ -627,7 +627,7 @@ describe("death", () => {
 			expect(heroOf(back, ENEMY)).toMatchObject({
 				// The second place, for the second Hero of the team.
 				...teams.red.spawns[1],
-				health: 700,
+				health: balance.knight.health,
 				death: null,
 			});
 		}

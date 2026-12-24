@@ -8,8 +8,11 @@ export type Move = Pick<HeroInput, "moveX" | "moveY">;
 
 export const STAND: Move = { moveX: 0, moveY: 0 };
 
+const { prices, boots } = balance.gear;
+/** With the best boots. */
+const FASTEST = balance.hero.speed * (1 + boots.speed * prices.length);
 /** Half a step. Closer than this, a Hero would only walk past and back. */
-const CLOSE = balance.hero.speed / STEPS_PER_SECOND / 2 + 0.01;
+const CLOSE = FASTEST / STEPS_PER_SECOND / 2 + 0.01;
 
 /** How many ways to moving goals to keep. Each is about 30 KB. */
 const MOST_KNOWN = 300;

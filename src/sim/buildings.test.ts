@@ -150,19 +150,19 @@ describe("buildings", () => {
 		expect(
 			state.buildings.map(({ team, kind, health }) => [team, kind, health]),
 		).toEqual([
-			["blue", "tower", 4000],
-			["blue", "core", 5000],
-			["red", "tower", 4000],
-			["red", "core", 5000],
+			["blue", "tower", balance.tower.health],
+			["blue", "core", balance.core.health],
+			["red", "tower", balance.tower.health],
+			["red", "core", balance.core.health],
 		]);
 		const { minions } = run(state, 1).state;
 		const ids = [...state.heroes, ...state.buildings, ...minions].map(({ id }) => id);
-		expect(minions).toHaveLength(8);
+		expect(minions).toHaveLength(2 * (balance.wave.melee + balance.wave.ranged));
 		expect(new Set(ids).size).toBe(ids.length);
 	});
 
 	it.each([
-		["standing", 4000],
+		["standing", balance.tower.health],
 		["fallen", 0],
 	])("block the way of Heroes, %s", (_, health) => {
 		// Blue's own Tower, so that it doesn't attack.
@@ -209,7 +209,7 @@ describe("buildings", () => {
 				attackerId: BLUE,
 				damage,
 			});
-			expect(buildingOf(after, "red", "tower").health).toBe(4000 - damage);
+			expect(buildingOf(after, "red", "tower").health).toBe(balance.tower.health - damage);
 		}
 	});
 
@@ -220,15 +220,15 @@ describe("buildings", () => {
 		const aim = Math.atan2(400 - place.y, 1460 - place.x);
 
 		const { state: after } = run(state, 10, { [BLUE]: attack(aim) });
-		expect(buildingOf(after, "red", "tower").health).toBe(3940);
+		expect(buildingOf(after, "red", "tower").health).toBe(balance.tower.health - 60);
 		const { state: missed } = run(state, 10, { [BLUE]: attack(aim + Math.PI) });
-		expect(buildingOf(missed, "red", "tower").health).toBe(4000);
+		expect(buildingOf(missed, "red", "tower").health).toBe(balance.tower.health);
 	});
 
 	it("are attacked by minions, who come close when melee", () => {
 		for (const [kind, damage] of [
-			["melee", 15],
-			["ranged", 20],
+			["melee", balance.minion.melee.damage],
+			["ranged", balance.minion.ranged.damage],
 		] as const) {
 			const walking = minion(50, { x: 1200, y: LANE_Y }, { kind, health: 9000 });
 			const { state, events } = run(match([], { minions: [walking] }), seconds(6));
@@ -268,20 +268,20 @@ describe("buildings", () => {
 			target: null,
 		});
 		// It shot once, before it fell.
-		expect(heroOf(after, BLUE).health).toBe(600);
+		expect(heroOf(after, BLUE).health).toBe(balance.knight.health - balance.tower.damage);
 		expect(after.result).toBeNull();
 	});
 });
 
 describe("a Tower", () => {
-	it("takes 100 health a second from an enemy within 400 px", () => {
+	it("takes 50 health a second from an enemy within 400 px", () => {
 		const hits = (distance: number) =>
 			run(match([hero(BLUE, "blue", near(distance))]), seconds(3)).events.filter(
 				({ type }) => type === "hero-hit",
 			);
 
 		expect(hits(400)).toHaveLength(3);
-		expect(hits(400)[0]).toMatchObject({ heroId: BLUE, damage: 100 });
+		expect(hits(400)[0]).toMatchObject({ heroId: BLUE, damage: 50 });
 		expect(hits(401)).toEqual([]);
 	});
 
@@ -312,7 +312,7 @@ describe("a Tower", () => {
 
 		expect(towerTarget(after)).toEqual({ id: 51, provoked: false });
 		expect(events).toMatchObject([
-			{ type: "minion-hit", minionId: 51, damage: 100 },
+			{ type: "minion-hit", minionId: 51, damage: balance.tower.damage },
 		]);
 	});
 
@@ -336,7 +336,7 @@ describe("a Tower", () => {
 
 	it("takes the next target when one dies, without attacking faster", () => {
 		const state = match([], {
-			minions: [minion(50, near(150), { health: 100 }), minion(51, near(300))],
+			minions: [minion(50, near(150), { health: balance.tower.damage }), minion(51, near(300))],
 		});
 		const { events } = run(state, TOWER_ATTACK_STEPS);
 		const hits = events.filter(({ type }) => type === "minion-hit");
@@ -379,7 +379,7 @@ describe("a Tower", () => {
 				type: "hero-hit",
 				heroId: BLUE,
 				attackerId: id,
-				damage: 100,
+				damage: balance.tower.damage,
 			});
 		});
 
@@ -445,7 +445,7 @@ describe("a Core", () => {
 		const { state: after, events } = run(state, seconds(2), { [BLUE]: attack() });
 
 		expect(events.map(({ type }) => type)).not.toContain("building-hit");
-		expect(buildingOf(after, "red", "core").health).toBe(5000);
+		expect(buildingOf(after, "red", "core").health).toBe(balance.core.health);
 		expect(heroOf(after, BLUE).damage).toBe(0);
 	});
 
@@ -455,7 +455,7 @@ describe("a Core", () => {
 				health: { [team]: { tower: 0 } },
 			});
 			const { state: after } = run(state, 10, { [BLUE]: attack() });
-			return 5000 - buildingOf(after, "red", "core").health;
+			return balance.core.health - buildingOf(after, "red", "core").health;
 		};
 
 		expect(damaged("red")).toBe(60);
@@ -471,7 +471,7 @@ describe("a Core", () => {
 			return events.filter(({ type }) => type === "building-hit").length;
 		};
 
-		expect(hits(4000)).toBe(0);
+		expect(hits(balance.tower.health)).toBe(0);
 		expect(hits(0)).toBeGreaterThan(0);
 	});
 });
@@ -494,7 +494,7 @@ describe("Heroes' scores", () => {
 
 		// They last beyond a respawn.
 		const { state: later } = run(after, seconds(6));
-		expect(heroOf(later, RED)).toMatchObject({ health: 700, deaths: 1 });
+		expect(heroOf(later, RED)).toMatchObject({ health: balance.knight.health, deaths: 1 });
 	});
 
 	it("give nobody a kill when a Tower or minion kills", () => {
