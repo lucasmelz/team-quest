@@ -1,31 +1,38 @@
 import type { MatchEvent } from "../../sim/state";
-import type { Player } from "./room";
+import type { Player, Settings } from "./room";
 
 /**
  * Raise this whenever a message, the state or an input changes, or the rules in
  * a way that shows. People with different numbers can't play together.
  */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
-/**
- * From a Guest, over the events channel. Never change this message, so that
- * every version understands it.
- */
-export type GuestMessage = { type: "hello"; version: number };
+/** From a Guest, over the events channel. */
+export type GuestMessage =
+	/**
+	 * The first one. Other versions have to understand it too, so never change
+	 * its type or its version. `token` tells the Host that it is the same browser
+	 * as before.
+	 */
+	| { type: "hello"; version: number; name: string; token: string }
+	/** Asks for another Seat. */
+	| { type: "sit"; seat: number }
+	| { type: "rename"; name: string };
 
 /** From the Host, over the events channel. */
 export type HostMessage =
 	/**
-	 * Instead of letting the Guest in. The connection closes next. Never change
-	 * this one either.
+	 * Instead of letting the Guest in, or to send them away. The connection closes
+	 * next. Other versions have to understand this one too.
 	 */
-	| { type: "refused"; reason: "version" | "full" | "started" }
+	| { type: "refused"; reason: "version" | "full" | "started" | "removed" }
 	/** Everything about the Room, after every change. */
 	| {
 			type: "room";
-			/** The Guest's own place. */
+			/** The Guest's own id. */
 			playerId: number;
 			players: readonly Player[];
+			settings: Settings;
 			/** The number of the match that is on, or null in the lobby. */
 			match: number | null;
 	  }
@@ -43,9 +50,26 @@ export type HostMessage =
  */
 export const readGuestMessage = (message: unknown): GuestMessage | null => {
 	if (typeof message !== "object" || message === null) return null;
-	const { type, version } = message as Record<string, unknown>;
-	if (type !== "hello") return null;
-	return { type, version: typeof version === "number" ? version : NaN };
+	const { type, version, name, token, seat } = message as Record<
+		string,
+		unknown
+	>;
+	const text = (value: unknown) => (typeof value === "string" ? value : "");
+	switch (type) {
+		case "hello":
+			return {
+				type,
+				version: typeof version === "number" ? version : NaN,
+				name: text(name),
+				token: text(token),
+			};
+		case "sit":
+			return typeof seat === "number" ? { type, seat } : null;
+		case "rename":
+			return { type, name: text(name) };
+		default:
+			return null;
+	}
 };
 
 /** Whether Guests need to hear of it. They see everything else in the state. */

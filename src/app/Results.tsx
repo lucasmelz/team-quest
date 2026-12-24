@@ -23,6 +23,8 @@ const reasonOf = ({ end, winner, decidedBy }: MatchResult) => {
 };
 
 type ResultsProps = EndedMatch & {
+	/** Who played each Hero, by its id. Left out if there is nobody to tell apart. */
+	names?: Readonly<Record<number, string>>;
 	/** What comes next, under the table. */
 	children: ReactNode;
 };
@@ -32,6 +34,7 @@ export const Results = ({
 	result,
 	heroes,
 	playerId,
+	names,
 	children,
 }: ResultsProps) => {
 	const screenRef = useRef<HTMLElement>(null);
@@ -60,6 +63,11 @@ export const Results = ({
 				<thead>
 					<tr>
 						<th scope="col">Hero</th>
+						{names && (
+							<th scope="col" className="player">
+								Player
+							</th>
+						)}
 						<th scope="col">Kills</th>
 						<th scope="col">Deaths</th>
 						<th scope="col">Damage</th>
@@ -72,6 +80,7 @@ export const Results = ({
 								{teamNames[team]} {classNames[heroClass]}
 								{id === playerId && " (you)"}
 							</th>
+							{names && <td className="player">{names[id]}</td>}
 							<td>{kills}</td>
 							<td>{deaths}</td>
 							<td>{Math.round(damage).toLocaleString("en")}</td>

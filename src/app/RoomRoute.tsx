@@ -3,10 +3,17 @@ import { Link, useHref, useNavigate, useParams } from "react-router";
 import type { EndedMatch } from "../game/scenes/MatchScene";
 import type { OnlineOptions } from "../game/scenes/Online";
 import { hostNewRoom } from "../online/hostedRoom";
-import type { RoomProblem, RoomSession, RoomState } from "../online/session/room";
+import { saveName } from "../online/profile";
+import type {
+	Player,
+	RoomProblem,
+	RoomSession,
+	RoomState,
+} from "../online/session/room";
 import { Lobby } from "./Lobby";
 import { Results } from "./Results";
 import { RoomClosed } from "./RoomClosed";
+import { playerName } from "./names";
 
 export type OpenRoom = (id: string) => Promise<RoomSession>;
 /** Draws a match in the element. The result closes it. */
@@ -60,12 +67,19 @@ const useRoom = (id: string, openRoom: OpenRoom) => {
 
 type OnlineMatchProps = {
 	session: RoomSession;
-	playerId: number;
+	players: readonly Player[];
+	/** The id of the player's own Hero. */
+	heroId: number;
 	loadGame: LoadOnlineGame;
 };
 
 /** One match of a Room, and its results. */
-const OnlineMatch = ({ session, playerId, loadGame }: OnlineMatchProps) => {
+const OnlineMatch = ({
+	session,
+	players,
+	heroId,
+	loadGame,
+}: OnlineMatchProps) => {
 	const parentRef = useRef<HTMLDivElement>(null);
 	const [failed, setFailed] = useState(false);
 	const [ended, setEnded] = useState<EndedMatch | null>(null);
@@ -79,7 +93,12 @@ const OnlineMatch = ({ session, playerId, loadGame }: OnlineMatchProps) => {
 			.then((openGame) => {
 				if (left) return;
 				const { look, control } = session;
-				close = openGame(parent, { playerId, look, control, onEnded: setEnded });
+				close = openGame(parent, {
+					playerId: heroId,
+					look,
+					control,
+					onEnded: setEnded,
+				});
 			})
 			.catch((error: unknown) => {
 				console.error(error);
@@ -89,9 +108,16 @@ const OnlineMatch = ({ session, playerId, loadGame }: OnlineMatchProps) => {
 			left = true;
 			close?.();
 		};
-	}, [session, playerId, loadGame]);
+	}, [session, heroId, loadGame]);
 
 	const { host } = session;
+	const nameOf = (seat: number) => {
+		const player = players.find((each) => each.seat === seat);
+		// It also plays on for someone who left.
+		return player ? playerName(player) : "Bot";
+	};
+	const names =
+		ended && Object.fromEntries(ended.heroes.map(({ id }) => [id, nameOf(id)]));
 	return (
 		<>
 			<div ref={parentRef} className="game" />
@@ -100,8 +126,8 @@ const OnlineMatch = ({ session, playerId, loadGame }: OnlineMatchProps) => {
 					The game could not load. Check your connection and reload the page.
 				</p>
 			)}
-			{ended && (
-				<Results {...ended}>
+			{ended && names && (
+				<Results {...ended} names={names}>
 					{host ? (
 						<button type="button" className="button" onClick={host.endMatch}>
 							Back to the lobby
@@ -139,20 +165,37 @@ const Room = ({ id, openRoom, loadGame }: RoomRouteProps & { id: string }) => {
 				</main>
 			);
 		case "lobby":
-			return <Lobby {...state} link={link} onStart={session?.host?.start} />;
-		case "match":
+			return (
+				session && (
+					<Lobby
+						{...state}
+						link={link}
+						onSit={session.sit}
+						onRename={(name) => {
+							saveName(name);
+							session.rename(name);
+						}}
+						host={session.host}
+					/>
+				)
+			);
+		case "match": {
+			const { match, players, playerId } = state;
+			const heroId = players.find((player) => player.id === playerId)?.seat;
 			return (
 				<main>
-					{session && (
+					{session && heroId !== undefined && (
 						<OnlineMatch
-							key={state.match}
+							key={match}
 							session={session}
-							playerId={state.playerId}
+							players={players}
+							heroId={heroId}
 							loadGame={loadGame}
 						/>
 					)}
 				</main>
 			);
+		}
 		case "closed":
 			return <ClosedRoom problem={state.problem} />;
 	}

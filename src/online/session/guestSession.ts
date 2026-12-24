@@ -15,6 +15,10 @@ import type { Connection, GuestTransport } from "./transport";
 type GuestSessionOptions = {
 	transport: GuestTransport;
 	clock: Clock;
+	/** The player's name, or empty if they haven't typed one yet. */
+	name: string;
+	/** The same in every session of this browser. */
+	token: string;
 	/** Only tests change these. */
 	timeouts?: RoomTimeouts;
 	version?: number;
@@ -27,15 +31,20 @@ type GuestSessionOptions = {
 export const createGuestSession = ({
 	transport,
 	clock,
+	name: firstName,
+	token,
 	timeouts = roomTimeouts,
 	version = PROTOCOL_VERSION,
 }: GuestSessionOptions): RoomSession => {
 	const store = createRoomStore();
+	let name = firstName;
 	let connection: Connection | null = null;
 	/** Whether the last dial found no Host. */
 	let hostMissing = false;
 	let match: { number: number; playback: Playback } | null = null;
 	let inputs = 0;
+
+	const send = (message: GuestMessage) => connection?.sendEvent(message);
 
 	const redial = createTimer(clock);
 	const notFound = createTimer(clock);
@@ -62,10 +71,10 @@ export const createGuestSession = ({
 				return;
 			case "room": {
 				stopTimers();
-				const { players, playerId, match: number } = message;
+				const { players, playerId, settings, match: number } = message;
 				if (number === null) {
 					match = null;
-					store.set({ phase: "lobby", players, playerId });
+					store.set({ phase: "lobby", players, playerId, settings });
 					return;
 				}
 				if (match?.number !== number) {
@@ -86,8 +95,7 @@ export const createGuestSession = ({
 		const mine = transport.connect({
 			open: () => {
 				hostMissing = false;
-				const hello: GuestMessage = { type: "hello", version };
-				mine.sendEvent(hello);
+				if (connection === mine) send({ type: "hello", version, name, token });
 			},
 			event: (message) => {
 				// The Host runs the match, so its messages are trusted.
@@ -142,6 +150,11 @@ export const createGuestSession = ({
 		control: (input) => {
 			if (!match) return;
 			connection?.sendState(encodeInput({ number: ++inputs, input }));
+		},
+		sit: (seat) => send({ type: "sit", seat }),
+		rename: (next) => {
+			name = next;
+			send({ type: "rename", name });
 		},
 		host: null,
 		leave,

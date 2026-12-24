@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { hostNewRoom } from "../online/hostedRoom";
 
 /** The start menu at `#/`. */
@@ -12,11 +12,9 @@ export const StartMenu = () => {
 				className="button"
 				onClick={() => void navigate(`/room/${hostNewRoom()}`)}
 			>
-				Play with friends
+				Play
 			</button>
-			<Link to="/practice" className="button">
-				Practice
-			</Link>
+			<p>Play with up to five friends, with bots, or with both.</p>
 		</main>
 	);
 };

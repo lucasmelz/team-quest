@@ -1,31 +1,33 @@
-import type {
-	HeroClass,
-	HeroInput,
-	MatchEvent,
-	MatchState,
-	Team,
-} from "../../sim/state";
+import type { Difficulty } from "../../sim/bots";
+import type { BotOrder, TeamSize } from "../../sim/seats";
+import type { HeroInput, MatchEvent, MatchState } from "../../sim/state";
 
-/** Someone in the Room, and the Hero they play. */
+/** Someone in the Room. */
 export type Player = {
-	/** Also the id of their Hero. */
+	/** Stays the same for as long as they are in the Room. The Host has 0. */
 	id: number;
-	team: Team;
-	heroClass: HeroClass;
+	/** As they typed it, or empty if they haven't yet. */
+	name: string;
+	/** The id of their Seat, and so of their Hero. */
+	seat: number;
 };
 
-/**
- * Who plays what, in the order in which people come in. The Host is the first.
- * The teams take turns, so that two people play against each other.
- */
-export const PLACES: readonly Player[] = [
-	{ id: 0, team: "blue", heroClass: "knight" },
-	{ id: 1, team: "red", heroClass: "knight" },
-	{ id: 2, team: "blue", heroClass: "archer" },
-	{ id: 3, team: "red", heroClass: "archer" },
-	{ id: 4, team: "blue", heroClass: "mage" },
-	{ id: 5, team: "red", heroClass: "mage" },
-];
+/** What the Host picks for every match. */
+export type Settings = {
+	teamSize: TeamSize;
+	difficulty: Difficulty;
+	/** Decides which classes bots play in teams of fewer than three. */
+	botOrder: BotOrder;
+};
+
+/** The most characters that a name can have. */
+export const NAME_LENGTH = 16;
+
+/** Makes a name fit to show, whatever another browser sent. */
+export const cleanName = (name: string) => {
+	const visible = name.replace(/\s+/g, " ").replace(/\p{C}/gu, "").trim();
+	return [...visible].slice(0, NAME_LENGTH).join("").trim();
+};
 
 /** Why someone isn't in the Room, or not any more. */
 export type RoomProblem =
@@ -35,16 +37,25 @@ export type RoomProblem =
 	| "not-found"
 	/** The Host has another version of the game. */
 	| "version"
+	/** Both teams have all the people that their size allows. */
 	| "full"
 	/** A match is on, and nobody can come in before it is over. */
 	| "started"
+	/** By the Host, for good. */
+	| "removed"
 	/** The Host left, or the connection to them is gone. */
 	| "host-lost";
 
 /** Everything that the Room's page shows. */
 export type RoomState =
 	| { phase: "connecting" }
-	| { phase: "lobby"; players: readonly Player[]; playerId: number }
+	| {
+			phase: "lobby";
+			players: readonly Player[];
+			/** The player's own id. */
+			playerId: number;
+			settings: Settings;
+	  }
 	| {
 			phase: "match";
 			players: readonly Player[];
@@ -71,11 +82,25 @@ export type RoomSession = {
 	look: () => Shown | null;
 	/** What the player's Hero does from now on. */
 	control: (input: HeroInput) => void;
+	/**
+	 * Asks for another Seat. Whoever asks the Host first gets it, and nothing
+	 * happens if it isn't free any more.
+	 */
+	sit: (seat: number) => void;
+	/** Changes the player's name for everyone. */
+	rename: (name: string) => void;
 	/** Only the Host has these. */
 	host: {
-		/** Starts a match with everyone in the Room. */
+		/** Nothing happens if there are too many people for that size. */
+		setTeamSize: (teamSize: TeamSize) => void;
+		setDifficulty: (difficulty: Difficulty) => void;
+		/** Gives a bot the next class of its team that is left out. */
+		swapBot: (seat: number) => void;
+		/** Sends a Guest away, whose browser can't come back to this Room. */
+		remove: (playerId: number) => void;
+		/** Starts a match with everyone in the Room, and bots for the rest. */
 		start: () => void;
-		/** Takes everyone back to the lobby. */
+		/** Takes everyone back to the lobby, in the same Seats. */
 		endMatch: () => void;
 	} | null;
 	/** Leaves the network for good. The others hear of it at once. */

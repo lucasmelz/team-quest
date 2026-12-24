@@ -11,6 +11,7 @@ import { groundBelow } from "../src/sim/combat.ts";
 import { hasEffect } from "../src/sim/effects.ts";
 import { createRandom } from "../src/sim/random.ts";
 import { MATCH_STEPS } from "../src/sim/result.ts";
+import { SEATS, type Seat, type TeamSize, fillTeams } from "../src/sim/seats.ts";
 import {
 	STEPS_PER_SECOND,
 	createSimulation,
@@ -81,7 +82,11 @@ const illegalIn = ({ inputs, after }: BotStep) =>
 	});
 
 /** Plays a match and measures everything that the tests below look at. */
-const watch = (level: "easy" | "normal", seed: number) => {
+const watch = (
+	level: "easy" | "normal",
+	seed: number,
+	seats: readonly Seat[] = SEATS,
+) => {
 	const illegal: string[] = [];
 	/** Walking against a wall, or back and forth. */
 	const pacing = longest();
@@ -102,6 +107,7 @@ const watch = (level: "easy" | "normal", seed: number) => {
 	const end = matches.play({
 		seed,
 		levels: both(level),
+		seats,
 		onStep: (step) => {
 			const { before, inputs, after, events } = step;
 			illegal.push(...illegalIn(step));
@@ -222,6 +228,37 @@ describe.each(["easy", "normal"] as const)("matches between six %s bots", (level
 		for (const { sinceCover } of hits) expect(sinceCover).toBeLessThan(2);
 		for (const { alone } of watched) expect(alone).toBeLessThan(5);
 	});
+});
+
+describe.each<[TeamSize, "easy" | "normal"]>([
+	[1, "easy"],
+	[1, "normal"],
+	[2, "easy"],
+	[2, "normal"],
+])("matches between teams of %i", (teamSize, level) => {
+	it(
+		`end legally between ${level} bots, whatever their classes`,
+		() => {
+			// Every class plays for each team.
+			const taken = [
+				[0, 5],
+				[1, 3],
+				[2, 4],
+			];
+			for (const [index, seats] of taken.entries()) {
+				const heroes = fillTeams(seats, teamSize);
+				const { end, illegal, pacing } = watch(level, index + 1, heroes);
+
+				expect(end.heroes).toHaveLength(2 * teamSize);
+				expect(illegal).toEqual([]);
+				expect(pacing).toBeLessThan(6);
+				expect(end.result).not.toBeNull();
+				expect(end.step).toBeLessThanOrEqual(MATCH_STEPS);
+				for (const { damage } of end.heroes) expect(damage).toBeGreaterThan(500);
+			}
+		},
+		TIMEOUT,
+	);
 });
 
 describe("levels", () => {

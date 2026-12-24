@@ -13,7 +13,12 @@ type HostedRoom = {
 	 * gets it back at once. Whoever has it could take the Room over.
 	 */
 	token: string;
+	/** The tokens of Guests who can't come back, even after a refresh. */
+	removed: readonly string[];
 };
+
+const save = (room: HostedRoom) =>
+	sessionStorage.setItem(KEY, JSON.stringify(room));
 
 /**
  * Makes this tab the Host of a new Room, and returns its id. Any other tab that
@@ -23,15 +28,23 @@ export const hostNewRoom = (): string => {
 	const room: HostedRoom = {
 		id: `teamquest-${randomHex(8)}`,
 		token: randomHex(16),
+		removed: [],
 	};
-	sessionStorage.setItem(KEY, JSON.stringify(room));
+	save(room);
 	return room.id;
 };
 
-/** The token of a Room that this tab hosts, or null if it doesn't. */
-export const hostToken = (id: string): string | null => {
+/** What this tab knows about a Room, or null if it isn't its Host. */
+export const readHostedRoom = (id: string): HostedRoom | null => {
 	const kept = sessionStorage.getItem(KEY);
 	if (!kept) return null;
-	const room = JSON.parse(kept) as HostedRoom;
-	return room.id === id ? room.token : null;
+	// A Room from before Guests could be removed has no list of them.
+	const room = { removed: [], ...(JSON.parse(kept) as Partial<HostedRoom>) };
+	return room.id === id ? (room as HostedRoom) : null;
+};
+
+/** Remembers a Guest who was removed from a Room that this tab hosts. */
+export const keepRemoved = (id: string, token: string) => {
+	const room = readHostedRoom(id);
+	if (room) save({ ...room, removed: [...room.removed, token] });
 };
