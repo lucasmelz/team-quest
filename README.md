@@ -107,7 +107,7 @@ Minions have one sheet for each team in `public/assets/lpc/minion/`. They are th
 
 Towers and Cores have one image for each team in `public/assets/lpc/building/`, and another one for their ruins. They are put together from the castle tiles of the LPC Base Assets.
 
-The characters and tiles come from the [Liberated Pixel Cup](https://lpc.opengameart.org/) collections. Art that the game doesn't use, such as the rest of the LPC Base Assets, is only in the git history.
+The characters and tiles come from the [Liberated Pixel Cup](https://lpc.opengameart.org/) collections. Art that the game doesn't use yet, such as the rest of the LPC Base Assets, is in [`art-library/`](art-library/README.md) and doesn't get into the build.
 
 ### Credits
 
