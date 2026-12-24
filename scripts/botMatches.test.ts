@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
+import { STATE_BYTES } from "../src/online/config.ts";
+import { encodeState } from "../src/online/session/stateCodec.ts";
 import { balance } from "../src/sim/balance.ts";
 import { type BotStep, createBotMatches } from "../src/sim/botMatch.ts";
 import { createBots } from "../src/sim/bots.ts";
@@ -94,6 +96,8 @@ const watch = (level: "easy" | "normal", seed: number) => {
 	/** Walking for so short that the legs hardly move before they stop again. */
 	const walkedFor = new Map<number, number>();
 	const strides = { short: 0, all: 0 };
+	/** The size of the largest state, as a Host would send it to Guests. */
+	let stateBytes = 0;
 
 	const end = matches.play({
 		seed,
@@ -101,6 +105,7 @@ const watch = (level: "easy" | "normal", seed: number) => {
 		onStep: (step) => {
 			const { before, inputs, after, events } = step;
 			illegal.push(...illegalIn(step));
+			stateBytes = Math.max(stateBytes, encodeState(1, after).byteLength);
 			after.heroes.forEach((hero, index) => {
 				const { id, attack, death, heroClass, health } = hero;
 				const was = before.heroes[index];
@@ -154,6 +159,7 @@ const watch = (level: "easy" | "normal", seed: number) => {
 		alone: alone.seconds(),
 		towerHits,
 		strides,
+		stateBytes,
 	};
 };
 
@@ -184,6 +190,13 @@ describe.each(["easy", "normal"] as const)("matches between six %s bots", (level
 		},
 		TIMEOUT,
 	);
+
+	it("have only states that are small enough to send to Guests", () => {
+		for (const { stateBytes } of watched) {
+			expect(stateBytes).toBeGreaterThan(0);
+			expect(stateBytes).toBeLessThanOrEqual(STATE_BYTES);
+		}
+	});
 
 	it("have nobody who gets stuck", () => {
 		for (const { pacing, idling } of watched) {

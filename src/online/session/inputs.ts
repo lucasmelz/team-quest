@@ -1,0 +1,83 @@
+import type { HeroInput } from "../../sim/state";
+import { createReader, createWriter } from "./bytes";
+import type { Clock } from "./clock";
+
+/** A player's input, numbered from 1 so that the Host can tell an older one. */
+export type NumberedInput = { number: number; input: HeroInput };
+
+const INPUT_BYTES = 7;
+
+export const encodeInput = ({ number, input }: NumberedInput): ArrayBuffer => {
+	const { moveX, moveY, aim, buttons } = input;
+	const to = createWriter(INPUT_BYTES);
+	to.uint32(number);
+	to.flags(
+		moveX < 0,
+		moveX > 0,
+		moveY < 0,
+		moveY > 0,
+		buttons.attack,
+		buttons.q,
+		buttons.e,
+	);
+	to.angle(aim);
+	return to.bytes();
+};
+
+/** The input in some bytes from another browser, or null if it is none. */
+export const decodeInput = (bytes: unknown): NumberedInput | null => {
+	if (!(bytes instanceof ArrayBuffer) || bytes.byteLength !== INPUT_BYTES) {
+		return null;
+	}
+	const from = createReader(bytes);
+	const number = from.uint32();
+	const has = from.flags();
+	return {
+		number,
+		input: {
+			moveX: has(0) ? -1 : has(1) ? 1 : 0,
+			moveY: has(2) ? -1 : has(3) ? 1 : 0,
+			aim: from.angle(),
+			buttons: { attack: has(4), q: has(5), e: has(6) },
+		},
+	};
+};
+
+/** A press in an input that is late by more than this many no longer counts. */
+const LATE_PRESSES = 15;
+
+/** What one player wants, between the inputs that come in and the match's steps. */
+export const createControls = (clock: Clock, staleAfter: number) => {
+	let newest: { number: number; input: HeroInput; at: number } | null = null;
+	let pressed = { attack: false, q: false, e: false };
+	return {
+		hear: ({ number, input }: NumberedInput) => {
+			const behind = (newest?.number ?? 0) - number;
+			if (behind > LATE_PRESSES) return;
+			const { attack, q, e } = input.buttons;
+			// So a short press counts even if a newer input came before the step.
+			pressed = {
+				attack: pressed.attack || attack,
+				q: pressed.q || q,
+				e: pressed.e || e,
+			};
+			if (behind < 0) newest = { number, input, at: clock.now() };
+		},
+		/** The input for the next step, or nothing from a player who is away. */
+		take: (): HeroInput | undefined => {
+			const { attack, q, e } = pressed;
+			pressed = { attack: false, q: false, e: false };
+			if (!newest || clock.now() - newest.at > staleAfter) return undefined;
+			const { input } = newest;
+			return {
+				...input,
+				buttons: {
+					attack: attack || input.buttons.attack,
+					q: q || input.buttons.q,
+					e: e || input.buttons.e,
+				},
+			};
+		},
+	};
+};
+export type Controls = ReturnType<typeof createControls>;

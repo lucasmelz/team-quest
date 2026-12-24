@@ -4,7 +4,12 @@
 
 A browser game for two teams of three: a small, simple take on Dota 2 and League of Legends. Play alone or with up to five friends, and bots fill the empty places. The plan is in the [v1 spec](https://github.com/lucasmelz/team-quest/issues/1).
 
-It is an early prototype. For now you play for Blue as the Knight, the Archer or the Mage. Bots play your two teammates and the three Red Heroes, on Easy or Normal. Both teams send waves of minions down the lane, slimes and eyeballs, which fight each other and any enemy Hero in reach. If you die, you respawn in your base, the paved area on the left, where you also recover health.
+It is an early prototype, with two ways to play:
+
+- **Play with friends** opens a Room. Send its link to up to five friends, and press Start once they are in. The first four people play a Knight and an Archer for each team, and the next two are Mages. There are no bots here yet, so places without a player stay empty. The Room lives in the browser of whoever opened it: if they close the tab, it is over for everyone.
+- **Practice** is a match against the computer. You play for Blue as the Knight, the Archer or the Mage. Bots play your two teammates and the three Red Heroes, on Easy or Normal.
+
+Both teams send waves of minions down the lane, slimes and eyeballs, which fight each other and any enemy Hero in reach. If you die, you respawn in your base, the paved area on the left, where you also recover health.
 
 You win by destroying the Red Core, which nothing can hurt until its Tower has fallen. The Tower attacks your minions first, so let them go ahead, and it turns on you if you hit an enemy Hero near it. At 12:00 the match ends, and the healthier Core wins, then the healthier Tower, then the team with more kills.
 
@@ -12,7 +17,7 @@ You win by destroying the Red Core, which nothing can hurt until its Tower has f
 - **Aim:** the mouse
 - **Attack:** click, or Space. Hold it to keep attacking
 - **Abilities:** Q and E. Each has a cooldown, shown at the bottom left
-- **Bots, class and gear:** the buttons at the top right. Another level or class starts a new match
+- **Bots, class and gear:** in practice, the buttons at the top right. Another level or class starts a new match
 
 | | Q | E |
 |---|---|---|
@@ -37,13 +42,28 @@ npm run check:dist  # check that the build works from a sub-path
 
 Every pull request runs the last four in CI. Every push to `main` runs them too, then deploys to GitHub Pages if they all pass. To deploy `main` again by hand, run the CI workflow from the Actions tab.
 
-- `src/app/`: the screens around the game, in React. Each has a hash URL: `#/` is the start menu, and `#/practice` is a whole match with you and five bots. `#/practice?time=11:50` starts matches at 11:50, to try out the end without the wait.
+- `src/app/`: the screens around the game, in React. Each has a hash URL: `#/` is the start menu, `#/room/:id` is a Room, and `#/practice` is a whole match with you and five bots. `#/practice?time=11:50` starts matches at 11:50, to try out the end without the wait.
 - `src/sim/`: the rules, in plain TypeScript. `step(state, inputs)` moves a match on by 1/30 s and returns the new state and what happened. State is plain JSON data, and the same seed and inputs always give the same match. It imports nothing from outside its folder, and a test checks that. Every number to tune is in `balance.ts`.
 - `src/sim/bots.ts`: how the computer plays a Hero. `chooseInput(state, seat, difficulty, rng)` returns the same kind of input as the keyboard and mouse do, and remembers nothing between steps. `createBotMatches(map).play({ seed, levels })` in `botMatch.ts` plays a whole match between six bots without graphics, in about half a second.
 - `src/game/`: what draws the match, in Phaser 3.90. It turns the keyboard and mouse into inputs and draws the state, blended between steps, but holds no rules. It is only downloaded once a game opens.
+- `src/online/`: Rooms. See [Playing online](#playing-online).
 - `public/`: art and other files served as they are. Refer to them by relative path (`assets/logo.png`), never from the domain root (`/assets/logo.png`), so the site works from any folder.
 
 Tests run in two Vitest projects. `*.test.ts` files belong to `sim` and run in Node, without a DOM. `*.test.tsx` files belong to `ui` and run in happy-dom with Testing Library.
+
+## Playing online
+
+There is no server of ours. The browser of the Host, who opened the Room, runs the match in `src/sim/`, and the Guests connect straight to it with [PeerJS](https://peerjs.com/). PeerJS's public server only introduces them to each other.
+
+- **Two channels for each Guest.** One carries JSON in order: who is in the Room, starts, and effects to show. The other carries binary messages in any order: 30 inputs a second from the Guest, and 20 states a second from the Host.
+- **States** are numbered by their step, so a Guest ignores one that comes after a newer one. They take at most 1,100 bytes, which tests check. The Host skips a Guest whose connection is backed up.
+- **Drawing** is about 100 ms behind the newest state, to blend between two of them. For now that also goes for a Guest's own Hero.
+- **A Web Worker** keeps the match going at full speed while the Host's tab is hidden. In a hidden tab of Safari it runs in short bursts, which Guests may notice.
+- **Versions.** Raise `PROTOCOL_VERSION` in `session/protocol.ts` whenever a message, the state or the rules change. Someone with another version is asked to refresh.
+
+All rates, timeouts and servers are in `config.ts`. The sessions in `session/` only know a small transport interface and a clock, so tests run whole Rooms on an in-memory network. The start menu loads neither PeerJS nor Phaser.
+
+To try it on one computer, open a Room and then its link in other tabs. Only the tab that opened the Room is its Host. Keep each one in a window of its own, because a hidden tab sends no input.
 
 ## Map
 

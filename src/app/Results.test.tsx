@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 import type { HeroState, MatchResult } from "../sim/state";
 import { Results } from "./Results";
 
@@ -24,16 +24,11 @@ const hero = (changes: Partial<HeroState>): HeroState => ({
 });
 
 const show = (result: MatchResult, heroes: HeroState[] = []) => {
-	const onPlayAgain = vi.fn();
 	render(
-		<Results
-			result={result}
-			heroes={heroes}
-			playerId={0}
-			onPlayAgain={onPlayAgain}
-		/>,
+		<Results result={result} heroes={heroes} playerId={0}>
+			<button type="button">Play again</button>
+		</Results>,
 	);
-	return { onPlayAgain };
 };
 
 describe("results", () => {
@@ -98,13 +93,11 @@ describe("results", () => {
 		]);
 	});
 
-	it("lead to another match, but not by a key that is still held", () => {
-		const { onPlayAgain } = show({ end: "time", winner: null, decidedBy: null });
+	it("show what comes next, but not to a key that is still held", () => {
+		show({ end: "time", winner: null, decidedBy: null });
 		const button = screen.getByRole("button", { name: "Play again" });
 
 		expect(button).not.toHaveFocus();
 		expect(screen.getByRole("dialog")).toHaveFocus();
-		fireEvent.click(button);
-		expect(onPlayAgain).toHaveBeenCalledOnce();
 	});
 });

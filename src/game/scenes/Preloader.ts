@@ -3,6 +3,7 @@ import type { TiledMap } from "../../sim/tiledMap";
 import { allBuildingArt } from "../buildings/buildingArt";
 import { characterSheets } from "../characters/animations";
 import { minionSheets } from "../minions/minionSheets";
+import { MATCH_SCENE } from "./MatchScene";
 
 /** Loads the art and shows how far along it is. */
 export class Preloader extends Scene {
@@ -48,6 +49,6 @@ export class Preloader extends Scene {
 	}
 
 	create() {
-		this.scene.start("Practice");
+		this.scene.start(MATCH_SCENE);
 	}
 }

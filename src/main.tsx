@@ -9,6 +9,9 @@ const router = createHashRouter(
 	appRoutes({
 		// Phaser is only downloaded once a game opens.
 		loadGame: async () => (await import("./game/main")).openGame,
+		loadOnlineGame: async () => (await import("./game/main")).openOnlineGame,
+		// And PeerJS once a Room does.
+		openRoom: async (id) => (await import("./online/openRoom")).openRoom(id),
 	}),
 );
 

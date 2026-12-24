@@ -11,7 +11,7 @@ button:focus-visible {
 	outline-offset: 3px;
 }
 
-.start-menu {
+.screen {
 	min-height: 100vh;
 	display: flex;
 	flex-direction: column;
@@ -19,11 +19,22 @@ button:focus-visible {
 	align-items: center;
 	gap: 2rem;
 	background-color: #1f3d2b;
+	text-align: center;
 }
 
-.start-menu h1 {
+.screen h1 {
 	margin: 0;
 	font-size: 4rem;
+}
+
+.screen p {
+	max-width: 32rem;
+	margin: 0;
+	padding: 0 1rem;
+}
+
+.screen a:not(.button) {
+	color: inherit;
 }
 
 .button {
@@ -36,7 +47,56 @@ button:focus-visible {
 	text-decoration: none;
 }
 
-.button:hover {
+button.button {
+	border: 0;
+	font-family: inherit;
+	cursor: pointer;
+}
+
+.button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.invite {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0.5rem;
+	max-width: 40rem;
+	padding: 0 1rem;
+}
+
+.invite label {
+	width: 100%;
+}
+
+.invite input {
+	flex: 1 1 20rem;
+}
+
+.invite input,
+.invite button {
+	padding: 0.5rem 0.75rem;
+	border: 0;
+	border-radius: 0.25rem;
+	font: inherit;
+}
+
+.invite button {
+	min-width: 7rem;
+	cursor: pointer;
+}
+
+.players {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 1.25rem;
+	line-height: 1.8;
+}
+
+.button:hover:not(:disabled) {
 	background-color: #92400e;
 }
 
@@ -131,16 +191,12 @@ button:focus-visible {
 }
 
 /* Lighter than the teams' colours in the match, to be easy to read. */
+.players [data-team="blue"],
 .results [data-team="blue"] {
 	color: #93c5fd;
 }
 
+.players [data-team="red"],
 .results [data-team="red"] {
 	color: #fca5a5;
-}
-
-.results .button {
-	border: 0;
-	font-family: inherit;
-	cursor: pointer;
 }

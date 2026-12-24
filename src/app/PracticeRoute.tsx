@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { type Loadout, defaultGear, withNextItem } from "../game/characters/gear";
 import { stepOfTime } from "../game/match/matchTime";
-import type { EndedMatch, PracticeOptions } from "../game/scenes/Practice";
+import type { EndedMatch } from "../game/scenes/MatchScene";
+import type { PracticeOptions } from "../game/scenes/Practice";
 import type { Difficulty } from "../sim/bots";
 import { LoadoutPanel } from "./LoadoutPanel";
 import { Results } from "./Results";
@@ -76,7 +77,15 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 				</p>
 			)}
 			{ended && (
-				<Results {...ended} onPlayAgain={() => gameRef.current?.restart()} />
+				<Results {...ended}>
+					<button
+						type="button"
+						className="button"
+						onClick={() => gameRef.current?.restart()}
+					>
+						Play again
+					</button>
+				</Results>
 			)}
 			<Link to="/" className="leave-game">
 				Leave

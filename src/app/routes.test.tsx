@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import type { LoadGame, OpenGame } from "./PracticeRoute";
+import type { LoadOnlineGame, OpenRoom } from "./RoomRoute";
+import { hostToken } from "../online/hostedRoom";
 import { appRoutes } from "./routes";
 
 /** Stands in for Phaser, which needs a real canvas. */
@@ -17,11 +19,14 @@ const fakeGame = () => {
 };
 
 const renderApp = (path: string, loadGame: LoadGame) => {
-	const router = createMemoryRouter(appRoutes({ loadGame }), {
-		initialEntries: [path],
-	});
+	const loadOnlineGame = vi.fn<LoadOnlineGame>();
+	const openRoom = vi.fn<OpenRoom>(() => new Promise(() => {}));
+	const router = createMemoryRouter(
+		appRoutes({ loadGame, loadOnlineGame, openRoom }),
+		{ initialEntries: [path] },
+	);
 	render(<RouterProvider router={router} />);
-	return router;
+	return Object.assign(router, { openRoom });
 };
 
 const click = (name: string) =>
@@ -30,14 +35,30 @@ const click = (name: string) =>
 	});
 
 describe("start menu", () => {
-	it("shows without loading the game", () => {
+	it("shows without loading the game or PeerJS", () => {
 		const { loadGame } = fakeGame();
-		renderApp("/", loadGame);
+		const { openRoom } = renderApp("/", loadGame);
 
 		expect(
 			screen.getByRole("heading", { name: "Team Quest" }),
 		).toBeInTheDocument();
 		expect(loadGame).not.toHaveBeenCalled();
+		// Only this loads PeerJS.
+		expect(openRoom).not.toHaveBeenCalled();
+	});
+
+	it("opens a new Room that this tab hosts", async () => {
+		const router = renderApp("/", fakeGame().loadGame);
+
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Play with friends" }));
+		});
+
+		const id = router.openRoom.mock.calls[0]?.[0] ?? "";
+		expect(id).toMatch(/^teamquest-[0-9a-f]{16}$/);
+		expect(router.state.location.pathname).toBe(`/room/${id}`);
+		expect(hostToken(id)).toMatch(/^[0-9a-f]{32}$/);
+		expect(hostToken("teamquest-another")).toBeNull();
 	});
 
 	it("opens for an unknown URL", async () => {
