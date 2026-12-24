@@ -27,7 +27,7 @@ const PROBLEMS: Record<
 	},
 	full: {
 		title: "Room full",
-		text: "Six people are in this Room already. You can open one yourself.",
+		text: "Both teams have all their players. Ask the Host for larger teams, or open a Room yourself.",
 		next: "new-room",
 		button: "Open a Room",
 	},
@@ -36,6 +36,12 @@ const PROBLEMS: Record<
 		text: "You can come in when the Host is back in the lobby.",
 		next: "refresh",
 		button: "Try again",
+	},
+	removed: {
+		title: "You were removed",
+		text: "The Host removed you from this Room, so this browser can't come back to it. You can open a Room yourself.",
+		next: "new-room",
+		button: "Open a Room",
 	},
 	"host-lost": {
 		title: "The Host is gone",

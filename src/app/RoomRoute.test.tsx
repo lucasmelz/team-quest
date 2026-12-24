@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -6,25 +6,51 @@ import {
 	type RoomProblem,
 	type RoomSession,
 	type RoomState,
+	type Settings,
 	createRoomStore,
 } from "../online/session/room";
+import { loadName } from "../online/profile";
 import type { LoadOnlineGame, OpenOnlineGame, OpenRoom } from "./RoomRoute";
+import type { HeroState } from "../sim/state";
 import { appRoutes } from "./routes";
 
-const HOST: Player = { id: 0, team: "blue", heroClass: "knight" };
-const GUEST: Player = { id: 1, team: "red", heroClass: "knight" };
+const HOST: Player = { id: 0, name: "Ana", seat: 0 };
+/** Plays the Red Knight, and has no name yet. */
+const GUEST: Player = { id: 1, name: "", seat: 3 };
 const BOTH = [HOST, GUEST];
+
+/** The lobby as someone sees it. */
+const lobby = (
+	playerId: number,
+	players: readonly Player[] = BOTH,
+	settings: Partial<Settings> = {},
+): RoomState => ({
+	phase: "lobby",
+	players,
+	playerId,
+	settings: { teamSize: 3, difficulty: "normal", ...settings },
+});
 
 /** Opens a Room whose session and game are stand-ins. */
 const renderRoom = async (isHost: boolean) => {
 	const store = createRoomStore();
 	const leave = vi.fn();
-	const host = { start: vi.fn(), endMatch: vi.fn() };
+	const host = {
+		setTeamSize: vi.fn(),
+		setDifficulty: vi.fn(),
+		remove: vi.fn(),
+		start: vi.fn(),
+		endMatch: vi.fn(),
+	};
+	const sit = vi.fn();
+	const rename = vi.fn();
 	const session: RoomSession = {
 		getState: store.getState,
 		subscribe: store.subscribe,
 		look: () => null,
 		control: vi.fn(),
+		sit,
+		rename,
 		host: isHost ? host : null,
 		leave,
 	};
@@ -33,7 +59,7 @@ const renderRoom = async (isHost: boolean) => {
 	const openGame = vi.fn<OpenOnlineGame>(() => closeGame);
 	const loadOnlineGame = vi.fn<LoadOnlineGame>(async () => openGame);
 	const router = createMemoryRouter(
-		appRoutes({ loadGame: vi.fn(), loadOnlineGame, openRoom }),
+		appRoutes({ loadOnlineGame, openRoom }),
 		{ initialEntries: ["/room/teamquest-1"] },
 	);
 	render(<RouterProvider router={router} />);
@@ -41,6 +67,8 @@ const renderRoom = async (isHost: boolean) => {
 	return {
 		set: (state: RoomState) => act(async () => store.set(state)),
 		host,
+		sit,
+		rename,
 		leave,
 		openRoom,
 		openGame,
@@ -50,34 +78,128 @@ const renderRoom = async (isHost: boolean) => {
 };
 
 const button = (name: string) => screen.getByRole("button", { name });
-const players = () =>
-	screen.getAllByRole("listitem").map(({ textContent }) => textContent);
-
-afterEach(() => vi.restoreAllMocks());
+/** Who has the Seats of a team, from the Knight to the Mage. */
+const seatsOf = (team: string) =>
+	within(screen.getByRole("region", { name: `${team} team` }))
+		.getAllByRole("listitem")
+		.map((seat) => seat.querySelector(".seat-player")?.textContent);
+afterEach(() => {
+	vi.restoreAllMocks();
+	localStorage.clear();
+});
 
 describe("the lobby", () => {
-	it("lets the Host start once a friend is here", async () => {
+	it("lets the Host start at any time, with bots for the free Seats", async () => {
 		const { set, host, openRoom } = await renderRoom(true);
 		expect(openRoom).toHaveBeenCalledExactlyOnceWith("teamquest-1");
 		expect(screen.getByRole("heading")).toHaveTextContent("Connecting…");
 
-		await set({ phase: "lobby", players: [HOST], playerId: 0 });
-		expect(players()).toEqual(["Blue Knight (you)"]);
-		expect(button("Start")).toBeDisabled();
-
-		await set({ phase: "lobby", players: BOTH, playerId: 0 });
-		expect(players()).toEqual(["Blue Knight (you)", "Red Knight"]);
+		await set(lobby(0, [HOST]));
+		expect(seatsOf("Blue")).toEqual(["Ana (you)", "Bot", "Bot"]);
+		expect(seatsOf("Red")).toEqual(["Bot", "Bot", "Bot"]);
 		fireEvent.click(button("Start"));
 		expect(host.start).toHaveBeenCalledOnce();
 	});
 
-	it("tells a Guest to wait", async () => {
-		const { set } = await renderRoom(false);
-		await set({ phase: "lobby", players: BOTH, playerId: 1 });
+	it("lets the Host pick the team size and the bots' level", async () => {
+		const { set, host } = await renderRoom(true);
+		await set(lobby(0));
+		expect(button("3v3")).toHaveAttribute("aria-pressed", "true");
+		expect(button("Normal")).toHaveAttribute("aria-pressed", "true");
 
-		expect(players()).toEqual(["Blue Knight", "Red Knight (you)"]);
-		expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
-		expect(screen.getByText(/Waiting for the Host/)).toBeInTheDocument();
+		fireEvent.click(button("1v1"));
+		expect(host.setTeamSize).toHaveBeenCalledExactlyOnceWith(1);
+		fireEvent.click(button("Easy"));
+		expect(host.setDifficulty).toHaveBeenCalledExactlyOnceWith("easy");
+
+		await set(lobby(0, BOTH, { teamSize: 1, difficulty: "easy" }));
+		expect(button("1v1")).toHaveAttribute("aria-pressed", "true");
+		expect(button("Easy")).toHaveAttribute("aria-pressed", "true");
+		expect(seatsOf("Blue")).toEqual(["Ana (you)", "Empty", "Empty"]);
+		expect(seatsOf("Red")).toEqual(["Player 2", "Empty", "Empty"]);
+	});
+
+	it("says why a team size is too small", async () => {
+		const { set } = await renderRoom(true);
+		const friends = [2, 3, 4].map((id): Player => ({ id, name: "", seat: id }));
+		for (const [others, disabled, reason] of [
+			[[GUEST], [], null],
+			[[{ ...GUEST, seat: 1 }], ["1v1"], "1v1 is too small: Blue has 2 people."],
+			[
+				[{ ...GUEST, seat: 1 }, ...friends],
+				["1v1", "2v2"],
+				"1v1 and 2v2 are too small: Blue has 3 people and Red has 2 people.",
+			],
+		] as const) {
+			await set(lobby(0, [HOST, ...others]));
+			const sizes = within(screen.getByRole("group", { name: "Team size" }));
+			const isDisabled = (each: HTMLElement) => each.matches(":disabled");
+			expect(
+				sizes.getAllByRole("button").filter(isDisabled).map((each) => each.textContent),
+			).toEqual(disabled);
+			if (reason) expect(sizes.getByText(reason)).toBeInTheDocument();
+			else expect(sizes.queryByText(/too small/)).toBeNull();
+		}
+	});
+
+	it("lets the Host remove everyone else", async () => {
+		const { set, host } = await renderRoom(true);
+		await set(lobby(0));
+
+		expect(screen.getAllByRole("button", { name: /^Remove/ })).toHaveLength(1);
+		fireEvent.click(button("Remove Player 2"));
+		expect(host.remove).toHaveBeenCalledExactlyOnceWith(1);
+	});
+
+	it("shows a Guest the same, but only lets them move and wait", async () => {
+		const { set, sit } = await renderRoom(false);
+		await set(lobby(1, BOTH, { teamSize: 2, difficulty: "easy" }));
+
+		expect(seatsOf("Blue")).toEqual(["Ana", "Bot", "Empty"]);
+		expect(seatsOf("Red")).toEqual(["Player 2 (you)", "Bot", "Empty"]);
+		expect(screen.getByText(/^2v2, with bots on Easy/)).toHaveTextContent(
+			/Waiting for the Host/,
+		);
+		const names = screen
+			.getAllByRole("button")
+			.map((each) => each.getAttribute("aria-label") ?? each.textContent);
+		expect(names).toEqual([
+			"Copy link",
+			"Move to Blue Archer",
+			"Move to Blue Mage",
+			"Move to Red Archer",
+			"Move to Red Mage",
+		]);
+
+		fireEvent.click(button("Move to Blue Mage"));
+		expect(sit).toHaveBeenCalledExactlyOnceWith(2);
+		// The Host decides, so nothing has changed yet.
+		expect(seatsOf("Red")[0]).toBe("Player 2 (you)");
+	});
+
+	it("offers no Seat on a team that is full", async () => {
+		const { set } = await renderRoom(false);
+		await set(lobby(1, BOTH, { teamSize: 1 }));
+
+		expect(screen.queryByRole("button", { name: /^Move to Blue/ })).toBeNull();
+		expect(screen.getAllByRole("button", { name: /^Move to Red/ })).toHaveLength(2);
+	});
+
+	it("takes a name, which the browser remembers", async () => {
+		const { set, rename } = await renderRoom(false);
+		await set(lobby(1));
+		const field = screen.getByLabelText<HTMLInputElement>("Your name:");
+		expect(field.value).toBe("");
+		expect(field.placeholder).toBe("Player 2");
+
+		fireEvent.change(field, { target: { value: "Bo " } });
+		expect(rename).toHaveBeenCalledExactlyOnceWith("Bo ");
+		expect(loadName()).toBe("Bo ");
+
+		// What comes back from the Host doesn't disturb the typing.
+		await set(lobby(1, [HOST, { ...GUEST, name: "Bo" }]));
+		expect(field.value).toBe("Bo ");
+		expect(seatsOf("Red")[0]).toBe("Bo (you)");
 	});
 
 	it("has a link to the Room to copy", async () => {
@@ -85,7 +207,7 @@ describe("the lobby", () => {
 			.spyOn(navigator.clipboard, "writeText")
 			.mockResolvedValue();
 		const { set } = await renderRoom(true);
-		await set({ phase: "lobby", players: [HOST], playerId: 0 });
+		await set(lobby(0, [HOST]));
 		const link = screen.getByLabelText<HTMLInputElement>(/Send this link/);
 		expect(link.value).toMatch(/\/room\/teamquest-1$/);
 
@@ -120,10 +242,44 @@ describe("a match in a Room", () => {
 			fireEvent.click(button("Back to the lobby"));
 			expect(host.endMatch).toHaveBeenCalledTimes(match);
 
-			await set({ phase: "lobby", players: [HOST], playerId: 0 });
+			await set(lobby(0, [HOST]));
 			expect(closeGame).toHaveBeenCalledTimes(match);
 			expect(screen.queryByRole("dialog")).toBeNull();
 		}
+	});
+
+	it("shows a Guest who played whom, and waits for the Host", async () => {
+		const { set, openGame } = await renderRoom(false);
+		await set({ phase: "match", players: BOTH, playerId: 1, match: 1 });
+		// Their Hero has the id of their Seat.
+		expect(openGame.mock.calls[0]?.[1].playerId).toBe(3);
+
+		const hero = { kills: 0, deaths: 0, damage: 0 } as HeroState;
+		act(() =>
+			openGame.mock.calls[0]?.[1].onEnded({
+				result: { end: "core", winner: "red", decidedBy: "core-health" },
+				heroes: [
+					{ ...hero, id: 0, team: "blue", heroClass: "knight" },
+					{ ...hero, id: 3, team: "red", heroClass: "knight" },
+					{ ...hero, id: 4, team: "red", heroClass: "archer" },
+				],
+				playerId: 3,
+			}),
+		);
+		const rows = () =>
+			screen
+				.getAllByRole("row")
+				.slice(1)
+				.map(({ children }) =>
+					[children[0], children[1]].map((cell) => cell?.textContent),
+				);
+		expect(rows()).toEqual([
+			["Blue Knight", "Ana"],
+			["Red Knight (you)", "Player 2"],
+			["Red Archer", "Bot"],
+		]);
+		expect(screen.queryByRole("button")).toBeNull();
+		expect(screen.getByText(/The Host can now take/)).toBeInTheDocument();
 	});
 
 	it("leaves the Room together with the page", async () => {
@@ -140,7 +296,7 @@ describe("a match in a Room", () => {
 
 	it("leaves when the page is closed, and comes back with it", async () => {
 		const { set, leave, openRoom } = await renderRoom(false);
-		await set({ phase: "lobby", players: BOTH, playerId: 1 });
+		await set(lobby(1));
 
 		fireEvent(window, new Event("pagehide"));
 		expect(leave).toHaveBeenCalledOnce();
@@ -172,6 +328,7 @@ describe("a Room that is closed to the player", () => {
 		["not-found", "Room not found", "Open a Room"],
 		["full", "Room full", "Open a Room"],
 		["started", "The match has started", "Try again"],
+		["removed", "You were removed", "Open a Room"],
 		["host-lost", "The Host is gone", "Try again"],
 	])("says why and what to do: %s", async (problem, title, next) => {
 		const { set } = await renderRoom(false);
@@ -196,7 +353,6 @@ describe("a Room that is closed to the player", () => {
 		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
 		const router = createMemoryRouter(
 			appRoutes({
-				loadGame: vi.fn(),
 				loadOnlineGame: vi.fn(),
 				openRoom: () => Promise.reject(new Error("offline")),
 			}),

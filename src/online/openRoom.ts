@@ -1,7 +1,9 @@
+import { createBots } from "../sim/bots";
 import { type TiledMap, laneMapFromTiled } from "../sim/tiledMap";
 import { browserClock as clock } from "./browserClock";
-import { hostToken } from "./hostedRoom";
+import { keepRemoved, readHostedRoom } from "./hostedRoom";
 import { createGuestTransport, createHostTransport } from "./peer/peerNetwork";
+import { guestToken, loadName } from "./profile";
 import { createGuestSession } from "./session/guestSession";
 import { createHostSession } from "./session/hostSession";
 import type { RoomSession } from "./session/room";
@@ -15,15 +17,26 @@ const loadMap = async () => {
 
 /** Enters a Room: as its Host in the tab that opened it, or else as a Guest. */
 export const openRoom = async (id: string): Promise<RoomSession> => {
-	const token = hostToken(id);
-	if (token === null) {
-		return createGuestSession({ transport: createGuestTransport(id), clock });
+	const name = loadName();
+	const hosted = readHostedRoom(id);
+	if (!hosted) {
+		return createGuestSession({
+			transport: createGuestTransport(id),
+			clock,
+			name,
+			token: guestToken(),
+		});
 	}
+	const map = await loadMap();
 	return createHostSession({
-		map: await loadMap(),
-		transport: createHostTransport({ id, token }),
+		map,
+		bots: createBots(map),
+		transport: createHostTransport(hosted),
 		clock,
 		startTicking,
 		createSeed: () => Date.now(),
+		name,
+		removed: hosted.removed,
+		onRemoved: (token) => keepRemoved(id, token),
 	});
 };

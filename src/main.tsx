@@ -7,8 +7,11 @@ import "./index.css";
 
 const router = createHashRouter(
 	appRoutes({
+		// Only for development, to try something out without a Room.
+		loadGame: import.meta.env.DEV
+			? async () => (await import("./game/main")).openGame
+			: undefined,
 		// Phaser is only downloaded once a game opens.
-		loadGame: async () => (await import("./game/main")).openGame,
 		loadOnlineGame: async () => (await import("./game/main")).openOnlineGame,
 		// And PeerJS once a Room does.
 		openRoom: async (id) => (await import("./online/openRoom")).openRoom(id),

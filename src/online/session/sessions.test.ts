@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { balance } from "../../sim/balance";
+import type { Bots } from "../../sim/bots";
+import { SEATS, type TeamSize } from "../../sim/seats";
 import type { HeroInput, HeroState, MatchEvent } from "../../sim/state";
 import { STEPS_PER_SECOND } from "../../sim/time";
 import { BACKED_UP_BYTES, drawBehind, roomTimeouts } from "../config";
-import { createFakeClock } from "./fakeClock";
+import { type FakeClock, createFakeClock } from "./fakeClock";
 import { createFakeNetwork } from "./fakeNetwork";
 import { createGuestSession } from "./guestSession";
 import { createHostSession } from "./hostSession";
-import type { RoomSession } from "./room";
+import { PROTOCOL_VERSION } from "./protocol";
+import { type RoomSession, cleanName } from "./room";
 import { testMap } from "./testMap";
+import type { HostTransport } from "./transport";
 
 const FRAME = 1000 / 60;
 
@@ -21,21 +25,53 @@ const input = (changes: Partial<HeroInput> = {}): HeroInput => ({
 });
 const attack = { attack: true, q: false, e: false };
 
-/** A Room on an in-memory network, with its Host already there. */
-const openRoom = () => {
-	const clock = createFakeClock();
-	const network = createFakeNetwork(clock);
-	const host = createHostSession({
-		transport: network.host(),
+/** Bots that stand still, to not get in the way of the players. */
+const idleBots: Bots = { chooseInput: () => input() };
+
+/** The ids of the Seats. */
+const BLUE = { knight: 0, archer: 1, mage: 2 };
+const RED = { knight: 3, archer: 4, mage: 5 };
+
+/** A Host session, with everything that a test doesn't look at. */
+const createHost = (
+	clock: FakeClock,
+	transport: HostTransport,
+	options: Partial<Parameters<typeof createHostSession>[0]> = {},
+) =>
+	createHostSession({
+		transport,
 		clock,
 		startTicking: clock.startTicking,
 		map: testMap,
+		bots: idleBots,
 		createSeed: () => 1,
+		name: "",
+		...options,
 	});
+
+/** A Room on an in-memory network, with its Host already there. */
+const openRoom = (options: Parameters<typeof createHost>[2] = {}) => {
+	const clock = createFakeClock();
+	const network = createFakeNetwork(clock);
+	const host = createHost(clock, network.host(), options);
+	let browsers = 0;
 	/** Another browser opens the Room's link. */
-	const join = (delay = 0, version?: number) => {
+	const join = (
+		delay = 0,
+		{
+			version,
+			name = "",
+			token = `browser ${browsers++}`,
+		}: { version?: number; name?: string; token?: string } = {},
+	) => {
 		const { transport, line } = network.guest(delay);
-		const session = createGuestSession({ transport, clock, version });
+		const session = createGuestSession({
+			transport,
+			clock,
+			version,
+			name,
+			token,
+		});
 		clock.advance(4 * delay + 1);
 		return { session, line };
 	};
@@ -64,7 +100,10 @@ const problemOf = (session: RoomSession) => {
 const playersOf = (session: RoomSession) => {
 	const state = session.getState();
 	if (state.phase !== "lobby" && state.phase !== "match") return [];
-	return state.players.map(({ team, heroClass }) => `${team} ${heroClass}`);
+	return state.players.map(({ seat }) => {
+		const { team, heroClass } = SEATS[seat] ?? {};
+		return `${team} ${heroClass}`;
+	});
 };
 const heroOf = (session: RoomSession, id: number): HeroState => {
 	const hero = session.look()?.state.heroes.find((each) => each.id === id);
@@ -111,13 +150,13 @@ describe("joining a Room", () => {
 		clock.advance(1);
 		expect(playersOf(second)).toEqual(["blue knight", "blue archer"]);
 		join();
-		expect(playersOf(host)).toEqual(["blue knight", "red knight", "blue archer"]);
+		expect(playersOf(host)).toEqual(["blue knight", "blue archer", "red knight"]);
 	});
 
 	it("needs the same version of the game", () => {
 		const { host, join } = openRoom();
 
-		expect(problemOf(join(0, 999).session)).toBe("version");
+		expect(problemOf(join(0, { version: 999 }).session)).toBe("version");
 		expect(playersOf(host)).toEqual(["blue knight"]);
 	});
 
@@ -160,15 +199,11 @@ describe("joining a Room", () => {
 		const guest = createGuestSession({
 			transport: network.guest().transport,
 			clock,
+			name: "",
+			token: "browser",
 		});
 		clock.advance(5000);
-		createHostSession({
-			transport: network.host(),
-			clock,
-			startTicking: clock.startTicking,
-			map: testMap,
-			createSeed: () => 1,
-		});
+		createHost(clock, network.host());
 		clock.advance(roomTimeouts.redialEvery + 1);
 
 		expect(guest.getState()).toMatchObject({ phase: "lobby", playerId: 1 });
@@ -179,13 +214,7 @@ describe("joining a Room", () => {
 			const clock = createFakeClock();
 			const network = createFakeNetwork(clock);
 			network.serverAnswers = false;
-			const host = createHostSession({
-				transport: network.host(),
-				clock,
-				startTicking: clock.startTicking,
-				map: testMap,
-				createSeed: () => 1,
-			});
+			const host = createHost(clock, network.host());
 			clock.advance(roomTimeouts.signallingGiveUpAfter / 2);
 			expect(host.getState().phase).toBe("connecting");
 
@@ -194,6 +223,310 @@ describe("joining a Room", () => {
 			if (comesBack) expect(host.getState().phase).toBe("lobby");
 			else expect(problemOf(host)).toBe("could-not-connect");
 		}
+	});
+});
+
+const lobbyOf = (session: RoomSession) => {
+	const state = session.getState();
+	if (state.phase !== "lobby") throw new Error(`In phase ${state.phase}`);
+	return state;
+};
+const namesOf = (session: RoomSession) =>
+	lobbyOf(session).players.map(({ name }) => name);
+/** The Seats of a match, as `session` sees it. */
+const heroesOf = (session: RoomSession) =>
+	session
+		.look()
+		?.state.heroes.map(({ team, heroClass }) => `${team} ${heroClass}`);
+
+describe("the lobby", () => {
+	it("lets everyone move to a free Seat, but not to a taken one", () => {
+		const { clock, host, join } = openRoom();
+		const { session: guest } = join();
+
+		guest.sit(BLUE.mage);
+		clock.advance(1);
+		// Both are friends on the same team now.
+		for (const session of [host, guest]) {
+			expect(playersOf(session)).toEqual(["blue knight", "blue mage"]);
+		}
+
+		host.sit(BLUE.mage);
+		guest.sit(BLUE.knight);
+		guest.sit(6);
+		guest.sit(NaN);
+		clock.advance(1);
+		expect(playersOf(guest)).toEqual(["blue knight", "blue mage"]);
+
+		host.sit(RED.archer);
+		clock.advance(1);
+		expect(playersOf(guest)).toEqual(["red archer", "blue mage"]);
+	});
+
+	it("gives a Seat to only one of two people who want it at once", () => {
+		const { clock, host, join } = openRoom();
+		const { session: far } = join(80);
+		const { session: near } = join(20);
+
+		far.sit(RED.mage);
+		near.sit(RED.mage);
+		clock.advance(500);
+
+		for (const session of [host, far, near]) {
+			expect(playersOf(session)).toEqual([
+				"blue knight",
+				"red knight",
+				"red mage",
+			]);
+		}
+		expect(lobbyOf(near).playerId).toBe(2);
+	});
+
+	it("puts a newcomer on the team with fewer people", () => {
+		const { clock, host, join } = openRoom();
+		host.sit(RED.mage);
+		join().session.sit(RED.archer);
+		clock.advance(1);
+
+		join();
+		join();
+		expect(playersOf(host)).toEqual([
+			"red mage",
+			"red archer",
+			"blue knight",
+			"blue archer",
+		]);
+	});
+
+	it("keeps the teams within the size that the Host picks", () => {
+		const { clock, host, join } = openRoom();
+		const { session: guest } = join();
+		host.host?.setTeamSize(1);
+		clock.advance(1);
+		expect(lobbyOf(guest).settings.teamSize).toBe(1);
+
+		guest.sit(BLUE.mage);
+		clock.advance(1);
+		expect(playersOf(host)).toEqual(["blue knight", "red knight"]);
+		expect(problemOf(join().session)).toBe("full");
+
+		// Any class is fine, and even the same one.
+		guest.sit(RED.mage);
+		host.sit(BLUE.mage);
+		clock.advance(1);
+		expect(playersOf(guest)).toEqual(["blue mage", "red mage"]);
+
+		host.host?.setTeamSize(2);
+		expect(problemOf(join().session)).toBeNull();
+		expect(problemOf(join().session)).toBeNull();
+		expect(problemOf(join().session)).toBe("full");
+	});
+
+	it("keeps a size that is large enough for the people who are there", () => {
+		const { clock, host, join } = openRoom();
+		join().session.sit(BLUE.archer);
+		clock.advance(1);
+
+		host.host?.setTeamSize(1);
+		expect(lobbyOf(host).settings.teamSize).toBe(3);
+		host.host?.setTeamSize(2);
+		expect(lobbyOf(host).settings.teamSize).toBe(2);
+	});
+
+	it("shows everyone's name, also after a change", () => {
+		const { clock, host, join } = openRoom({ name: "Ana" });
+		const { session: guest } = join(0, { name: "  Bo  " });
+		expect(namesOf(guest)).toEqual(["Ana", "Bo"]);
+
+		guest.rename("Bea");
+		host.rename("");
+		clock.advance(1);
+		for (const session of [host, guest]) {
+			expect(namesOf(session)).toEqual(["", "Bea"]);
+		}
+	});
+
+	it("shows no name that is too long or has hidden characters", () => {
+		expect(cleanName(`a${"b".repeat(100)}`)).toHaveLength(16);
+		expect(cleanName("A\u202Ena\n\n Li\u0000")).toBe("Ana Li");
+		expect(cleanName(" \u200B ")).toBe("");
+	});
+
+	it("sends a removed Guest away, whose browser can't come back", () => {
+		const kept: string[] = [];
+		const onRemoved = (token: string) => kept.push(token);
+		const { clock, host, join } = openRoom({ onRemoved });
+		const { session: removed } = join(0, { token: "one" });
+		const { session: other } = join(0, { token: "two" });
+
+		host.host?.remove(lobbyOf(removed).playerId);
+		clock.advance(1);
+		expect(problemOf(removed)).toBe("removed");
+		for (const session of [host, other]) {
+			expect(playersOf(session)).toEqual(["blue knight", "blue archer"]);
+		}
+		expect(problemOf(join(0, { token: "one" }).session)).toBe("removed");
+		expect(problemOf(join(0, { token: "three" }).session)).toBeNull();
+		expect(kept).toEqual(["one"]);
+
+		// Not even after the Host has refreshed the page.
+		const later = openRoom({ removed: kept });
+		expect(problemOf(later.join(0, { token: "one" }).session)).toBe("removed");
+	});
+
+	it("never lets the Host remove themself", () => {
+		const { host } = openRoom();
+		host.host?.remove(lobbyOf(host).playerId);
+		expect(playersOf(host)).toEqual(["blue knight"]);
+	});
+
+	it("ignores what isn't a message, or comes from someone who isn't in", () => {
+		const { clock, network, host } = openRoom();
+		const { transport } = network.guest();
+		transport.open({
+			open: () => {
+				const connection = transport.connect({
+					open: () => {
+						for (const message of [
+							null,
+							"sit",
+							{ type: "sit", seat: RED.mage },
+							{ type: "rename", name: "Eve" },
+							{ type: "start" },
+							{ type: "hello", version: PROTOCOL_VERSION, name: 7 },
+							{ type: "sit", seat: "5" },
+							{ type: "rename" },
+							{ type: "hello", version: PROTOCOL_VERSION, name: "Twice" },
+						]) {
+							connection.sendEvent(message);
+						}
+					},
+					event: () => {},
+					state: () => {},
+					close: () => {},
+					fail: () => {},
+				});
+			},
+			lost: () => {},
+		});
+		clock.advance(5);
+
+		expect(playersOf(host)).toEqual(["blue knight", "red knight"]);
+		expect(namesOf(host)).toEqual(["", ""]);
+	});
+});
+
+describe("starting a match", () => {
+	it.each([1, 2, 3, 4, 5, 6])("works with %i people, and bots for the rest", (count) => {
+		const played = new Set<number>();
+		const bots: Bots = {
+			chooseInput: (_, seat) => {
+				played.add(seat);
+				return input({ moveY: 1 });
+			},
+		};
+		const { host, join, play } = openRoom({ bots });
+		const guests = Array.from({ length: count - 1 }, () => join().session);
+		host.host?.start();
+		const everyone = [host, ...guests];
+		play(1000, everyone.map((session) => ({ session, does: input() })));
+
+		for (const session of everyone) {
+			expect(heroesOf(session)).toEqual(
+				SEATS.map(({ team, heroClass }) => `${team} ${heroClass}`),
+			);
+		}
+		const people = host.getState();
+		if (people.phase !== "match") throw new Error("There is no match");
+		const seats = people.players.map(({ seat }) => seat);
+		expect(seats).toHaveLength(count);
+		const isBot = ({ id }: { id: number }) => !seats.includes(id);
+		expect([...played].sort()).toEqual(SEATS.filter(isBot).map(({ id }) => id));
+		for (const { id } of SEATS) {
+			expect(heroOf(guests[0] ?? host, id).moving).toBe(isBot({ id }));
+		}
+	});
+
+	it.each<[TeamSize, number, number, string[]]>([
+		[1, BLUE.mage, RED.archer, ["blue mage", "red archer"]],
+		[
+			2,
+			BLUE.mage,
+			BLUE.archer,
+			["blue archer", "blue mage", "red knight", "red archer"],
+		],
+		[
+			2,
+			BLUE.knight,
+			RED.mage,
+			["blue knight", "blue archer", "red knight", "red mage"],
+		],
+	])("fills teams of %i up in order, with people in Seats %i and %i", (teamSize, hosts, guests, heroes) => {
+		const { clock, host, join, play } = openRoom();
+		const { session: guest } = join();
+		host.sit(hosts);
+		guest.sit(guests);
+		clock.advance(1);
+		host.host?.setTeamSize(teamSize);
+		host.host?.start();
+		play(300, [{ session: guest }]);
+
+		expect(heroesOf(host)).toEqual(heroes);
+		expect(heroesOf(guest)).toEqual(heroes);
+	});
+
+	it("gives the bots the level that the Host picks", () => {
+		const levels = new Set<string>();
+		const bots: Bots = {
+			chooseInput: (_state, _seat, level) => {
+				levels.add(level);
+				return input();
+			},
+		};
+		const { clock, host, join } = openRoom({ bots });
+		const { session: guest } = join();
+		expect(lobbyOf(guest).settings.difficulty).toBe("normal");
+		host.host?.setDifficulty("easy");
+		clock.advance(1);
+		expect(lobbyOf(guest).settings.difficulty).toBe("easy");
+
+		host.host?.start();
+		clock.advance(300);
+		expect([...levels]).toEqual(["easy"]);
+	});
+
+	it("fixes the Seats and settings until everyone is back in the lobby", () => {
+		const { clock, host, join } = openRoom();
+		const { session: guest } = join(20);
+		host.host?.start();
+		// It is still in the lobby when it asks.
+		guest.sit(RED.mage);
+		host.sit(BLUE.mage);
+		host.host?.setTeamSize(1);
+		host.host?.setDifficulty("easy");
+		clock.advance(300);
+		host.host?.endMatch();
+		clock.advance(300);
+
+		for (const session of [host, guest]) {
+			expect(playersOf(session)).toEqual(["blue knight", "red knight"]);
+			expect(lobbyOf(session).settings).toEqual({
+				teamSize: 3,
+				difficulty: "normal",
+			});
+		}
+
+		guest.sit(BLUE.knight);
+		host.sit(RED.mage);
+		clock.advance(300);
+		guest.sit(BLUE.knight);
+		clock.advance(300);
+		host.host?.start();
+		clock.advance(300);
+		guest.control(input({ moveY: 1 }));
+		clock.advance(100);
+		expect(playersOf(guest)).toEqual(["red mage", "blue knight"]);
+		expect(heroOf(host, BLUE.knight).moving).toBe(true);
 	});
 });
 
@@ -216,7 +549,7 @@ describe("a match in a Room", () => {
 			],
 			() => {
 				for (const [index, session] of everyone.entries()) {
-					deaths[index]?.add(heroOf(session, 1).deaths);
+					deaths[index]?.add(heroOf(session, RED.knight).deaths);
 				}
 			},
 		);
@@ -231,8 +564,8 @@ describe("a match in a Room", () => {
 				isDead: death !== null,
 				health: Math.round(health),
 			}));
-		expect(heroOf(host, 0).kills).toBeGreaterThanOrEqual(1);
-		expect(heroOf(host, 1).deaths).toBe(heroOf(host, 0).kills);
+		expect(heroOf(host, BLUE.knight).kills).toBeGreaterThanOrEqual(1);
+		expect(heroOf(host, RED.knight).deaths).toBe(heroOf(host, BLUE.knight).kills);
 		for (const guest of guests) expect(score(guest)).toEqual(score(host));
 		for (const seen of deaths) expect(seen).toEqual(deaths[0]);
 	});
@@ -243,18 +576,18 @@ describe("a match in a Room", () => {
 		const { session: archer } = join(50);
 		host.host?.start();
 		clock.advance(300);
-		const before = [1, 2].map((id) => heroOf(host, id));
+		const before = [RED.knight, BLUE.archer].map((id) => heroOf(host, id));
 
 		play(1000, [
 			{ session: red, does: input({ moveX: 1 }) },
 			{ session: archer, does: input({ moveY: -1, moveX: -1 }) },
 		]);
 
-		const after = [1, 2].map((id) => heroOf(host, id));
+		const after = [RED.knight, BLUE.archer].map((id) => heroOf(host, id));
 		expect(after[0]?.x).toBeGreaterThan((before[0]?.x ?? 0) + 100);
 		expect(after[0]?.y).toBe(before[0]?.y);
 		expect(after[1]?.x).toBeLessThan((before[1]?.x ?? 0) - 50);
-		expect(heroOf(host, 0).moving).toBe(false);
+		expect(heroOf(host, BLUE.knight).moving).toBe(false);
 	});
 
 	it("counts a press that is shorter than a step", () => {
@@ -267,7 +600,7 @@ describe("a match in a Room", () => {
 		session.control(input());
 		clock.advance(150);
 
-		expect(heroOf(host, 1).attack).not.toBeNull();
+		expect(heroOf(host, RED.knight).attack).not.toBeNull();
 	});
 
 	it("stops a Hero whose player is away, such as in a hidden tab", () => {
@@ -275,10 +608,10 @@ describe("a match in a Room", () => {
 		const { session } = join();
 		host.host?.start();
 		play(300, [{ session, does: input({ moveY: 1 }) }]);
-		expect(heroOf(host, 1).moving).toBe(true);
+		expect(heroOf(host, RED.knight).moving).toBe(true);
 
 		clock.advance(roomTimeouts.inputStaleAfter + 100);
-		expect(heroOf(host, 1).moving).toBe(false);
+		expect(heroOf(host, RED.knight).moving).toBe(false);
 	});
 
 	it("draws a Guest about 100 ms behind the newest state", () => {
@@ -374,8 +707,9 @@ describe("a match in a Room", () => {
 		}
 	});
 
-	it("goes on without a Guest who left", () => {
-		const { clock, host, join, play } = openRoom();
+	it("goes on with a bot for a Guest who left", () => {
+		const bots: Bots = { chooseInput: () => input({ moveY: 1 }) };
+		const { clock, host, join, play } = openRoom({ bots });
 		const { session: leaver } = join();
 		const { session: stayer } = join();
 		host.host?.start();
@@ -385,7 +719,8 @@ describe("a match in a Room", () => {
 		play(1000, [{ session: stayer, does: input({ moveX: -1 }) }]);
 
 		expect(playersOf(stayer)).toEqual(["blue knight", "blue archer"]);
-		expect(heroOf(stayer, 2).moving).toBe(true);
+		expect(heroOf(stayer, BLUE.archer).moving).toBe(true);
+		expect(heroOf(stayer, RED.knight).moving).toBe(true);
 		expect(stepOf(stayer)).toBeGreaterThan(30);
 	});
 
@@ -445,29 +780,23 @@ it("a backed-up Guest never has much waiting", () => {
 	// Counted at the transport, because a session doesn't show it.
 	const { transport, line } = network.guest();
 	let backlog = 0;
-	const host = createHostSession({
-		transport: {
-			...network.host(),
-			open: (handlers) =>
-				network.host().open({
-					...handlers,
-					accept: (connection) =>
-						handlers.accept({
-							...connection,
-							get backlog() {
-								backlog = Math.max(backlog, connection.backlog);
-								return connection.backlog;
-							},
-						}),
-				}),
-		},
-		clock,
-		startTicking: clock.startTicking,
-		map: testMap,
-		createSeed: () => 1,
+	const host = createHost(clock, {
+		...network.host(),
+		open: (handlers) =>
+			network.host().open({
+				...handlers,
+				accept: (connection) =>
+					handlers.accept({
+						...connection,
+						get backlog() {
+							backlog = Math.max(backlog, connection.backlog);
+							return connection.backlog;
+						},
+					}),
+			}),
 	});
 	clock.advance(1);
-	createGuestSession({ transport, clock });
+	createGuestSession({ transport, clock, name: "", token: "browser" });
 	clock.advance(1);
 	line.stall(true);
 	host.host?.start();

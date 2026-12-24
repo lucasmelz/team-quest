@@ -93,6 +93,28 @@ describe("results", () => {
 		]);
 	});
 
+	it("list who played each Hero, if there are names", () => {
+		render(
+			<Results
+				result={{ end: "time", winner: null, decidedBy: null }}
+				heroes={[hero({ id: 2 }), hero({ id: 5, team: "red" })]}
+				playerId={2}
+				names={{ 2: "Ana", 5: "Bot" }}
+			>
+				Next
+			</Results>,
+		);
+
+		const rows = screen.getAllByRole("row").map((row) =>
+			Array.from(row.children, (cell) => cell.textContent).slice(0, 2),
+		);
+		expect(rows).toEqual([
+			["Hero", "Player"],
+			["Blue Archer (you)", "Ana"],
+			["Red Archer", "Bot"],
+		]);
+	});
+
 	it("show what comes next, but not to a key that is still held", () => {
 		show({ end: "time", winner: null, decidedBy: null });
 		const button = screen.getByRole("button", { name: "Play again" });

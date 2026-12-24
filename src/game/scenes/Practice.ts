@@ -1,6 +1,6 @@
-import { placeTeams } from "../../sim/botMatch";
 import { type Bots, type Difficulty, createBots } from "../../sim/bots";
 import { createRandom } from "../../sim/random";
+import { placeHeroes } from "../../sim/seats";
 import { type Simulation, createSimulation } from "../../sim/simulation";
 import type {
 	HeroClass,
@@ -81,7 +81,7 @@ export class Practice extends MatchScene {
 	private startMatch(heroClass: HeroClass, difficulty: Difficulty) {
 		this.heroClass = heroClass;
 		this.difficulty = difficulty;
-		const heroes = placeTeams(this.map);
+		const heroes = placeHeroes(this.map);
 		const player = heroes.find(
 			(hero) => hero.team === PLAYER_TEAM && hero.heroClass === heroClass,
 		);

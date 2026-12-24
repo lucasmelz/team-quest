@@ -1,22 +1,8 @@
 import { type Difficulty, createBots } from "./bots";
 import { createRandom } from "./random";
-import { type MatchMap, type MatchSetup, createSimulation } from "./simulation";
-import type { HeroClass, HeroInput, MatchEvent, MatchState, Team } from "./state";
-
-const CLASSES: readonly HeroClass[] = ["knight", "archer", "mage"];
-const TEAMS: readonly Team[] = ["blue", "red"];
-
-/** A Hero of every class for both teams, at their spawns, with ids from 0. */
-export const placeTeams = ({ teams }: MatchMap): MatchSetup["heroes"] =>
-	TEAMS.flatMap((team, teamIndex) =>
-		CLASSES.map((heroClass, index) => {
-			const { spawns } = teams[team];
-			const spawn = spawns[index % spawns.length];
-			if (!spawn) throw new Error(`${team} has no spawn`);
-			const id = teamIndex * CLASSES.length + index;
-			return { id, team, heroClass, ...spawn };
-		}),
-	);
+import { type Seat, placeHeroes } from "./seats";
+import { type MatchMap, createSimulation } from "./simulation";
+import type { HeroInput, MatchEvent, MatchState, Team } from "./state";
 
 export type BotStep = {
 	before: MatchState;
@@ -26,8 +12,8 @@ export type BotStep = {
 };
 
 /**
- * Prepares matches between six bots, without any graphics or waiting. `play`
- * returns how one ended. The same seed and levels always give the same match.
+ * Prepares matches between bots, without any graphics or waiting. `play` returns
+ * how one ended. The same seed, levels and Seats always give the same match.
  */
 export const createBotMatches = (map: MatchMap) => {
 	const simulation = createSimulation(map);
@@ -36,15 +22,18 @@ export const createBotMatches = (map: MatchMap) => {
 		play: ({
 			seed,
 			levels,
+			seats,
 			onStep,
 		}: {
 			seed: number;
 			levels: Record<Team, Difficulty>;
+			/** All six, unless it says otherwise. */
+			seats?: readonly Seat[];
 			/** Told about every step, to watch or measure the match. */
 			onStep?: (step: BotStep) => void;
 		}): MatchState => {
 			const rng = createRandom(seed);
-			let state = simulation.start({ seed, heroes: placeTeams(map) });
+			let state = simulation.start({ seed, heroes: placeHeroes(map, seats) });
 			while (!state.result) {
 				const before = state;
 				const inputs: Record<number, HeroInput> = {};

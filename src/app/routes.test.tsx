@@ -1,9 +1,9 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import type { LoadGame, OpenGame } from "./PracticeRoute";
 import type { LoadOnlineGame, OpenRoom } from "./RoomRoute";
-import { hostToken } from "../online/hostedRoom";
+import { keepRemoved, readHostedRoom } from "../online/hostedRoom";
 import { appRoutes } from "./routes";
 
 /** Stands in for Phaser, which needs a real canvas. */
@@ -18,7 +18,7 @@ const fakeGame = () => {
 	return { destroy, restart, openGame, loadGame };
 };
 
-const renderApp = (path: string, loadGame: LoadGame) => {
+const renderApp = (path: string, loadGame?: LoadGame) => {
 	const loadOnlineGame = vi.fn<LoadOnlineGame>();
 	const openRoom = vi.fn<OpenRoom>(() => new Promise(() => {}));
 	const router = createMemoryRouter(
@@ -51,14 +51,30 @@ describe("start menu", () => {
 		const router = renderApp("/", fakeGame().loadGame);
 
 		await act(async () => {
-			fireEvent.click(screen.getByRole("button", { name: "Play with friends" }));
+			fireEvent.click(screen.getByRole("button", { name: "Play" }));
 		});
 
 		const id = router.openRoom.mock.calls[0]?.[0] ?? "";
 		expect(id).toMatch(/^teamquest-[0-9a-f]{16}$/);
 		expect(router.state.location.pathname).toBe(`/room/${id}`);
-		expect(hostToken(id)).toMatch(/^[0-9a-f]{32}$/);
-		expect(hostToken("teamquest-another")).toBeNull();
+		expect(readHostedRoom(id)?.token).toMatch(/^[0-9a-f]{32}$/);
+		expect(readHostedRoom("teamquest-another")).toBeNull();
+
+		// It keeps whom the Host has removed, for after a refresh.
+		keepRemoved(id, "one");
+		keepRemoved(id, "two");
+		expect(readHostedRoom(id)?.removed).toEqual(["one", "two"]);
+	});
+
+	it("has no way to the practice match, which is only for development", async () => {
+		const { loadGame } = fakeGame();
+		renderApp("/", loadGame);
+		expect(screen.queryByText(/practice/i)).toBeNull();
+		cleanup();
+
+		const router = renderApp("/practice");
+		await screen.findByRole("heading", { name: "Team Quest" });
+		expect(router.state.location.pathname).toBe("/");
 	});
 
 	it("opens for an unknown URL", async () => {
@@ -74,10 +90,10 @@ describe("start menu", () => {
 describe("practice", () => {
 	it("opens one game per visit and destroys it on leaving", async () => {
 		const { destroy, openGame, loadGame } = fakeGame();
-		renderApp("/", loadGame);
+		const router = renderApp("/", loadGame);
 
 		for (const visit of [1, 2, 3]) {
-			await click("Practice");
+			await act(() => router.navigate("/practice"));
 			expect(openGame).toHaveBeenCalledTimes(visit);
 			expect(destroy).toHaveBeenCalledTimes(visit - 1);
 			expect(document.querySelectorAll("canvas")).toHaveLength(1);
