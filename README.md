@@ -15,7 +15,7 @@ Friends can also come in during a match, and take over a Hero that a bot is play
 
 Both teams send waves of minions down the lane, slimes and eyeballs, which fight each other and any enemy Hero in reach. If you die, you respawn in your base, the paved area on your side, where you also recover health.
 
-You win by destroying the enemy Core, which nothing can hurt until its Tower has fallen. The Tower attacks your minions first, so let them go ahead, and it turns on you if you hit an enemy Hero near it. At 12:00 the match ends, and the healthier Core wins, then the healthier Tower, then the team with more kills.
+You win by destroying the enemy Core, which nothing can hurt until its Tower has fallen. The Tower attacks your minions first, so let them go ahead, and it turns on you if you hit an enemy Hero near it. At 12:00 the match ends, and the healthier Core wins, then the healthier Tower, then the team with the higher score. The score is at the top of the screen: a team gets a point whenever an enemy Hero dies, whatever killed them.
 
 - **Move:** WASD or the arrow keys
 - **Aim:** the mouse

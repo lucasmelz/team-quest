@@ -3,7 +3,7 @@ import { ABILITY_KEYS } from "../../sim/abilities";
 import { hasEffect } from "../../sim/effects";
 import { GEAR_SLOTS, maxHealth } from "../../sim/gear";
 import { STEPS_PER_SECOND } from "../../sim/simulation";
-import { teamKills } from "../../sim/result";
+import { teamScore } from "../../sim/result";
 import type { HeroState, MatchState, Team } from "../../sim/state";
 import type { Rect } from "../../sim/tileGrid";
 import { GEAR_KEYS } from "../input/gearKeys";
@@ -16,8 +16,8 @@ import { GearPanel } from "./GearPanel";
 /** In the bottom left corner. The minimap is in the bottom right one. */
 const HEALTH_BAR = { width: 220, height: 20 };
 const MARGIN = 9;
-/** At the top, in the middle: the kills of Blue, the time, the kills of Red. */
-const SCORE = { width: 176, height: 34, killsFromMiddle: 62 };
+/** At the top, in the middle: the score of Blue, the time, the score of Red. */
+const SCORE = { width: 176, height: 34, pointsFromMiddle: 62 };
 /** Under the score. */
 const COVERED = {
 	y: 62,
@@ -34,7 +34,7 @@ export type HudData = {
 	bases: Record<Team, Rect>;
 };
 
-/** Over the match: the timer, the kill score, and the player's own state. */
+/** Over the match: the timer, the score, and the player's own state. */
 export class Hud extends Phaser.Scene {
 	private hudData!: HudData;
 	private healthBar!: HealthBar;
@@ -45,7 +45,7 @@ export class Hud extends Phaser.Scene {
 	private abilities!: AbilityBox[];
 	private gear!: GearPanel;
 	private timeText!: Phaser.GameObjects.Text;
-	private killTexts!: Record<Team, Phaser.GameObjects.Text>;
+	private scoreTexts!: Record<Team, Phaser.GameObjects.Text>;
 
 	constructor() {
 		super("Hud");
@@ -100,11 +100,11 @@ export class Hud extends Phaser.Scene {
 			0.6,
 		);
 		this.timeText = this.addText(middle.x, middle.y, 20);
-		const addKills = (team: Team, side: -1 | 1) =>
-			this.addText(middle.x + SCORE.killsFromMiddle * side, middle.y, 22)
+		const addScore = (team: Team, side: -1 | 1) =>
+			this.addText(middle.x + SCORE.pointsFromMiddle * side, middle.y, 22)
 				// Lighter than the team's colour, to be easy to read.
 				.setTint(0xffffff, 0xffffff, teamColors[team], teamColors[team]);
-		this.killTexts = { blue: addKills("blue", -1), red: addKills("red", 1) };
+		this.scoreTexts = { blue: addScore("blue", -1), red: addScore("red", 1) };
 	}
 
 	override update() {
@@ -112,7 +112,7 @@ export class Hud extends Phaser.Scene {
 		this.coveredText.setVisible(!result && this.hudData.isCovered());
 		this.timeText.setText(formatMatchTime(step));
 		for (const team of ["blue", "red"] as const) {
-			this.killTexts[team].setText(String(teamKills(heroes, team)));
+			this.scoreTexts[team].setText(String(teamScore(heroes, team)));
 		}
 
 		const hero = this.findHero();

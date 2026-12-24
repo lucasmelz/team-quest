@@ -137,7 +137,7 @@ export type BuildingState = {
 	target: { id: number; provoked: boolean } | null;
 };
 
-/** What decides a match, from the first to the last. */
+/** What decides a match, from the first to the last. `kills` is the score. */
 export type Tiebreak = "core-health" | "tower-health" | "kills";
 
 export type MatchResult = {
