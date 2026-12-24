@@ -82,7 +82,7 @@ const button = (name: string) => screen.getByRole("button", { name });
 const seatsOf = (team: string) =>
 	within(screen.getByRole("region", { name: `${team} team` }))
 		.getAllByRole("listitem")
-		.map((seat) => seat.querySelector(".seat-player")?.textContent);
+		.map((seat) => seat.querySelector(".hero-status > span")?.textContent);
 afterEach(() => {
 	vi.restoreAllMocks();
 	localStorage.clear();
@@ -95,8 +95,9 @@ describe("the lobby", () => {
 		expect(screen.getByRole("heading")).toHaveTextContent("Connecting…");
 
 		await set(lobby(0, [HOST]));
-		expect(seatsOf("Blue")).toEqual(["Ana (you)", "Bot", "Bot"]);
-		expect(seatsOf("Red")).toEqual(["Bot", "Bot", "Bot"]);
+		expect(seatsOf("Blue")).toEqual(["You", "Free", "Free"]);
+		expect(seatsOf("Red")).toEqual(["Free", "Free", "Free"]);
+		expect(screen.getByText(/^Bots play/)).toBeInTheDocument();
 		fireEvent.click(button("Start"));
 		expect(host.start).toHaveBeenCalledOnce();
 	});
@@ -115,8 +116,9 @@ describe("the lobby", () => {
 		await set(lobby(0, BOTH, { teamSize: 1, difficulty: "easy" }));
 		expect(button("1v1")).toHaveAttribute("aria-pressed", "true");
 		expect(button("Easy")).toHaveAttribute("aria-pressed", "true");
-		expect(seatsOf("Blue")).toEqual(["Ana (you)", "Empty", "Empty"]);
-		expect(seatsOf("Red")).toEqual(["Player 2", "Empty", "Empty"]);
+		expect(seatsOf("Blue")).toEqual(["You", "Free", "Free"]);
+		expect(seatsOf("Red")).toEqual(["Player 2", "Team full", "Team full"]);
+		expect(screen.getByText(/^Each team has one Hero/)).toBeInTheDocument();
 	});
 
 	it("says why a team size is too small", async () => {
@@ -155,34 +157,41 @@ describe("the lobby", () => {
 		const { set, sit } = await renderRoom(false);
 		await set(lobby(1, BOTH, { teamSize: 2, difficulty: "easy" }));
 
-		expect(seatsOf("Blue")).toEqual(["Ana", "Bot", "Empty"]);
-		expect(seatsOf("Red")).toEqual(["Player 2 (you)", "Bot", "Empty"]);
+		expect(seatsOf("Blue")).toEqual(["Ana", "Free", "Free"]);
+		expect(seatsOf("Red")).toEqual(["You", "Free", "Free"]);
 		expect(screen.getByText(/^2v2, with bots on Easy/)).toHaveTextContent(
 			/Waiting for the Host/,
 		);
 		const names = screen
 			.getAllByRole("button")
+			.filter((each) => !each.matches(":disabled"))
 			.map((each) => each.getAttribute("aria-label") ?? each.textContent);
 		expect(names).toEqual([
 			"Copy link",
-			"Move to Blue Archer",
-			"Move to Blue Mage",
-			"Move to Red Archer",
-			"Move to Red Mage",
+			"Play as Blue Archer",
+			"Play as Blue Mage",
+			"Red Knight: You",
+			"Play as Red Archer",
+			"Play as Red Mage",
 		]);
+		expect(button("Red Knight: You")).toHaveAttribute("aria-pressed", "true");
+		expect(button("Blue Knight: Ana")).toBeDisabled();
 
-		fireEvent.click(button("Move to Blue Mage"));
+		fireEvent.click(button("Red Knight: You"));
+		expect(sit).not.toHaveBeenCalled();
+		fireEvent.click(button("Play as Blue Mage"));
 		expect(sit).toHaveBeenCalledExactlyOnceWith(2);
 		// The Host decides, so nothing has changed yet.
-		expect(seatsOf("Red")[0]).toBe("Player 2 (you)");
+		expect(seatsOf("Red")[0]).toBe("You");
 	});
 
-	it("offers no Seat on a team that is full", async () => {
+	it("offers no Hero of a team that is full", async () => {
 		const { set } = await renderRoom(false);
 		await set(lobby(1, BOTH, { teamSize: 1 }));
 
-		expect(screen.queryByRole("button", { name: /^Move to Blue/ })).toBeNull();
-		expect(screen.getAllByRole("button", { name: /^Move to Red/ })).toHaveLength(2);
+		expect(button("Blue Mage: Team full")).toBeDisabled();
+		expect(screen.queryByRole("button", { name: /^Play as Blue/ })).toBeNull();
+		expect(screen.getAllByRole("button", { name: /^Play as Red/ })).toHaveLength(2);
 	});
 
 	it("takes a name, which the browser remembers", async () => {
@@ -199,7 +208,6 @@ describe("the lobby", () => {
 		// What comes back from the Host doesn't disturb the typing.
 		await set(lobby(1, [HOST, { ...GUEST, name: "Bo" }]));
 		expect(field.value).toBe("Bo ");
-		expect(seatsOf("Red")[0]).toBe("Bo (you)");
 	});
 
 	it("has a link to the Room to copy", async () => {

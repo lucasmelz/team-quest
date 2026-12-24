@@ -9,6 +9,13 @@ export const classNames: Record<HeroClass, string> = {
 	mage: "Mage",
 };
 
+/** What each class is like to play, in a few words. */
+export const classAbout: Record<HeroClass, string> = {
+	knight: "Tough, fights up close",
+	archer: "Shoots from far away",
+	mage: "Fragile, hits groups",
+};
+
 export const difficultyNames: Record<Difficulty, string> = {
 	easy: "Easy",
 	normal: "Normal",
