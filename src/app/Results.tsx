@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import type { EndedMatch } from "../game/scenes/Practice";
+import { type ReactNode, useEffect, useRef } from "react";
+import type { EndedMatch } from "../game/scenes/MatchScene";
 import type { MatchResult } from "../sim/state";
 import { classNames, teamNames } from "./names";
 
@@ -22,17 +22,20 @@ const reasonOf = ({ end, winner, decidedBy }: MatchResult) => {
 		: `${start} The teams were level on everything.`;
 };
 
-type ResultsProps = EndedMatch & { onPlayAgain: () => void };
+type ResultsProps = EndedMatch & {
+	/** What comes next, under the table. */
+	children: ReactNode;
+};
 
 /** Who won a match and why, and how each Hero did. */
 export const Results = ({
 	result,
 	heroes,
 	playerId,
-	onPlayAgain,
+	children,
 }: ResultsProps) => {
 	const screenRef = useRef<HTMLElement>(null);
-	// Takes the focus, so that a screen reader reads it. The button doesn't get
+	// Takes the focus, so that a screen reader reads it. A button doesn't get
 	// it, or a player who still attacks with Space would press it.
 	useEffect(() => screenRef.current?.focus(), []);
 
@@ -76,9 +79,7 @@ export const Results = ({
 					))}
 				</tbody>
 			</table>
-			<button type="button" className="button" onClick={onPlayAgain}>
-				Play again
-			</button>
+			{children}
 		</section>
 	);
 };

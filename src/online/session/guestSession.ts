@@ -1,0 +1,149 @@
+import { drawBehind, roomTimeouts } from "../config";
+import { type Clock, type RoomTimeouts, createTimer } from "./clock";
+import { encodeInput } from "./inputs";
+import { type Playback, createPlayback } from "./playback";
+import {
+	type GuestMessage,
+	type HostMessage,
+	PROTOCOL_VERSION,
+} from "./protocol";
+import { type RoomProblem, type RoomSession, createRoomStore } from "./room";
+import { createSignalling } from "./signalling";
+import { decodeState } from "./stateCodec";
+import type { Connection, GuestTransport } from "./transport";
+
+type GuestSessionOptions = {
+	transport: GuestTransport;
+	clock: Clock;
+	/** Only tests change these. */
+	timeouts?: RoomTimeouts;
+	version?: number;
+};
+
+/**
+ * A Guest's side of a Room. It sends what the player does, and draws what the
+ * Host sends back. It decides nothing.
+ */
+export const createGuestSession = ({
+	transport,
+	clock,
+	timeouts = roomTimeouts,
+	version = PROTOCOL_VERSION,
+}: GuestSessionOptions): RoomSession => {
+	const store = createRoomStore();
+	let connection: Connection | null = null;
+	/** Whether the last dial found no Host. */
+	let hostMissing = false;
+	let match: { number: number; playback: Playback } | null = null;
+	let inputs = 0;
+
+	const redial = createTimer(clock);
+	const notFound = createTimer(clock);
+	const giveUp = createTimer(clock);
+	const stopTimers = () => {
+		for (const timer of [redial, notFound, giveUp]) timer.stop();
+	};
+
+	const leave = () => {
+		stopTimers();
+		signalling.stop();
+		connection = null;
+		transport.close();
+	};
+	const close = (problem: RoomProblem) => {
+		leave();
+		store.set({ phase: "closed", problem });
+	};
+
+	const hear = (message: HostMessage) => {
+		switch (message.type) {
+			case "refused":
+				close(message.reason);
+				return;
+			case "room": {
+				stopTimers();
+				const { players, playerId, match: number } = message;
+				if (number === null) {
+					match = null;
+					store.set({ phase: "lobby", players, playerId });
+					return;
+				}
+				if (match?.number !== number) {
+					match = { number, playback: createPlayback(drawBehind.guest) };
+				}
+				store.set({ phase: "match", players, playerId, match: number });
+				return;
+			}
+			case "events":
+				if (match?.number !== message.match) return;
+				match.playback.pushEvents(message.step, message.events);
+				return;
+		}
+	};
+
+	const dial = () => {
+		const isIn = () => store.getState().phase !== "connecting";
+		const mine = transport.connect({
+			open: () => {
+				hostMissing = false;
+				const hello: GuestMessage = { type: "hello", version };
+				mine.sendEvent(hello);
+			},
+			event: (message) => {
+				// The Host runs the match, so its messages are trusted.
+				if (connection === mine) hear(message as HostMessage);
+			},
+			state: (bytes) => {
+				if (connection !== mine || !match) return;
+				// A state can overtake the message that its match has started, or
+				// come after the next one has. Neither is of any use.
+				const state = decodeState(match.number, bytes);
+				if (state) match.playback.push(state, clock.now());
+			},
+			close: () => {
+				if (connection !== mine) return;
+				if (isIn()) close("host-lost");
+				else redial.start(timeouts.redialEvery, dial);
+			},
+			fail: (reason) => {
+				if (connection !== mine) return;
+				hostMissing = reason === "host-missing";
+				redial.start(timeouts.redialEvery, dial);
+			},
+		});
+		connection = mine;
+	};
+
+	const signalling = createSignalling({
+		clock,
+		timeouts,
+		open: transport.open,
+		reached: () => {
+			// Reached again: whatever was going on goes on.
+			if (connection) return;
+			notFound.start(timeouts.notFoundAfter, () => {
+				if (hostMissing) close("not-found");
+			});
+			giveUp.start(timeouts.joinGiveUpAfter, () =>
+				close(hostMissing ? "not-found" : "could-not-connect"),
+			);
+			dial();
+		},
+	});
+	giveUp.start(timeouts.signallingGiveUpAfter, () =>
+		close("could-not-connect"),
+	);
+	signalling.reach();
+
+	return {
+		getState: store.getState,
+		subscribe: store.subscribe,
+		look: () => match?.playback.look(clock.now()) ?? null,
+		control: (input) => {
+			if (!match) return;
+			connection?.sendState(encodeInput({ number: ++inputs, input }));
+		},
+		host: null,
+		leave,
+	};
+};

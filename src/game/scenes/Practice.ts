@@ -1,4 +1,3 @@
-import * as Phaser from "phaser";
 import { placeTeams } from "../../sim/botMatch";
 import { type Bots, type Difficulty, createBots } from "../../sim/bots";
 import { createRandom } from "../../sim/random";
@@ -6,37 +5,16 @@ import { type Simulation, createSimulation } from "../../sim/simulation";
 import type {
 	HeroClass,
 	HeroInput,
-	HeroState,
-	MatchResult,
 	MatchState,
 } from "../../sim/state";
-import {
-	COLLISION_LAYER,
-	type LaneMap,
-	type TiledMap,
-	laneMapFromTiled,
-} from "../../sim/tiledMap";
+import { type LaneMap, laneMapFromTiled } from "../../sim/tiledMap";
 import { type Loadout, defaultGear } from "../characters/gear";
-import { DeviceInput } from "../input/DeviceInput";
-import { MatchView } from "../match/MatchView";
 import { StepClock } from "../match/StepClock";
 import { blendStates } from "../match/blendStates";
-import type { HudData } from "./Hud";
-import type { MinimapData } from "./Minimap";
+import { type EndedMatch, MatchScene } from "./MatchScene";
 
 /** Whose Heroes the player can choose from. Bots play all the others. */
 const PLAYER_TEAM = "blue";
-
-/** How long everyone sees the Core fall before the results cover it, in ms. */
-const RESULTS_DELAY = 1500;
-
-/** Everything that the results screen shows. */
-export type EndedMatch = {
-	result: MatchResult;
-	heroes: readonly HeroState[];
-	/** The player's own Hero. */
-	playerId: number;
-};
 
 export type PracticeOptions = {
 	/** Asked before every frame, so changes show at once. */
@@ -50,27 +28,21 @@ export type PracticeOptions = {
 };
 
 /** A whole match, with the player as one of the Blue Heroes and five bots. */
-export class Practice extends Phaser.Scene {
+export class Practice extends MatchScene {
 	private readonly options: PracticeOptions;
 	private map!: LaneMap;
 	private simulation!: Simulation;
 	private bots!: Bots;
 	/** Where the bots of this match get their luck from. */
 	private random!: () => number;
-	private devices!: DeviceInput;
-	private view!: MatchView;
 	private clock!: StepClock;
 	private heroClass!: HeroClass;
 	private difficulty!: Difficulty;
-	private playerId!: number;
 	private previous!: MatchState;
 	private current!: MatchState;
-	/** What is on the screen, a moment behind `current`. */
-	private drawn!: MatchState;
-	private results: Phaser.Time.TimerEvent | undefined;
 
 	constructor(options: PracticeOptions) {
-		super("Practice");
+		super();
 		this.options = options;
 	}
 
@@ -80,41 +52,14 @@ export class Practice extends Phaser.Scene {
 		this.startMatch(getLoadout().heroClass, getDifficulty());
 	}
 
-	create() {
-		const map = this.make.tilemap({ key: "map" });
-		const tilesets = map.tilesets.map(({ name }) => {
-			const tileset = map.addTilesetImage(name);
-			if (!tileset) throw new Error(`Tileset not found: ${name}`);
-			return tileset;
-		});
-		for (const { name } of map.layers) {
-			if (name !== COLLISION_LAYER) map.createLayer(name, tilesets);
-		}
-
-		const tiled = this.cache.tilemap.get("map").data as TiledMap;
-		this.map = laneMapFromTiled(tiled);
+	override create() {
+		super.create();
+		this.map = laneMapFromTiled(this.tiled);
 		this.simulation = createSimulation(this.map);
 		this.bots = createBots(this.map);
-		this.devices = new DeviceInput(this);
-		this.view = new MatchView(this);
 		this.clock = new StepClock();
 		this.restart();
-
-		const camera = this.cameras.main;
-		// Stops at the edges of the map, so nothing outside it shows.
-		camera.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
-
-		const minimap: MinimapData = {
-			map: tiled,
-			getPlayerId: () => this.playerId,
-			getState: () => this.drawn,
-		};
-		this.scene.launch("Minimap", minimap);
-		const hud: HudData = {
-			getHeroId: () => this.playerId,
-			getState: () => this.drawn,
-		};
-		this.scene.launch("Hud", hud);
+		this.showOverlays();
 	}
 
 	override update(time: number) {
@@ -151,8 +96,7 @@ export class Practice extends Phaser.Scene {
 		};
 		this.previous = this.current;
 		this.drawn = this.current;
-		this.results?.remove();
-		this.input.keyboard?.enableGlobalCapture();
+		this.clearResults();
 		this.options.onEnded(null);
 	}
 
@@ -177,16 +121,7 @@ export class Practice extends Phaser.Scene {
 		this.view.play(events, state);
 		for (const event of events) {
 			if (event.type !== "match-ended") continue;
-			const { result } = event;
-			this.results = this.time.delayedCall(RESULTS_DELAY, () => {
-				// Lets Space and the arrow keys work on the results screen.
-				this.input.keyboard?.disableGlobalCapture();
-				this.options.onEnded({
-					result,
-					heroes: state.heroes,
-					playerId: this.playerId,
-				});
-			});
+			this.endMatch(state, event.result, this.options.onEnded);
 		}
 	}
 }

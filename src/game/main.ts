@@ -1,7 +1,9 @@
 import * as Phaser from 'phaser';
 import { Boot } from './scenes/Boot';
 import { Hud } from './scenes/Hud';
+import type { MatchScene } from './scenes/MatchScene';
 import { Minimap } from './scenes/Minimap';
+import { Online, type OnlineOptions } from './scenes/Online';
 import { Practice, type PracticeOptions } from './scenes/Practice';
 import { Preloader } from './scenes/Preloader';
 
@@ -42,12 +44,8 @@ class DisposableGame extends Phaser.Game {
     }
 }
 
-/**
- * Starts the game inside `parent`. `restart` begins a new match, and `destroy`
- * stops the game and removes all of it.
- */
-export const openGame = (parent: HTMLElement, options: PracticeOptions) => {
-    const practice = new Practice(options);
+/** Starts the game inside `parent`. The result stops it and removes all of it. */
+const startGame = (parent: HTMLElement, match: MatchScene) => {
     //  Find out more information about the Game Config at:
     //  https://docs.phaser.io/api-documentation/typedef/types-core#gameconfig
     const game = new DisposableGame({
@@ -61,7 +59,7 @@ export const openGame = (parent: HTMLElement, options: PracticeOptions) => {
         scene: [
             Boot,
             Preloader,
-            practice,
+            match,
             Minimap,
             Hud
         ],
@@ -80,5 +78,16 @@ export const openGame = (parent: HTMLElement, options: PracticeOptions) => {
     game.events.once(Phaser.Core.Events.READY, () => resized.observe(parent));
     game.events.once(Phaser.Core.Events.DESTROY, () => resized.disconnect());
 
-    return { restart: () => practice.restart(), destroy: () => game.destroy(true) };
+    return () => game.destroy(true);
 };
+
+/** Opens a practice match. `restart` begins a new one, and `destroy` closes it. */
+export const openGame = (parent: HTMLElement, options: PracticeOptions) => {
+    const practice = new Practice(options);
+    const destroy = startGame(parent, practice);
+    return { restart: () => practice.restart(), destroy };
+};
+
+/** Opens a match in a Room. The result closes it. */
+export const openOnlineGame = (parent: HTMLElement, options: OnlineOptions) =>
+    startGame(parent, new Online(options));
