@@ -6,7 +6,7 @@ import type { Pause, Player, Settings } from "./room";
  * Raise this whenever a message, the state or an input changes, or the rules in
  * a way that shows. People with different numbers can't play together.
  */
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;
 
 /** From a Guest, over the events channel. */
 export type GuestMessage =

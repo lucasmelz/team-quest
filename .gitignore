@@ -12,6 +12,7 @@ dist
 dist-ssr
 *.local
 raw_assets
+balance-reports
 
 # Editor directories and files
 .vscode/*

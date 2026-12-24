@@ -118,15 +118,13 @@ export const distanceToWall = (
 };
 
 /** The corners of a box, a little inside it, because touching a wall is fine. */
-const cornersOf = ({ x, y }: Point, box: Box): Point[] => {
-	const inside = 0.01;
-	return [box.left + inside, box.right - inside].flatMap((cornerX) =>
+const cornersOf = ({ x, y }: Point, box: Box, inside: number): Point[] =>
+	[box.left + inside, box.right - inside].flatMap((cornerX) =>
 		[box.top + inside, box.bottom - inside].map((cornerY) => ({
 			x: x + cornerX,
 			y: y + cornerY,
 		})),
 	);
-};
 
 /**
  * How far a box can go before it meets a wall, up to `distance`. The box must
@@ -141,7 +139,7 @@ export const boxDistanceToWall = (
 	distance: number,
 ) =>
 	Math.min(
-		...cornersOf(from, box).map((corner) =>
+		...cornersOf(from, box, 0.01).map((corner) =>
 			distanceToWall(grid, corner, angle, distance),
 		),
 	);
@@ -153,7 +151,9 @@ export const boxDistanceToWall = (
 export const isWayClear = (grid: TileGrid, from: Point, to: Point, box: Box) => {
 	const [x, y] = [to.x - from.x, to.y - from.y];
 	const [angle, distance] = [Math.atan2(y, x), Math.hypot(x, y)];
-	return cornersOf(from, box).every(
+	// No deeper than `moveBox` counts as touching, or whoever goes there could
+	// walk on into the wall.
+	return cornersOf(from, box, TOUCHING).every(
 		(corner) => distanceToWall(grid, corner, angle, distance) >= distance,
 	);
 };

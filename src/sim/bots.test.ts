@@ -164,6 +164,16 @@ describe("on the lane", () => {
 		expect(changes).toBeLessThan(16);
 	});
 
+	it("stands still at its post, even with the fastest boots", () => {
+		const gear = { weapon: 0, armour: 0, boots: 3 } as const;
+		// Its last step can end anywhere around the post.
+		for (let x = 700; x < 706; x += 0.5) {
+			const there = watch(match([{ id: BOT, x, y: LANE_Y, gear }]), 3);
+			const { moving } = botOf(watch(there, 0.1));
+			expect(moving, `from ${x}`).toBe(false);
+		}
+	});
+
 	it("waits at its own Tower without a wave", () => {
 		const start = match([{ id: BOT, ...MIDDLE }]);
 		const bot = botOf(watch(start, 8));

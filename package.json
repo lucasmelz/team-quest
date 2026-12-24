@@ -8,6 +8,7 @@
 		"build": "vite build",
 		"check:dist": "node scripts/check-dist-paths.ts",
 		"sounds": "node scripts/make-sounds.ts",
+		"balance": "node scripts/balance/run.ts",
 		"typecheck": "tsc -b",
 		"test": "vitest run",
 		"test:watch": "vitest",
