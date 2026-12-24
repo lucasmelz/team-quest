@@ -1,5 +1,10 @@
 import * as Phaser from "phaser";
-import type { HeroState, MatchResult, MatchState } from "../../sim/state";
+import type {
+	HeroState,
+	MatchEvent,
+	MatchResult,
+	MatchState,
+} from "../../sim/state";
 import {
 	COLLISION_LAYER,
 	type TiledMap,
@@ -7,6 +12,7 @@ import {
 } from "../../sim/tiledMap";
 import { DeviceInput } from "../input/DeviceInput";
 import { MatchView } from "../match/MatchView";
+import { SoundPlayer } from "../sound/SoundPlayer";
 import type { HudData } from "./Hud";
 import type { MinimapData } from "./Minimap";
 
@@ -32,6 +38,7 @@ export abstract class MatchScene extends Phaser.Scene {
 	protected playerId!: number;
 	/** What is on the screen. */
 	protected drawn!: MatchState;
+	private sounds!: SoundPlayer;
 	private results: Phaser.Time.TimerEvent | undefined;
 
 	constructor() {
@@ -54,6 +61,13 @@ export abstract class MatchScene extends Phaser.Scene {
 		this.tiled = this.cache.tilemap.get("map").data as TiledMap;
 		this.devices = new DeviceInput(this);
 		this.view = new MatchView(this);
+		this.sounds = new SoundPlayer(this);
+	}
+
+	/** Shows and plays what happened up to `state`, once. */
+	protected present(events: readonly MatchEvent[], state: MatchState) {
+		this.view.play(events, state);
+		this.sounds.play(events, state, this.playerId);
 	}
 
 	/**
