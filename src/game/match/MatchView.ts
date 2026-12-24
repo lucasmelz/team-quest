@@ -57,10 +57,11 @@ export class MatchView {
 		this.healthBarLayer = scene.add.layer();
 	}
 
-	draw(state: MatchState) {
+	/** `bots` are the ids of the Heroes to mark as played by a bot. */
+	draw(state: MatchState, bots: readonly number[] = []) {
 		const now = state.step / STEPS_PER_SECOND;
 		for (const hero of state.heroes) {
-			this.characterOf(hero.id).draw(hero, now);
+			this.characterOf(hero.id).draw(hero, now, bots.includes(hero.id));
 		}
 		for (const minion of state.minions) this.minionOf(minion).draw(minion, now);
 		for (const shot of state.shots) {

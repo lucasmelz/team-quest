@@ -11,6 +11,8 @@ import { type LayerFrame, facingOf, layerFrames, poseOf, rollAngle } from "./pos
 /** Around the feet, measured from the middle of the sprite. */
 const RING = { y: 27, width: 40, height: 18 };
 const HEALTH_BAR = { y: -34, width: 36, height: 4 };
+/** Above the health bar, for a Hero that a bot plays. */
+const BOT_LABEL = { y: -43, size: 10 };
 
 /** The copies that a dashing Hero leaves behind. */
 const TRAIL = { every: 22, alpha: 0.55, ms: 300, charge: 0xfdba74, roll: 0xffffff };
@@ -28,6 +30,7 @@ export class CharacterView {
 	private readonly scene: Phaser.Scene;
 	private readonly ring: Phaser.GameObjects.Ellipse;
 	private readonly healthBar: HealthBar;
+	private readonly botLabel: Phaser.GameObjects.Text;
 	private readonly effects: EffectsView;
 	private readonly characters: Phaser.GameObjects.Layer;
 	/** Where the last copy of a dashing Hero was left. */
@@ -45,11 +48,24 @@ export class CharacterView {
 		characters.add(this.container);
 		this.healthBar = new HealthBar(scene, HEALTH_BAR);
 		healthBars.add(this.healthBar.container);
+		this.botLabel = scene.add
+			.text(0, 0, "Bot", {
+				fontFamily: "system-ui, sans-serif",
+				fontSize: BOT_LABEL.size,
+				fontStyle: "bold",
+				color: "#ffffff",
+				stroke: "#000000",
+				strokeThickness: 3,
+				// The game is mostly shown larger than it is.
+				resolution: 3,
+			})
+			.setOrigin(0.5);
+		healthBars.add(this.botLabel);
 		this.effects = new EffectsView(scene, { ground, above: healthBars });
 	}
 
 	/** `now` is the time in the match, in seconds. */
-	draw(hero: HeroState, now: number) {
+	draw(hero: HeroState, now: number, isBot: boolean) {
 		const loop = `${hero.moving ? "walk" : "idle"}-${facingOf(hero.aim)}`;
 		if (loop !== this.loop.name || now < this.loop.since) {
 			this.loop = { name: loop, since: now };
@@ -83,6 +99,9 @@ export class CharacterView {
 		this.healthBar.container
 			.setVisible(!hero.death)
 			.setPosition(hero.x, hero.y + HEALTH_BAR.y);
+		this.botLabel
+			.setVisible(isBot && !hero.death)
+			.setPosition(hero.x, hero.y + BOT_LABEL.y);
 
 		// Characters lower on the screen stand in front, and all of them in front
 		// of the dead.
@@ -130,6 +149,7 @@ export class CharacterView {
 	destroy() {
 		this.container.destroy();
 		this.healthBar.destroy();
+		this.botLabel.destroy();
 		this.effects.destroy();
 	}
 }

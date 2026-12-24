@@ -42,6 +42,8 @@ export const createGuestSession = ({
 	/** Whether the last dial found no Host. */
 	let hostMissing = false;
 	let match: { number: number; playback: Playback } | null = null;
+	/** The last state that came while there was no match for it. */
+	let early: ArrayBuffer | null = null;
 	let inputs = 0;
 
 	const send = (message: GuestMessage) => connection?.sendEvent(message);
@@ -64,6 +66,15 @@ export const createGuestSession = ({
 		store.set({ phase: "closed", problem });
 	};
 
+	const draw = (
+		{ number, playback }: NonNullable<typeof match>,
+		bytes: ArrayBuffer,
+	) => {
+		// It may be from the match before. Then it is of no use.
+		const state = decodeState(number, bytes);
+		if (state) playback.push(state, clock.now());
+	};
+
 	const hear = (message: HostMessage) => {
 		switch (message.type) {
 			case "refused":
@@ -71,16 +82,33 @@ export const createGuestSession = ({
 				return;
 			case "room": {
 				stopTimers();
-				const { players, playerId, settings, match: number } = message;
-				if (number === null) {
+				const { players, playerId, settings } = message;
+				if (!message.match) {
 					match = null;
 					store.set({ phase: "lobby", players, playerId, settings });
 					return;
 				}
+				const { number, bots } = message.match;
 				if (match?.number !== number) {
 					match = { number, playback: createPlayback(drawBehind.guest) };
+					if (early) draw(match, early);
+					early = null;
 				}
-				store.set({ phase: "match", players, playerId, match: number });
+				store.set({
+					phase: "match",
+					players,
+					playerId,
+					match: number,
+					bots,
+					isPaused: false,
+				});
+				return;
+			}
+			case "choose": {
+				stopTimers();
+				const { players, playerId, bots, open } = message;
+				match = null;
+				store.set({ phase: "choosing", players, playerId, bots, open });
 				return;
 			}
 			case "events":
@@ -102,11 +130,11 @@ export const createGuestSession = ({
 				if (connection === mine) hear(message as HostMessage);
 			},
 			state: (bytes) => {
-				if (connection !== mine || !match) return;
-				// A state can overtake the message that its match has started, or
-				// come after the next one has. Neither is of any use.
-				const state = decodeState(match.number, bytes);
-				if (state) match.playback.push(state, clock.now());
+				if (connection !== mine) return;
+				if (match) draw(match, bytes);
+				// It can overtake the message that lets the Guest into the match, and
+				// after the match has ended no other one follows.
+				else early = bytes;
 			},
 			close: () => {
 				if (connection !== mine) return;

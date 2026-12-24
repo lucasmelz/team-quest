@@ -65,6 +65,12 @@ export const roomTimeouts: RoomTimeouts = {
 	joinGiveUpAfter: 20_000,
 	/** A player who sends no input for this long, such as from a hidden tab, stands still. */
 	inputStaleAfter: 500,
+	/** A bot takes over for a player who sends no input for this long. */
+	silentAfter: 3_000,
+	/** A bot covers for a player who presses nothing for this long. */
+	idleAfter: 30_000,
+	/** How long a Hero is kept for a Guest who is gone, before others can take it. */
+	holdHeroFor: 60_000,
 };
 
 /**

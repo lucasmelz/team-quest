@@ -24,7 +24,10 @@ export type RoomTimeouts = Readonly<
 		| "redialEvery"
 		| "notFoundAfter"
 		| "joinGiveUpAfter"
-		| "inputStaleAfter",
+		| "inputStaleAfter"
+		| "silentAfter"
+		| "idleAfter"
+		| "holdHeroFor",
 		number
 	>
 >;
