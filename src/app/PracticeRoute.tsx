@@ -5,6 +5,7 @@ import type { EndedMatch } from "../game/scenes/MatchScene";
 import type { PracticeOptions } from "../game/scenes/Practice";
 import type { Difficulty } from "../sim/bots";
 import type { HeroClass } from "../sim/state";
+import { MuteButton } from "./MuteButton";
 import { PracticePanel } from "./PracticePanel";
 import { Results } from "./Results";
 
@@ -95,6 +96,7 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 			<Link to="/" className="leave-game">
 				Leave
 			</Link>
+			<MuteButton inMatch />
 			<PracticePanel
 				heroClass={heroClass}
 				difficulty={difficulty}

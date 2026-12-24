@@ -87,6 +87,26 @@ describe("start menu", () => {
 	});
 });
 
+describe("the mute button", () => {
+	it("is in the menu and in a match, and both show the same", async () => {
+		const { loadGame } = fakeGame();
+		const router = renderApp("/", loadGame);
+		fireEvent.click(
+			screen.getByRole("button", { name: "Mute sounds", pressed: false }),
+		);
+		expect(loadGame).not.toHaveBeenCalled();
+
+		await act(() => router.navigate("/practice"));
+		fireEvent.click(
+			screen.getByRole("button", { name: "Mute sounds", pressed: true }),
+		);
+		await click("Leave");
+		expect(
+			screen.getByRole("button", { name: "Mute sounds", pressed: false }),
+		).toBeInTheDocument();
+	});
+});
+
 describe("practice", () => {
 	it("opens one game per visit and destroys it on leaving", async () => {
 		const { destroy, openGame, loadGame } = fakeGame();

@@ -122,7 +122,7 @@ export class Practice extends MatchScene {
 		}
 		const { state, events } = this.simulation.step(this.current, inputs);
 		this.current = state;
-		this.view.play(events, state);
+		this.present(events, state);
 		for (const event of events) {
 			if (event.type !== "match-ended") continue;
 			this.endMatch(state, event.result, this.options.onEnded);

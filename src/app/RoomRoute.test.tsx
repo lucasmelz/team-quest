@@ -223,6 +223,7 @@ describe("the lobby", () => {
 			"Red Knight: You",
 			"Play as Red Archer: Bot",
 			"Play as Red Mage: Left out",
+			"Mute sounds",
 		]);
 		expect(button("Red Knight: You")).toHaveAttribute("aria-pressed", "true");
 		expect(button("Blue Knight: Ana")).toBeDisabled();
@@ -338,7 +339,8 @@ describe("a match in a Room", () => {
 			["Red Knight (you)", "Player 2"],
 			["Red Archer", "Bot"],
 		]);
-		expect(screen.queryByRole("button")).toBeNull();
+		const results = within(screen.getByRole("dialog"));
+		expect(results.queryByRole("button")).toBeNull();
 		expect(screen.getByText(/The Host can now take/)).toBeInTheDocument();
 	});
 
@@ -441,7 +443,8 @@ describe("a Host who is gone", () => {
 		expect(screen.getByRole("alert")).toHaveTextContent(
 			/^Reconnecting…You lost the connection/,
 		);
-		expect(screen.queryByRole("button")).toBeNull();
+		const message = within(screen.getByRole("alert"));
+		expect(message.queryByRole("button")).toBeNull();
 	});
 
 	it("is waited for in the lobby, too", async () => {

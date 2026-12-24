@@ -10,6 +10,7 @@ import {
 	IMAGE_FILES,
 	MAP_FILE,
 } from "../src/game/scenes/matchFiles.ts";
+import { SOUND_NAMES, soundKey } from "../src/game/sound/sounds.ts";
 import type { TiledMap } from "../src/sim/tiledMap.ts";
 import { listSiteFiles } from "./sitePaths.ts";
 
@@ -51,6 +52,7 @@ const usedFiles = new Set([
 		...[...characterSheets, ...minionSheets, ...allBuildingArt].map(
 			({ key }) => `${key}.png`,
 		),
+		...SOUND_NAMES.map((name) => `${soundKey(name)}.wav`),
 	].map((path) => `assets/${path}`),
 ]);
 

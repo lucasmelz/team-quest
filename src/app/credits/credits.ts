@@ -132,9 +132,13 @@ const makersOf = ({ authors, licenses, urls }: Credit) =>
 
 const folderOf = ({ path }: Credit) => path.slice(0, path.lastIndexOf("/"));
 
+/** A title with more names than this would be too long to read. */
+const MOST_NAMES = 6;
+
 /**
  * Names files by their folders, such as "armour: bronze, gold", unless a folder
- * also holds files with other credits, or is the one of the `CREDITS.csv`.
+ * also holds files with other credits, or is the one of the `CREDITS.csv`. Many
+ * different names become a number, because the files are listed below anyway.
  */
 const groupTitle = (group: readonly Credit[], section: readonly Credit[]) => {
 	const makers = group[0] && makersOf(group[0]);
@@ -155,6 +159,7 @@ const groupTitle = (group: readonly Credit[], section: readonly Credit[]) => {
 		if (item.length > 0) items.add(item.join("/"));
 		names.set(layer, items);
 	}
+	if (names.size > MOST_NAMES) return `${group.length} files`;
 	return [...names]
 		.map(([layer, items]) =>
 			items.size > 0 ? `${layer}: ${[...items].join(", ")}` : layer,

@@ -81,6 +81,21 @@ describe("groupCredits", () => {
 	});
 });
 
+it("counts files with many names instead of naming them all", () => {
+	const sounds = (count: number) =>
+		Array.from({ length: count }, (_, index) => ({
+			path: `assets/sounds/${index}.wav`,
+			folder: "assets/sounds",
+			notes: "",
+			authors: ["Cy"],
+			licenses: ["MIT"],
+			urls: [HAIR],
+		}));
+	const titleOf = (count: number) => groupCredits(sounds(count))[0]?.groups[0]?.title;
+	expect(titleOf(3)).toBe("0.wav; 1.wav; 2.wav");
+	expect(titleOf(21)).toBe("21 files");
+});
+
 it("names links by their page and site, and files by their name", () => {
 	expect(linkOf(HAIR)).toEqual({
 		href: HAIR,
