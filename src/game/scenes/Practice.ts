@@ -8,7 +8,6 @@ import type {
 	MatchState,
 } from "../../sim/state";
 import { type LaneMap, laneMapFromTiled } from "../../sim/tiledMap";
-import { type Loadout, defaultGear } from "../characters/gear";
 import { StepClock } from "../match/StepClock";
 import { blendStates } from "../match/blendStates";
 import { type EndedMatch, MatchScene } from "./MatchScene";
@@ -17,14 +16,16 @@ import { type EndedMatch, MatchScene } from "./MatchScene";
 const PLAYER_TEAM = "blue";
 
 export type PracticeOptions = {
-	/** Asked before every frame, so changes show at once. */
-	getLoadout: () => Loadout;
+	/** Asked before every frame. Another class starts a new match. */
+	getHeroClass: () => HeroClass;
 	/** The level of all bots. A new one starts a new match. */
 	getDifficulty: () => Difficulty;
 	/** Told when a match has ended, and with nothing when a new one starts. */
 	onEnded: (match: EndedMatch | null) => void;
 	/** Every match starts at this step, to try out its end without the wait. */
 	startStep: number;
+	/** What the player has at the start, to try out gear without the wait. */
+	startGold: number;
 };
 
 /** A whole match, with the player as one of the Blue Heroes and five bots. */
@@ -48,8 +49,8 @@ export class Practice extends MatchScene {
 
 	/** Starts a new match, as the chosen class and against the chosen bots. */
 	restart() {
-		const { getLoadout, getDifficulty } = this.options;
-		this.startMatch(getLoadout().heroClass, getDifficulty());
+		const { getHeroClass, getDifficulty } = this.options;
+		this.startMatch(getHeroClass(), getDifficulty());
 	}
 
 	override create() {
@@ -63,7 +64,7 @@ export class Practice extends MatchScene {
 	}
 
 	override update(time: number) {
-		const { heroClass, gear } = this.options.getLoadout();
+		const heroClass = this.options.getHeroClass();
 		const difficulty = this.options.getDifficulty();
 		if (heroClass !== this.heroClass || difficulty !== this.difficulty) {
 			this.startMatch(heroClass, difficulty);
@@ -73,9 +74,7 @@ export class Practice extends MatchScene {
 		for (let i = 0; i < steps; i++) this.step();
 
 		this.drawn = blendStates(this.previous, this.current, blend);
-		this.view.draw(this.drawn, (hero) =>
-			hero.id === this.playerId ? gear : defaultGear[hero.heroClass],
-		);
+		this.view.draw(this.drawn);
 	}
 
 	private startMatch(heroClass: HeroClass, difficulty: Difficulty) {
@@ -90,9 +89,14 @@ export class Practice extends MatchScene {
 		this.view.follow(this.cameras.main, player.id);
 		const seed = Date.now();
 		this.random = createRandom(seed);
+		const { startStep, startGold } = this.options;
+		const start = this.simulation.start({ seed, heroes });
 		this.current = {
-			...this.simulation.start({ seed, heroes }),
-			step: this.options.startStep,
+			...start,
+			step: startStep,
+			heroes: start.heroes.map((hero) =>
+				hero.id === player.id ? { ...hero, gold: startGold } : hero,
+			),
 		};
 		this.previous = this.current;
 		this.drawn = this.current;

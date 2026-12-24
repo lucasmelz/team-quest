@@ -319,6 +319,8 @@ export const createHostSession = ({
 					sit(member, message.seat);
 				} else if (member && message?.type === "rename") {
 					rename(member, message.name);
+				} else if (member && match && message?.type === "buy") {
+					member.controls.buy(message.slot);
 				}
 			},
 			state: (bytes: ArrayBuffer) => {

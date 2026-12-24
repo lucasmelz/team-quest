@@ -74,6 +74,8 @@ describe("blendStates", () => {
 		health: 450,
 		death: null,
 		kills: 0,
+		gold: 0,
+		gear: { weapon: 0, armour: 0, boots: 0 },
 		deaths: 0,
 		damage: 0,
 		...changes,

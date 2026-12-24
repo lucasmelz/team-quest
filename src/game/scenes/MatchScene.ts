@@ -1,6 +1,10 @@
 import * as Phaser from "phaser";
 import type { HeroState, MatchResult, MatchState } from "../../sim/state";
-import { COLLISION_LAYER, type TiledMap } from "../../sim/tiledMap";
+import {
+	COLLISION_LAYER,
+	type TiledMap,
+	laneMapFromTiled,
+} from "../../sim/tiledMap";
 import { DeviceInput } from "../input/DeviceInput";
 import { MatchView } from "../match/MatchView";
 import type { HudData } from "./Hud";
@@ -61,7 +65,12 @@ export abstract class MatchScene extends Phaser.Scene {
 			getState,
 		};
 		this.scene.launch("Minimap", minimap);
-		const hud: HudData = { getHeroId: () => this.playerId, getState };
+		const { blue, red } = laneMapFromTiled(this.tiled).teams;
+		const hud: HudData = {
+			getHeroId: () => this.playerId,
+			getState,
+			bases: { blue: blue.base, red: red.base },
+		};
 		this.scene.launch("Hud", hud);
 	}
 

@@ -1,7 +1,9 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import type { EndedMatch } from "../game/scenes/MatchScene";
 import type { MatchResult } from "../sim/state";
-import { classNames, teamNames } from "./names";
+import { GEAR_SLOTS } from "../sim/gear";
+import { HeroPicture } from "./HeroPicture";
+import { classNames, gearNames, teamNames } from "./names";
 
 const LEADS = {
 	"core-health": "had the healthier Core",
@@ -29,7 +31,7 @@ type ResultsProps = EndedMatch & {
 	children: ReactNode;
 };
 
-/** Who won a match and why, and how each Hero did. */
+/** Who won a match and why, how each Hero did, and their gear at the end. */
 export const Results = ({
 	result,
 	heroes,
@@ -71,19 +73,33 @@ export const Results = ({
 						<th scope="col">Kills</th>
 						<th scope="col">Deaths</th>
 						<th scope="col">Damage</th>
+						{GEAR_SLOTS.map((slot) => (
+							<th key={slot} scope="col">
+								{gearNames[slot]}
+							</th>
+						))}
 					</tr>
 				</thead>
 				<tbody>
-					{inOrder.map(({ id, team, heroClass, kills, deaths, damage }) => (
+					{inOrder.map(({ id, team, heroClass, gear, ...hero }) => (
 						<tr key={id}>
 							<th scope="row" data-team={team}>
+								<HeroPicture
+									team={team}
+									heroClass={heroClass}
+									gear={gear}
+									scale={1}
+								/>
 								{teamNames[team]} {classNames[heroClass]}
 								{id === playerId && " (you)"}
 							</th>
 							{names && <td className="player">{names[id]}</td>}
-							<td>{kills}</td>
-							<td>{deaths}</td>
-							<td>{Math.round(damage).toLocaleString("en")}</td>
+							<td>{hero.kills}</td>
+							<td>{hero.deaths}</td>
+							<td>{Math.round(hero.damage).toLocaleString("en")}</td>
+							{GEAR_SLOTS.map((slot) => (
+								<td key={slot}>{gear[slot]}</td>
+							))}
 						</tr>
 					))}
 				</tbody>

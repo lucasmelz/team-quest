@@ -1,11 +1,11 @@
 import type * as Phaser from "phaser";
 import { hasEffect } from "../../sim/effects";
-import { maxHealth } from "../../sim/simulation";
+import { maxHealth } from "../../sim/gear";
 import type { HeroState } from "../../sim/state";
 import { EffectsView, SLOWED_TINT } from "../match/EffectsView";
 import { HealthBar } from "../match/HealthBar";
 import { teamColors } from "../match/teamColors";
-import type { GearList } from "./gear";
+import { gearListOf } from "./gear";
 import { type LayerFrame, facingOf, layerFrames, poseOf, rollAngle } from "./pose";
 
 /** Around the feet, measured from the middle of the sprite. */
@@ -22,7 +22,7 @@ type Layers = {
 	healthBars: Phaser.GameObjects.Layer;
 };
 
-/** Draws one Hero of any class, from its state and its gear. */
+/** Draws one Hero of any class, from its state. */
 export class CharacterView {
 	readonly container: Phaser.GameObjects.Container;
 	private readonly scene: Phaser.Scene;
@@ -49,14 +49,14 @@ export class CharacterView {
 	}
 
 	/** `now` is the time in the match, in seconds. */
-	draw(hero: HeroState, gear: GearList, now: number) {
+	draw(hero: HeroState, now: number) {
 		const loop = `${hero.moving ? "walk" : "idle"}-${facingOf(hero.aim)}`;
 		if (loop !== this.loop.name || now < this.loop.since) {
 			this.loop = { name: loop, since: now };
 		}
 
 		const pose = poseOf(hero, now - this.loop.since);
-		const frames = layerFrames(pose, gear, hero);
+		const frames = layerFrames(pose, gearListOf(hero.heroClass, hero.gear), hero);
 		while (this.images.length < frames.length) {
 			const image = this.scene.make.image({}, false);
 			this.images.push(image);
@@ -79,7 +79,7 @@ export class CharacterView {
 			.setVisible(!hero.death)
 			.setFillStyle(color, 0.3)
 			.setStrokeStyle(2, color);
-		this.healthBar.draw(hero.team, hero.health / maxHealth(hero.heroClass));
+		this.healthBar.draw(hero.team, hero.health / maxHealth(hero));
 		this.healthBar.container
 			.setVisible(!hero.death)
 			.setPosition(hero.x, hero.y + HEALTH_BAR.y);

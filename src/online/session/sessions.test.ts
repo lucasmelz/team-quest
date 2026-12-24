@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { balance } from "../../sim/balance";
 import type { Bots } from "../../sim/bots";
 import { SEATS, type TeamSize } from "../../sim/seats";
+import type { MatchMap } from "../../sim/simulation";
 import type { HeroInput, HeroState, MatchEvent } from "../../sim/state";
 import { STEPS_PER_SECOND } from "../../sim/time";
 import { BACKED_UP_BYTES, drawBehind, roomTimeouts } from "../config";
@@ -91,6 +92,21 @@ const openRoom = (options: Parameters<typeof createHost>[2] = {}) => {
 	};
 	clock.advance(1);
 	return { clock, network, host, join, play };
+};
+
+/** The same map, with bases so wide that every Hero starts inside theirs. */
+const wideBases: MatchMap = {
+	...testMap,
+	teams: {
+		blue: {
+			...testMap.teams.blue,
+			base: { x: 0, y: 0, width: 430, height: 320 },
+		},
+		red: {
+			...testMap.teams.red,
+			base: { x: 430, y: 0, width: 530, height: 320 },
+		},
+	},
 };
 
 const problemOf = (session: RoomSession) => {
@@ -759,6 +775,72 @@ describe("a match in a Room", () => {
 			expect(count("fireball-exploded")).toBe(1);
 			expect(count("ability-used")).toBe(2);
 		}
+	});
+
+	it("lets everyone buy gear, which all the others see", () => {
+		const { clock, host, join, play } = openRoom({ map: wideBases });
+		const { session: buyer } = join(30);
+		const { session: other } = join(80);
+		host.host?.start();
+		const everyone = [{ session: host }, { session: buyer }, { session: other }];
+		const gearOf = (id: number) =>
+			[host, buyer, other].map((session) => heroOf(session, id).gear);
+		const nothing = { weapon: 0, armour: 0, boots: 0 };
+		const gold = (id: number) => heroOf(host, id).gold;
+
+		// Nobody has enough yet, so the Host turns this down.
+		clock.advance(60_000);
+		buyer.control(input({ buy: "boots" }));
+		play(1000, everyone);
+		expect(gearOf(RED.knight)).toEqual([nothing, nothing, nothing]);
+
+		clock.advance(120_000);
+		play(100, everyone);
+		const before = { host: gold(BLUE.knight), buyer: gold(RED.knight) };
+		expect(before.buyer).toBeGreaterThanOrEqual(250);
+		buyer.control(input({ buy: "boots" }));
+		host.control(input({ buy: "armour" }));
+		play(1000, everyone);
+
+		const boots = { ...nothing, boots: 1 };
+		const armour = { ...nothing, armour: 1 };
+		expect(gearOf(RED.knight)).toEqual([boots, boots, boots]);
+		expect(gearOf(BLUE.knight)).toEqual([armour, armour, armour]);
+		expect(gold(RED.knight)).toBeLessThan(before.buyer - 240);
+		expect(gold(BLUE.knight)).toBeLessThan(before.host - 240);
+		// One press is one purchase, however long the Guest goes on playing.
+		play(3000, [{ session: buyer, does: input() }]);
+		expect(heroOf(host, RED.knight).gear).toEqual(boots);
+	});
+
+	it("lets nobody buy outside their base, however rich", () => {
+		const { clock, host, join, play } = openRoom();
+		const { session: buyer } = join(30);
+		host.host?.start();
+		clock.advance(200_000);
+		expect(heroOf(host, RED.knight).gold).toBeGreaterThanOrEqual(250);
+		buyer.control(input({ buy: "boots" }));
+		play(1000, [{ session: host }, { session: buyer }]);
+
+		expect(heroOf(host, RED.knight).gear.boots).toBe(0);
+		expect(heroOf(buyer, RED.knight).gear.boots).toBe(0);
+	});
+
+	it("starts another match without the gold and gear of the last", () => {
+		const { clock, host, play } = openRoom({ map: wideBases });
+		host.host?.start();
+		clock.advance(200_000);
+		host.control(input({ buy: "weapon" }));
+		play(200, [{ session: host }]);
+		expect(heroOf(host, BLUE.knight).gear.weapon).toBe(1);
+
+		host.host?.endMatch();
+		host.host?.start();
+		play(200, [{ session: host }]);
+		expect(heroOf(host, BLUE.knight)).toMatchObject({
+			gold: 0,
+			gear: { weapon: 0, armour: 0, boots: 0 },
+		});
 	});
 
 	it("goes on with a bot for a Guest who left", () => {

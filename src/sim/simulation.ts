@@ -30,6 +30,8 @@ import {
 	speedFactor,
 	stun,
 } from "./effects";
+import { FIRST_GEAR, bootsFactor, buyGear, maxHealth, weaponFactor } from "./gear";
+import { goldEarned } from "./gold";
 import { createMinionRules, isWaveStep, minionDamage } from "./minions";
 import { nextRandom } from "./random";
 import { resultOf } from "./result";
@@ -37,6 +39,7 @@ import type {
 	Ability,
 	BuildingState,
 	Effect,
+	GearSlot,
 	HeroClass,
 	HeroInput,
 	HeroInputs,
@@ -100,8 +103,6 @@ export const attackSteps = (heroClass: HeroClass) =>
  * click has already waited for a step to begin.
  */
 export const HIT_STEPS = Math.floor(balance.hero.hitDelay * STEPS_PER_SECOND);
-
-export const maxHealth = (heroClass: HeroClass) => balance[heroClass].health;
 
 /** How many steps a Hero who dies in the given step stays dead. */
 export const respawnSteps = (step: number) => {
@@ -227,6 +228,7 @@ const actHero = (
 
 	const speed =
 		balance.hero.speed *
+		bootsFactor(hero) *
 		(attack ? balance.hero.attackingSpeed : 1) *
 		speedFactor(hero);
 	const { reached, ranInto, ...moved } = dash
@@ -336,7 +338,20 @@ export const createSimulation = ({
 			.filter(({ team }) => team === hero.team)
 			.findIndex(({ id }) => id === hero.id);
 		const { x, y } = spawns[place % spawns.length] ?? hero;
-		return { ...hero, x, y, health: maxHealth(hero.heroClass), death: null };
+		return { ...hero, x, y, health: maxHealth(hero), death: null };
+	};
+
+	/** Buys what the Hero asks for, if it can. */
+	const shop = (
+		hero: HeroState,
+		slot: GearSlot | undefined,
+		events: MatchEvent[],
+	): HeroState => {
+		const bought = slot && buyGear(hero, slot, teams[hero.team].base);
+		if (!bought) return hero;
+		const tier = bought.gear[slot];
+		events.push({ type: "gear-bought", heroId: hero.id, slot, tier });
+		return bought;
 	};
 
 	/** Takes the hits of one step, then heals whoever is alive and in base. */
@@ -368,7 +383,7 @@ export const createSimulation = ({
 				death: { elapsed: 0, duration: respawnSteps(step) },
 			};
 		}
-		const full = maxHealth(hero.heroClass);
+		const full = maxHealth(hero);
 		if (health < full && isInBase(hero, teams[hero.team].base)) {
 			const healed = (full * balance.hero.healing) / STEPS_PER_SECOND;
 			health = Math.min(health + healed, full);
@@ -438,8 +453,10 @@ export const createSimulation = ({
 				dash: null,
 				cooldowns: { q: 0, e: 0 },
 				effects: [],
-				health: maxHealth(heroClass),
+				health: maxHealth({ heroClass, gear: FIRST_GEAR }),
 				death: null,
+				gold: 0,
+				gear: FIRST_GEAR,
 				kills: 0,
 				deaths: 0,
 				damage: 0,
@@ -555,16 +572,19 @@ export const createSimulation = ({
 			}
 			for (const { hero, used, reached, ranInto } of heroActs) {
 				const attackerId = hero.id;
+				const factor = weaponFactor(hero);
 				if (reached !== null) {
-					const { damage, stun: time } = balance.knight.charge;
+					const { stun: time } = balance.knight.charge;
+					const damage = balance.knight.charge.damage * factor;
 					hits.push({ targetId: reached, attackerId, damage, effect: stun(time) });
 				}
 				for (const targetId of ranInto) {
-					const { damage } = balance.knight.charge;
+					const damage = balance.knight.charge.damage * factor;
 					hits.push({ targetId, attackerId, damage });
 				}
 				if (used.includes("frost")) {
-					const { damage, radius, slow: amount, time } = balance.mage.frost;
+					const { radius, slow: amount, time } = balance.mage.frost;
+					const damage = balance.mage.frost.damage * factor;
 					for (const { id } of areaTargets(hero, radius, hero.team, fighters)) {
 						const effect = slow(amount, time);
 						hits.push({ targetId: id, attackerId, damage, effect });
@@ -577,22 +597,22 @@ export const createSimulation = ({
 					const { arrows, arc, damage } = balance.archer.volley;
 					for (let arrow = 0; arrow < arrows; arrow++) {
 						const side = arrow / (arrows - 1) - 0.5;
-						shoot("arrow", hero, aim + radians(arc * side), damage);
+						shoot("arrow", hero, aim + radians(arc * side), damage * factor);
 					}
 					continue;
 				}
 				if (ability === "fireball") {
-					shoot("fireball", hero, aim, balance.mage.fireball.damage);
+					shoot("fireball", hero, aim, balance.mage.fireball.damage * factor);
 					continue;
 				}
+				const damage = balance[hero.heroClass].damage * factor;
 				if (hero.heroClass === "knight") {
 					for (const { id } of swingTargets(hero, aim, fighters)) {
-						const { damage } = balance.knight;
 						hits.push({ targetId: id, attackerId, damage });
 					}
 					continue;
 				}
-				shoot(SHOT_KINDS[hero.heroClass], hero, aim, balance[hero.heroClass].damage);
+				shoot(SHOT_KINDS[hero.heroClass], hero, aim, damage);
 			}
 			for (const { minion, target } of acts ?? []) {
 				if (!target) continue;
@@ -625,12 +645,20 @@ export const createSimulation = ({
 			);
 
 			const scored = heroesAfter.map((hero) => withScore(hero, hits, events));
-			const everyone = [...scored, ...minionsAfter];
+			// Everyone who fought in this step, also those who died in it.
+			const scene = { heroes: scored, minions, buildings };
+			const paid = scored
+				.map((hero) => ({
+					...hero,
+					gold: hero.gold + goldEarned(hero, step, scene, events),
+				}))
+				.map((hero) => shop(hero, inputs[hero.id]?.buy, events));
+			const everyone = [...paid, ...minionsAfter];
 			const settled = buildingsAfter.map((building) => ({
 				...building,
 				target: nextTarget(building, everyone, events),
 			}));
-			const result = resultOf(step, scored, settled);
+			const result = resultOf(step, paid, settled);
 			if (result) events.push({ type: "match-ended", result });
 
 			return {
@@ -640,7 +668,7 @@ export const createSimulation = ({
 					random: generator.random,
 					nextShotId,
 					nextMinionId,
-					heroes: scored,
+					heroes: paid,
 					minions: minionsAfter,
 					shots,
 					buildings: settled,

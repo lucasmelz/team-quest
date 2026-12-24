@@ -19,9 +19,11 @@ import {
 } from "./flowField";
 import { nextRandom } from "./random";
 import { type Route, createRoute } from "./route";
-import { type MatchMap, attackSteps, maxHealth } from "./simulation";
+import { maxHealth, nextPrice } from "./gear";
+import { type MatchMap, attackSteps } from "./simulation";
 import type {
 	AbilityKey,
+	GearSlot,
 	HeroClass,
 	HeroInput,
 	HeroState,
@@ -295,7 +297,7 @@ export const createBots = ({
 		if (isHero(fighter)) {
 			// The Tower would turn on whoever hits a Hero next to it.
 			if (tower?.isNear(me) && tower.isNear(fighter)) return closeness;
-			const lost = 1 - fighter.health / maxHealth(fighter.heroClass);
+			const lost = 1 - fighter.health / maxHealth(fighter);
 			return 4 + 2 * lost + closeness;
 		}
 		if (isBuilding(fighter)) return fighter.kind === "core" ? 8 : 3;
@@ -467,7 +469,7 @@ export const createBots = ({
 				.sort((one, other) => one.distance - other.distance);
 			const closest = enemies[0];
 
-			const health = me.health / maxHealth(me.heroClass);
+			const health = me.health / maxHealth(me);
 			const inBase = isInBase(me, teams[me.team].base);
 			const { retreatHealth, healedHealth } = balance.bot;
 			const isFleeing =
@@ -528,9 +530,20 @@ export const createBots = ({
 			// Only an attack is inaccurate. Otherwise the Hero would tremble.
 			const acts = buttons.attack || buttons.q || buttons.e;
 			const error = acts ? radians(level.aimError) * aimLuck : 0;
-			return { ...move, aim: exactAim + error, buttons };
+			const buy = inBase ? purchaseOf(me) : undefined;
+			return { ...move, aim: exactAim + error, buttons, buy };
 		},
 	};
+};
+
+/** What a bot buys now, or nothing while it saves up for the next purchase. */
+const purchaseOf = (me: HeroState): GearSlot | undefined => {
+	const owned = { ...me.gear };
+	for (const slot of balance.bot.purchases[me.heroClass]) {
+		if (owned[slot] > 0) owned[slot]--;
+		else return me.gold >= (nextPrice(me, slot) ?? Infinity) ? slot : undefined;
+	}
+	return undefined;
 };
 
 type Situation = {

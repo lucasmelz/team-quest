@@ -1,6 +1,8 @@
 import * as Phaser from "phaser";
 import { ABILITY_KEYS } from "../../sim/abilities";
-import type { AbilityKey, HeroInput } from "../../sim/state";
+import { GEAR_SLOTS } from "../../sim/gear";
+import type { AbilityKey, GearSlot, HeroInput } from "../../sim/state";
+import { GEAR_KEYS } from "./gearKeys";
 
 const KEYS = {
 	left: ["A", "LEFT"],
@@ -23,6 +25,8 @@ export class DeviceInput {
 	private attackPressed = false;
 	private readonly abilityKeys = new Map<AbilityKey, Phaser.Input.Keyboard.Key>();
 	private readonly abilitiesPressed = new Set<AbilityKey>();
+	/** One for each press, because a held key buys only once. */
+	private readonly purchases: GearSlot[] = [];
 
 	constructor(scene: Phaser.Scene) {
 		this.scene = scene;
@@ -56,6 +60,11 @@ export class DeviceInput {
 				this.abilitiesPressed.add(name),
 			);
 		}
+		for (const slot of GEAR_SLOTS) {
+			keyboard
+				?.addKey(GEAR_KEYS[slot].code)
+				.on(Phaser.Input.Keyboard.Events.DOWN, () => this.purchases.push(slot));
+		}
 	}
 
 	/**
@@ -79,6 +88,7 @@ export class DeviceInput {
 			moveY: this.isDown("up") ? -1 : this.isDown("down") ? 1 : 0,
 			aim: this.aimFrom(hero),
 			buttons: { attack, ...abilities },
+			buy: this.purchases.shift(),
 		};
 	}
 

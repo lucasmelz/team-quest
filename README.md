@@ -21,6 +21,7 @@ You win by destroying the enemy Core, which nothing can hurt until its Tower has
 - **Aim:** the mouse
 - **Attack:** click, or Space. Hold it to keep attacking
 - **Abilities:** Q and E. Each has a cooldown, shown at the bottom left
+- **Gear:** 1, 2 and 3 buy a better weapon, armour or boots while you are in your base
 
 | | Q | E |
 |---|---|---|
@@ -29,6 +30,8 @@ You win by destroying the enemy Core, which nothing can hurt until its Tower has
 | **Mage** | **Fireball:** explodes where it ends and hurts everyone near | **Frost:** hurts and slows the enemies around you |
 
 A Hero with stars over the head is stunned and can't do anything. Ice at the feet means slowed, and a golden bubble means Guard.
+
+You earn **gold** all the time, and more for enemy minions that die near you, for killing Heroes or helping with it, and when the enemy Tower falls. Each slot has three upgrades, for 250, 500 and 900 gold. A better weapon does more damage, armour gives more health, and boots make you faster. Everyone sees what you wear, and every match starts from nothing.
 
 ## Development
 
@@ -45,7 +48,7 @@ npm run check:dist  # check that the build works from a sub-path
 
 Every pull request runs the last four in CI. Every push to `main` runs them too, then deploys to GitHub Pages if they all pass. To deploy `main` again by hand, run the CI workflow from the Actions tab.
 
-- `src/app/`: the screens around the game, in React. Each has a hash URL: `#/` is the start menu, and `#/room/:id` is a Room. The dev server also has `#/practice`, a match against bots without a Room, where you can change your class and gear while you play. `#/practice?time=11:50` starts it at 11:50, to try out the end without the wait.
+- `src/app/`: the screens around the game, in React. Each has a hash URL: `#/` is the start menu, and `#/room/:id` is a Room. The dev server also has `#/practice`, a match against bots without a Room, where you can change your class while you play. `#/practice?time=11:50` starts it at 11:50, to try out the end without the wait, and `#/practice?gold=5000` gives you gold to try out gear.
 - `src/sim/`: the rules, in plain TypeScript. `step(state, inputs)` moves a match on by 1/30 s and returns the new state and what happened. State is plain JSON data, and the same seed and inputs always give the same match. It imports nothing from outside its folder, and a test checks that. Every number to tune is in `balance.ts`.
 - `src/sim/bots.ts`: how the computer plays a Hero. `chooseInput(state, seat, difficulty, rng)` returns the same kind of input as the keyboard and mouse do, and remembers nothing between steps. `createBotMatches(map).play({ seed, levels })` in `botMatch.ts` plays a whole match between six bots without graphics, in about half a second. Add `seats` for smaller teams.
 - `src/sim/seats.ts`: the six Seats, and how bots fill the teams. A Hero has the id of its Seat.
@@ -59,8 +62,8 @@ Tests run in two Vitest projects. `*.test.ts` files belong to `sim` and run in N
 
 There is no server of ours. The browser of the Host, who opened the Room, runs the match in `src/sim/`, and the Guests connect straight to it with [PeerJS](https://peerjs.com/). PeerJS's public server only introduces them to each other.
 
-- **Two channels for each Guest.** One carries JSON in order: who is in the Room and in which Seat, the Host's settings, starts, and effects to show. The other carries binary messages in any order: 30 inputs a second from the Guest, and 20 states a second from the Host.
-- **The Host decides** who sits where. A Guest only asks for a Seat, so two people who click the same one never both get it. The rules are in `session/seating.ts`.
+- **Two channels for each Guest.** One carries JSON in order: who is in the Room and in which Seat, the Host's settings, starts, purchases, and effects to show. The other carries binary messages in any order: 30 inputs a second from the Guest, and 20 states a second from the Host.
+- **The Host decides** who sits where. A Guest only asks for a Seat, so two people who click the same one never both get it. The rules are in `session/seating.ts`. The same goes for gear: a Guest asks, and the Host checks the gold and the place.
 - **Bots** run in the Host's browser, and play every Hero without a player. That includes the Hero of a Guest who leaves during a match.
 - **Removed Guests** are known by a random token that each browser keeps. Only the Host gets to see it.
 - **States** are numbered by their step, so a Guest ignores one that comes after a newer one. They take at most 1,100 bytes, which tests check. The Host skips a Guest whose connection is backed up.
@@ -86,7 +89,9 @@ Everyone sees 960×540 px of the map, scaled to fit the window, with black bars 
 
 ## Art
 
-Characters are drawn in layers, one for each piece of gear, and a cape in the colour of their team. To add an item, put its sheets in `public/assets/lpc/<slot>/<item>/` and its name in `src/game/characters/gear.ts`. Frames of another size than 64 px go in `animations.ts` next to it. A test checks that every sheet is there and has the right size.
+Characters are drawn in layers, one for each piece of gear, and a cape in the colour of their team. `src/game/characters/gear.ts` says what each class wears at each tier. No item is blue or red, because those are the teams' colours. To add one, put its sheets in `public/assets/lpc/<layer>/<item>/`, its name in `gear.ts` and its authors in `public/assets/lpc/CREDITS-gear.txt`. Frames of another size than 64 px go in `animations.ts` next to it. A test checks that every sheet is there and has the right size.
+
+What a character holds has a second image in `weapon-behind/`, for the part that is behind the body.
 
 A robe is cut in two at the belt, with the lower part in `legs/`, so that a Mage can walk while casting.
 

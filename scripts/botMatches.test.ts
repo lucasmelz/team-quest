@@ -9,13 +9,13 @@ import { createBots } from "../src/sim/bots.ts";
 import { middleOf, withBuildings } from "../src/sim/buildings.ts";
 import { groundBelow } from "../src/sim/combat.ts";
 import { hasEffect } from "../src/sim/effects.ts";
+import { maxHealth } from "../src/sim/gear.ts";
 import { createRandom } from "../src/sim/random.ts";
 import { MATCH_STEPS } from "../src/sim/result.ts";
 import { SEATS, type Seat, type TeamSize, fillTeams } from "../src/sim/seats.ts";
 import {
 	STEPS_PER_SECOND,
 	createSimulation,
-	maxHealth,
 } from "../src/sim/simulation.ts";
 import type { HeroState, MatchState, Team } from "../src/sim/state.ts";
 import { type Point, isSolid } from "../src/sim/tileGrid.ts";
@@ -63,7 +63,8 @@ const staying = (reach: number) => {
 
 /** Anything in a step that the rules don't allow. */
 const illegalIn = ({ inputs, after }: BotStep) =>
-	after.heroes.flatMap(({ id, x, y, health, heroClass }) => {
+	after.heroes.flatMap((hero) => {
+		const { id, x, y, health } = hero;
 		const input = inputs[id];
 		const ground = groundBelow({ x, y });
 		const isFine =
@@ -72,7 +73,7 @@ const illegalIn = ({ inputs, after }: BotStep) =>
 			[-1, 0, 1].includes(input.moveY) &&
 			Number.isFinite(input.aim) &&
 			health >= 0 &&
-			health <= maxHealth(heroClass) &&
+			health <= maxHealth(hero) &&
 			!isSolid(
 				walls,
 				Math.floor(ground.x / tileSize),
@@ -113,7 +114,7 @@ const watch = (
 			illegal.push(...illegalIn(step));
 			stateBytes = Math.max(stateBytes, encodeState(1, after).byteLength);
 			after.heroes.forEach((hero, index) => {
-				const { id, attack, death, heroClass, health } = hero;
+				const { id, attack, death, health } = hero;
 				const was = before.heroes[index];
 				const isStunned = was !== undefined && hasEffect(was, "stun");
 				const input = inputs[id];
@@ -128,7 +129,7 @@ const watch = (
 				}
 				walkedFor.set(id, hero.moving && !isBusy ? walked + 1 : 0);
 				const isHealing =
-					health < maxHealth(heroClass) * balance.bot.healedHealth;
+					health < maxHealth(hero) * balance.bot.healedHealth;
 				idling.count(id, idlesAround(hero) && !death && !isHealing);
 			});
 

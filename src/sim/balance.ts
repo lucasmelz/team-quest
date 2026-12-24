@@ -64,6 +64,28 @@ export const balance = {
 		/** `slow` is the part of their speed that enemies around the Mage lose. */
 		frost: { damage: 30, slow: 0.4, time: 3, radius: 140, cooldown: 12 },
 	},
+	gold: {
+		/** Everyone gets this, even the dead. */
+		perSecond: 1.5,
+		/** For an enemy minion, to every Hero within reach, whoever killed it. */
+		minion: 20,
+		/** For an enemy Hero, to the Hero who killed it. */
+		kill: 150,
+		/** To each teammate of that Hero within reach. */
+		assist: 75,
+		/** For the enemy Tower, to the whole team, wherever they are. */
+		tower: 300,
+		/** How close a living Hero has to be to where an enemy died. */
+		reach: 400,
+	},
+	gear: {
+		/** Of the first, second and third tier, the same in every slot. */
+		prices: [250, 500, 900],
+		/** What each tier adds, as a part of what the class has without gear. */
+		weapon: { damage: 0.15 },
+		armour: { health: 0.12 },
+		boots: { speed: 0.05 },
+	},
 	arrow: {
 		speed: 400,
 		/** How far from the Archer an arrow appears. */
@@ -168,5 +190,41 @@ export const balance = {
 		 * before it goes there with them, and for it to stay.
 		 */
 		towerCover: { enter: 200, stay: 100 },
+		/** What each class buys, one tier at a time. It saves up for the next. */
+		purchases: {
+			knight: [
+				"armour",
+				"weapon",
+				"armour",
+				"boots",
+				"weapon",
+				"armour",
+				"weapon",
+				"boots",
+				"boots",
+			],
+			archer: [
+				"weapon",
+				"boots",
+				"weapon",
+				"armour",
+				"weapon",
+				"armour",
+				"boots",
+				"armour",
+				"boots",
+			],
+			mage: [
+				"weapon",
+				"armour",
+				"weapon",
+				"boots",
+				"weapon",
+				"armour",
+				"armour",
+				"boots",
+				"boots",
+			],
+		},
 	},
 } as const;

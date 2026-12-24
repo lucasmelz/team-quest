@@ -1,13 +1,17 @@
 import * as Phaser from "phaser";
 import { ABILITY_KEYS } from "../../sim/abilities";
 import { hasEffect } from "../../sim/effects";
-import { STEPS_PER_SECOND, maxHealth } from "../../sim/simulation";
+import { GEAR_SLOTS, maxHealth } from "../../sim/gear";
+import { STEPS_PER_SECOND } from "../../sim/simulation";
 import { teamKills } from "../../sim/result";
 import type { HeroState, MatchState, Team } from "../../sim/state";
+import type { Rect } from "../../sim/tileGrid";
+import { GEAR_KEYS } from "../input/gearKeys";
 import { HealthBar } from "../match/HealthBar";
 import { formatMatchTime } from "../match/matchTime";
 import { teamColors } from "../match/teamColors";
 import { ABILITY_BOX, AbilityBox } from "./AbilityBox";
+import { GearPanel } from "./GearPanel";
 
 /** In the bottom left corner. The minimap is in the bottom right one. */
 const HEALTH_BAR = { width: 220, height: 20 };
@@ -19,6 +23,8 @@ export type HudData = {
 	/** Both are asked before every frame. This one is the player's own Hero. */
 	getHeroId: () => number;
 	getState: () => MatchState;
+	/** Where each team can buy gear. */
+	bases: Record<Team, Rect>;
 };
 
 /** Over the match: the timer, the kill score, and the player's own state. */
@@ -29,6 +35,7 @@ export class Hud extends Phaser.Scene {
 	/** Why the player can't do anything, if so. */
 	private helplessText!: Phaser.GameObjects.Text;
 	private abilities!: AbilityBox[];
+	private gear!: GearPanel;
 	private timeText!: Phaser.GameObjects.Text;
 	private killTexts!: Record<Team, Phaser.GameObjects.Text>;
 
@@ -58,6 +65,20 @@ export class Hud extends Phaser.Scene {
 			return new AbilityBox(this, key, place, (...at) => this.addText(...at));
 		});
 
+		this.gear = new GearPanel(
+			this,
+			{ x: width / 2, bottom: height - MARGIN },
+			(...at) => this.addText(...at),
+		);
+		for (const slot of GEAR_SLOTS) {
+			// The match hears the same key, and buys if it can.
+			const key = this.input.keyboard?.addKey(GEAR_KEYS[slot].code);
+			key?.on(Phaser.Input.Keyboard.Events.DOWN, () => {
+				const hero = this.findHero();
+				if (hero) this.gear.answer(hero, slot, this.hudData.bases[hero.team]);
+			});
+		}
+
 		const middle = { x: width / 2, y: SCORE.height / 2 };
 		this.add.rectangle(
 			middle.x,
@@ -76,23 +97,28 @@ export class Hud extends Phaser.Scene {
 	}
 
 	override update() {
-		const { getHeroId, getState } = this.hudData;
-		const { step, heroes } = getState();
+		const { step, heroes } = this.hudData.getState();
 		this.timeText.setText(formatMatchTime(step));
 		for (const team of ["blue", "red"] as const) {
 			this.killTexts[team].setText(String(teamKills(heroes, team)));
 		}
 
-		const hero = heroes.find(({ id }) => id === getHeroId());
+		const hero = this.findHero();
 		if (!hero) return;
 
-		const full = maxHealth(hero.heroClass);
+		const full = maxHealth(hero);
 		this.healthBar.draw(hero.team, hero.health / full);
 		// Rounded up, so that only the dead have none.
 		this.healthText.setText(`${Math.ceil(hero.health)} / ${full}`);
 
 		for (const ability of this.abilities) ability.draw(hero);
+		this.gear.draw(hero, this.hudData.bases[hero.team]);
 		this.helplessText.setText(this.whyHelpless(hero));
+	}
+
+	private findHero() {
+		const { getHeroId, getState } = this.hudData;
+		return getState().heroes.find(({ id }) => id === getHeroId());
 	}
 
 	private whyHelpless(hero: HeroState) {

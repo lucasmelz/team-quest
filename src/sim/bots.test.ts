@@ -7,7 +7,6 @@ import {
 	type MatchSetup,
 	STEPS_PER_SECOND,
 	createSimulation,
-	maxHealth,
 } from "./simulation";
 import type {
 	HeroClass,
@@ -236,7 +235,7 @@ describe("attacking", () => {
 describe("health", () => {
 	const facing = (health: number) =>
 		match([
-			{ id: BOT, ...MIDDLE, health: maxHealth("knight") * health },
+			{ id: BOT, ...MIDDLE, health: balance.knight.health * health },
 			{ id: ENEMY, ...right(45) },
 		]);
 
@@ -257,8 +256,52 @@ describe("health", () => {
 		});
 
 		expect(leftWith).toBeGreaterThanOrEqual(
-			maxHealth("knight") * balance.bot.healedHealth,
+			balance.knight.health * balance.bot.healedHealth,
 		);
+	});
+});
+
+describe("gold", () => {
+	const HOME = { x: 100, y: LANE_Y };
+	const shopping = (
+		heroClass: HeroClass,
+		{ gold, place = HOME }: { gold: number; place?: Point },
+	) => ask(match([{ id: BOT, heroClass, ...place, gold }]));
+
+	it.each(["knight", "archer", "mage"] as const)(
+		"goes into the %s's first purchase once there is enough of it",
+		(heroClass) => {
+			const [first] = balance.bot.purchases[heroClass];
+			expect(shopping(heroClass, { gold: 250 }).buy).toBe(first);
+			expect(shopping(heroClass, { gold: 249 }).buy).toBeUndefined();
+			expect(shopping(heroClass, { gold: 250, place: MIDDLE }).buy).toBeUndefined();
+		},
+	);
+
+	it.each(["knight", "archer", "mage"] as const)(
+		"buys everything for the %s in a fixed order",
+		(heroClass) => {
+			const bought: string[] = [];
+			watch(match([{ id: BOT, heroClass, ...HOME, gold: 4950 }]), 1, (_, events) => {
+				for (const event of events) {
+					if (event.type === "gear-bought") bought.push(event.slot);
+				}
+			});
+
+			expect(bought).toEqual(balance.bot.purchases[heroClass]);
+			for (const slot of ["weapon", "armour", "boots"]) {
+				expect(bought.filter((each) => each === slot)).toHaveLength(3);
+			}
+		},
+	);
+
+	it("is saved up for the next purchase, even if another would do", () => {
+		const gear = { weapon: 1, armour: 1, boots: 0 } as const;
+		const state = (gold: number) => match([{ id: BOT, ...HOME, gold, gear }]);
+
+		// A Knight wants the second armour before the first boots.
+		expect(ask(state(499)).buy).toBeUndefined();
+		expect(ask(state(500)).buy).toBe("armour");
 	});
 });
 
@@ -397,7 +440,9 @@ describe("a bot", () => {
 			...state,
 			random: 12345,
 			heroes: state.heroes.map((hero) =>
-				hero.id === BOT ? hero : { ...hero, cooldowns: { q: 99, e: 99 } },
+				hero.id === BOT
+					? hero
+					: { ...hero, cooldowns: { q: 99, e: 99 }, gold: 999 },
 			),
 			minions: state.minions.map((other) => ({ ...other, cooldown: 20 })),
 			buildings: state.buildings.map((building) => ({

@@ -290,7 +290,8 @@ describe("a match in a Room", () => {
 		// Their Hero has the id of their Seat.
 		expect(openGame.mock.calls[0]?.[1].playerId).toBe(3);
 
-		const hero = { kills: 0, deaths: 0, damage: 0 } as HeroState;
+		const gear = { weapon: 0, armour: 0, boots: 0 };
+		const hero = { kills: 0, deaths: 0, damage: 0, gear } as HeroState;
 		act(() =>
 			openGame.mock.calls[0]?.[1].onEnded({
 				result: { end: "core", winner: "red", decidedBy: "core-health" },
