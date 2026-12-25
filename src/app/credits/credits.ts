@@ -30,6 +30,7 @@ export const LICENSE_TEXTS: ReadonlyMap<string, string> = new Map([
 	["MIT", "https://opensource.org/license/mit"],
 	["OGA-BY 3.0", OGA_BY],
 	["OGA-BY 3.0+", OGA_BY],
+	["OFL 1.1", "https://openfontlicense.org/open-font-license-official-text/"],
 ]);
 
 const isWebAddress = (url: string) => /^https?:\/\//.test(url);
@@ -107,6 +108,7 @@ export type CreditSection = { title: string; groups: CreditGroup[] };
 const SECTION_TITLES = new Map([
 	["assets", "Everything else"],
 	["assets/lpc", "Characters, minions and buildings"],
+	["assets/ui", "Screens and icons"],
 ]);
 
 const sectionTitle = (folder: string) => {
