@@ -92,6 +92,17 @@ export type Simulation = {
 		state: MatchState,
 		inputs: HeroInputs,
 	) => { state: MatchState; events: MatchEvent[] };
+	/**
+	 * Moves only one Hero on by one step, by the same rules, among `others` who
+	 * stand still. It tells what the Hero does, but nothing that anyone does to
+	 * it or that it does to anyone: no hits, no healing, no gold, and no return
+	 * from the dead.
+	 */
+	stepHero: (
+		hero: HeroState,
+		input: HeroInput,
+		others: Pick<MatchState, "heroes" | "minions">,
+	) => { hero: HeroState; events: MatchEvent[] };
 };
 
 /** How many steps pass between the starts of two attacks. */
@@ -261,6 +272,17 @@ const actHero = (
 		reached,
 		ranInto,
 	};
+};
+
+/** What everyone can see a Hero begin in a step. */
+const actEvents = ({ hero, used }: HeroAct): MatchEvent[] => {
+	const { id: heroId, attack } = hero;
+	return [
+		...(attack?.elapsed === 0 && !attack.ability
+			? [{ type: "attack-started", heroId } as const]
+			: []),
+		...used.map((ability) => ({ type: "ability-used", heroId, ability }) as const),
+	];
 };
 
 type Hit = {
@@ -471,6 +493,19 @@ export const createSimulation = ({
 	return {
 		start,
 
+		stepHero: (hero, input, others) => {
+			if (hero.death) {
+				const { elapsed, duration } = hero.death;
+				const death = { duration, elapsed: Math.min(elapsed + 1, duration - 1) };
+				return {
+					hero: { ...hero, cooldowns: nextCooldowns(hero), death },
+					events: [],
+				};
+			}
+			const act = actHero(grid, hero, input, others);
+			return { hero: act.hero, events: actEvents(act) };
+		},
+
 		step: (state, inputs) => {
 			if (state.result) return { state, events: [] };
 			const step = state.step + 1;
@@ -503,13 +538,7 @@ export const createSimulation = ({
 					buttons: { attack: false, q: false, e: false },
 				};
 				const act = actHero(grid, hero, input, state);
-				const { attack } = act.hero;
-				if (attack?.elapsed === 0 && !attack.ability) {
-					events.push({ type: "attack-started", heroId: hero.id });
-				}
-				for (const ability of act.used) {
-					events.push({ type: "ability-used", heroId: hero.id, ability });
-				}
+				events.push(...actEvents(act));
 				return act;
 			});
 			const heroes = heroActs.map(({ hero }) => hero);

@@ -11,6 +11,7 @@ import {
 	STATES_PER_SECOND,
 	drawBehind,
 	roomTimeouts,
+	waitingInputs,
 } from "../config";
 import {
 	type Clock,
@@ -18,7 +19,7 @@ import {
 	type StartTicking,
 	createTimer,
 } from "./clock";
-import { type Controls, createControls, decodeInput } from "./inputs";
+import { type Controls, createControls, decodeInputs } from "./inputs";
 import { type Playback, createPlayback } from "./playback";
 import {
 	type GuestMessage,
@@ -46,7 +47,7 @@ import {
 	withSwap,
 } from "./seating";
 import { createSignalling } from "./signalling";
-import { encodeState } from "./stateCodec";
+import { encodeState, withOwnHero } from "./stateCodec";
 import type { Connection, HostTransport } from "./transport";
 
 type HostSessionOptions = {
@@ -153,6 +154,13 @@ export const createHostSession = ({
 }: HostSessionOptions): RoomSession => {
 	const simulation = createSimulation(map);
 	const store = createRoomStore();
+	/** Someone without a connection is the Host. */
+	const controlsFor = (connection: Connection | null) =>
+		createControls(
+			clock,
+			timeouts.inputStaleAfter,
+			connection ? waitingInputs.guest : waitingInputs.host,
+		);
 	const join = (
 		player: Player,
 		token: string | null,
@@ -160,7 +168,7 @@ export const createHostSession = ({
 	): Member => ({
 		player,
 		token,
-		controls: createControls(clock, timeouts.inputStaleAfter),
+		controls: controlsFor(connection),
 		connection,
 		heardAt: clock.now(),
 		sentStep: -1,
@@ -304,14 +312,20 @@ export const createHostSession = ({
 	};
 
 	/** Sends the state to every Guest who has room for it and hasn't had it. */
-	const sendState = ({ number, state }: Match) => {
+	const sendState = ({ number, state, seats }: Match) => {
 		let bytes: ArrayBuffer | undefined;
 		for (const member of members) {
-			const { connection, sentStep } = member;
+			const { connection, sentStep, player, controls } = member;
 			if (!connection || sentStep === state.step) continue;
 			if (connection.backlog >= BACKED_UP_BYTES) continue;
 			bytes ??= encodeState(number, state);
-			connection.sendState(bytes);
+			const hero = state.heroes.find(({ id }) => id === player.seat);
+			const isBot = seats.bots.includes(player.seat);
+			const own = {
+				applied: isBot ? null : controls.applied,
+				effects: hero?.effects ?? [],
+			};
+			connection.sendState(withOwnHero(bytes, own));
 			member.sentStep = state.step;
 		}
 	};
@@ -472,7 +486,7 @@ export const createHostSession = ({
 		for (const member of members) {
 			member.sentStep = -1;
 			// Nothing is left of the match before, or of the time in the lobby.
-			member.controls = createControls(clock, timeouts.inputStaleAfter);
+			member.controls = controlsFor(member.connection);
 		}
 		matches++;
 		match = play(simulation.start({ seed, heroes }), seed);
@@ -698,11 +712,11 @@ export const createHostSession = ({
 				}
 			},
 			state: (bytes: ArrayBuffer) => {
-				const input = decodeInput(bytes);
+				const inputs = decodeInputs(bytes);
 				const member = find();
-				if (!input || !member) return;
+				if (!inputs || !member) return;
 				hear(member);
-				if (!match?.pause) member.controls.hear(input);
+				if (!match?.pause) member.controls.hear(inputs);
 			},
 			close: gone,
 			fail: gone,
@@ -800,7 +814,7 @@ export const createHostSession = ({
 				match.pause.missing.delete(me.player.id);
 				return;
 			}
-			me.controls.hear({ number: ++inputs, input });
+			me.controls.hear([{ number: ++inputs, input }]);
 		},
 		sit: (seat) => sit(me, seat),
 		rename: (next) => rename(me, next),

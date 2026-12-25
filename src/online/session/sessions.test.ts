@@ -71,6 +71,7 @@ const openRoom = (options: Parameters<typeof createHost>[2] = {}) => {
 		const session = createGuestSession({
 			transport,
 			clock,
+			map: options.map ?? testMap,
 			version,
 			name,
 			token,
@@ -201,6 +202,7 @@ describe("joining a Room", () => {
 		const guest = createGuestSession({
 			transport: network.guest().transport,
 			clock,
+			map: testMap,
 			name: "",
 			token: "browser",
 		});
@@ -1810,7 +1812,7 @@ it("a backed-up Guest never has much waiting", () => {
 			}),
 	});
 	clock.advance(1);
-	createGuestSession({ transport, clock, name: "", token: "browser" });
+	createGuestSession({ transport, clock, map: testMap, name: "", token: "browser" });
 	clock.advance(1);
 	line.stall(true);
 	host.host?.start();

@@ -3,6 +3,7 @@ import { cooldownSteps } from "./abilities";
 import { balance } from "./balance";
 import { damageReduction, slow, stun } from "./effects";
 import { minionMaxHealth } from "./minions";
+import { createRandom } from "./random";
 import {
 	type MatchMap,
 	type MatchSetup,
@@ -698,6 +699,81 @@ describe("overlapping effects", () => {
 
 		expect(heroOf(after, ENEMY).death).not.toBeNull();
 		expect(heroOf(after, ENEMY).effects).toEqual([]);
+	});
+});
+
+describe("stepping one Hero alone", () => {
+	it("does the same as a whole step, and tells the same", () => {
+		const walls = field((column, row) => column === 24 || row === 16);
+		const { step, stepHero, start } = createSimulation({
+			grid: walls,
+			teams,
+			lane: [],
+			buildings: null,
+		});
+		const side = (random: () => number) =>
+			(Math.floor(random() * 3) - 1) as -1 | 0 | 1;
+		for (const heroClass of ["knight", "archer", "mage"] as const) {
+			const random = createRandom(5);
+			let state = start({
+				seed: 1,
+				heroes: [
+					{ id: HERO, team: "blue", heroClass, ...MIDDLE },
+					{ id: ENEMY, team: "red", heroClass: "knight", x: 560, y: 640 },
+				],
+			});
+			state = withEffects(state, HERO, [stun(0.5), slow(0.4, 3)]);
+			let alone = heroOf(state);
+			let does = input();
+			for (let turn = 0; turn < 900; turn++) {
+				if (turn % 10 === 0) {
+					does = input({
+						moveX: side(random),
+						moveY: side(random),
+						aim: random() * 6,
+						buttons: {
+							attack: random() < 0.3,
+							q: random() < 0.3,
+							e: random() < 0.3,
+						},
+					});
+				}
+				const one = stepHero(alone, does, state);
+				const all = step(state, { [HERO]: does });
+				state = all.state;
+				alone = one.hero;
+
+				const { gold, damage, ...whole } = heroOf(state);
+				expect(alone).toMatchObject(whole);
+				const own = all.events.filter(
+					({ type }) => type === "attack-started" || type === "ability-used",
+				);
+				expect(one.events).toEqual(own);
+			}
+			expect(alone.x).not.toBe(MIDDLE.x);
+		}
+	});
+
+	it("neither brings the dead back nor lets them do anything", () => {
+		const { stepHero, start } = createSimulation({
+			grid: field(),
+			teams,
+			lane: [],
+			buildings: null,
+		});
+		const state = start({
+			seed: 1,
+			heroes: [{ id: HERO, team: "blue", heroClass: "knight", ...MIDDLE }],
+		});
+		const death = { elapsed: 0, duration: 3 };
+		let hero = { ...heroOf(state), health: 0, death };
+		for (let turn = 0; turn < 10; turn++) {
+			const after = stepHero(hero, press("attack", { moveX: 1 }), state);
+			expect(after.events).toEqual([]);
+			hero = { ...after.hero, death: after.hero.death ?? death };
+			expect(after.hero).toMatchObject({ ...MIDDLE, health: 0, attack: null });
+			expect(after.hero.death?.elapsed).toBeLessThan(3);
+		}
 	});
 });
 
