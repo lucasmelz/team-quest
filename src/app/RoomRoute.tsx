@@ -183,7 +183,11 @@ const OnlineMatch = ({
 			{ended && names && (
 				<Results {...ended} names={names}>
 					{host ? (
-						<button type="button" className="button" onClick={host.endMatch}>
+						<button
+							type="button"
+							className="button framed"
+							onClick={host.endMatch}
+						>
 							Back to the lobby
 						</button>
 					) : (
@@ -266,7 +270,7 @@ const RoomScreen = ({ id, session, state, loadGame }: RoomScreenProps) => {
 					<p role="status">
 						{state.waitingFor && stillTrying[state.waitingFor]}
 					</p>
-					<Link to="/" className="button">
+					<Link to="/" className="button other framed">
 						Leave
 					</Link>
 				</main>
@@ -278,7 +282,7 @@ const RoomScreen = ({ id, session, state, loadGame }: RoomScreenProps) => {
 					<p role="alert">
 						The Room ends if they aren't back within 30 seconds.
 					</p>
-					<Link to="/" className="button">
+					<Link to="/" className="button other framed">
 						Leave
 					</Link>
 				</main>

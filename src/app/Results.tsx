@@ -51,7 +51,7 @@ export const Results = ({
 	return (
 		<section
 			ref={screenRef}
-			className="results"
+			className="results framed"
 			role="dialog"
 			aria-labelledby="results-title"
 			aria-describedby="results-reason"

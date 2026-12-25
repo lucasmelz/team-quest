@@ -252,23 +252,34 @@ a:hover {
 	min-height: 100vh;
 	box-sizing: border-box;
 	padding: 1.5rem max(1rem, 50vw - 24rem) 3rem;
-	background-color: #1f3d2b;
 	line-height: 1.5;
 	/* Paths of files are long. */
 	overflow-wrap: anywhere;
 }
 
 .credits a {
-	color: #fcd34d;
+	color: var(--bright-gold);
+}
+
+.credits a:hover {
+	color: var(--text);
+}
+
+.credits h1 {
+	margin: 1.5rem 0 2rem;
 }
 
 .credits h2 {
 	margin: 2.5rem 0 0;
+	font-family: var(--label);
+	font-weight: 400;
+	font-size: 2.25rem;
+	line-height: 1;
 }
 
 .credits article {
 	padding: 1rem 0;
-	border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+	border-bottom: 0.25rem solid var(--panel);
 }
 
 .credits h3 {
@@ -283,6 +294,7 @@ a:hover {
 }
 
 .credits dt {
+	color: var(--quiet);
 	font-weight: bold;
 }
 
@@ -922,6 +934,9 @@ a:hover {
 	display: grid;
 	place-content: center;
 	margin: 0;
+	padding: 1rem;
+	font-size: 1.125rem;
+	text-align: center;
 }
 
 .paused {
@@ -931,25 +946,23 @@ a:hover {
 	flex-direction: column;
 	justify-content: center;
 	align-items: center;
-	gap: 1rem;
-	background-color: rgba(0, 0, 0, 0.6);
-}
-
-.paused h1,
-.paused p {
-	margin: 0;
-}
-
-.paused p {
-	max-width: 26rem;
+	gap: 1.75rem;
+	background-color: rgba(11, 26, 20, 0.75);
 	text-align: center;
+}
+
+.paused p {
+	max-width: 28rem;
+	margin: 0;
+	padding: 0 1rem;
+	font-size: 1.125rem;
+	line-height: 1.4;
 }
 
 /* Above everything else, and also over the lobby, which is lighter. */
 .leave-room {
 	z-index: 1;
-	background-color: rgba(0, 0, 0, 0.8);
-	color: #fff;
+	background-color: rgba(11, 26, 20, 0.9);
 	outline: none;
 }
 
@@ -980,29 +993,30 @@ a:hover {
 }
 
 .results {
+	/* A whole Hero fits next to a line of text. */
+	--hero-pixel: 1px;
 	position: fixed;
 	inset: 0;
 	width: fit-content;
 	height: fit-content;
 	max-width: 90vw;
-	max-height: 90vh;
+	max-height: 94vh;
 	box-sizing: border-box;
 	overflow: auto;
 	margin: auto;
-	padding: 1.5rem 2.5rem 2rem;
-	border-radius: 0.75rem;
-	background-color: rgba(10, 16, 13, 0.92);
+	padding: 1.25rem 2.5rem 1.625rem;
+	background-color: var(--panel);
 	text-align: center;
 	outline: none;
 }
 
 .results h1 {
-	margin: 0;
-	font-size: 2.5rem;
+	font-size: 3.5rem;
 }
 
 .results p {
-	margin: 0.5rem 0 1.25rem;
+	margin: 1rem 0 1.25rem;
+	font-size: 1.125rem;
 }
 
 .results table {
@@ -1014,8 +1028,16 @@ a:hover {
 .results th,
 .results td {
 	padding: 0.125rem 0.75rem;
-	border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+	border-bottom: 0.125rem solid var(--raised);
 	text-align: right;
+}
+
+.results thead th {
+	color: var(--quiet);
+	font-family: var(--label);
+	font-weight: 400;
+	font-size: 1.375rem;
+	line-height: 1.2;
 }
 
 .results th:first-child,
@@ -1033,6 +1055,18 @@ a:hover {
 
 .results tbody th {
 	white-space: nowrap;
+}
+
+/* Room for the longest names. */
+@media (max-width: 1150px) {
+	.results {
+		padding-inline: 1.25rem;
+	}
+
+	.results th,
+	.results td {
+		padding-inline: 0.5rem;
+	}
 }
 
 /* In a small window, the numbers matter more than the pictures. */

@@ -92,7 +92,7 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 				<Results {...ended}>
 					<button
 						type="button"
-						className="button"
+						className="button framed"
 						onClick={() => gameRef.current?.restart()}
 					>
 						Play again

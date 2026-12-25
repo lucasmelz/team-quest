@@ -90,11 +90,11 @@ export const RoomClosed = ({
 			<h1>{title}</h1>
 			<p role="alert">{text}</p>
 			<div className="buttons">
-				{next.map(({ step, button }) => (
+				{next.map(({ step, button }, index) => (
 					<button
 						key={step}
 						type="button"
-						className="button"
+						className={index === 0 ? "button framed" : "button other framed"}
 						onClick={step === "refresh" ? onRefresh : onNewRoom}
 					>
 						{button}
