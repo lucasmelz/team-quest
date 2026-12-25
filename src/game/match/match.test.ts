@@ -31,6 +31,9 @@ describe("StepClock", () => {
 
 		expect(clock.advance(1050).steps).toBe(1);
 		expect(clock.advance(1060).blend).toBeCloseTo(0.8);
+		// Two more steps, at 1066.7 and at 1100.
+		const { ages } = clock.advance(1110);
+		expect(ages.map(Math.round)).toEqual([43, 10]);
 	});
 
 	it("does not make up for a long pause or a clock that goes back", () => {

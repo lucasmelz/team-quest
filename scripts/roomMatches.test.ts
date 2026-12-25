@@ -25,6 +25,13 @@ const createWitness = (session: RoomSession) => {
 	const deaths = new Map<number, number>();
 	const fallen = new Set<number>();
 	const effects: Record<string, number> = {};
+	/** The abilities of the player's own Hero. */
+	const own: Record<string, number> = {};
+	const room = session.getState();
+	const heroId =
+		"players" in room
+			? room.players.find(({ id }) => id === room.playerId)?.seat
+			: undefined;
 	return {
 		look: () => {
 			const shown = session.look();
@@ -40,11 +47,17 @@ const createWitness = (session: RoomSession) => {
 				const isEffect =
 					event.type === "ability-used" || event.type === "fireball-exploded";
 				if (!isEffect) continue;
-				const name = event.type === "ability-used" ? event.ability : event.type;
+				if (event.type === "fireball-exploded") {
+					effects[event.type] = (effects[event.type] ?? 0) + 1;
+					continue;
+				}
+				const { ability } = event;
+				const name = `${ability} of ${event.heroId}`;
 				effects[name] = (effects[name] ?? 0) + 1;
+				if (event.heroId === heroId) own[name] = effects[name];
 			}
 		},
-		seen: () => ({ minions, deaths, fallen, effects }),
+		seen: () => ({ minions, deaths, fallen, effects, own }),
 	};
 };
 
@@ -65,6 +78,7 @@ const openRoom = (guests: number) => {
 		const session = createGuestSession({
 			transport: network.guest(30).transport,
 			clock,
+			map,
 			name: "",
 			token: `browser ${index}`,
 		});
@@ -105,12 +119,29 @@ it.each([
 	const [mine, ...others] = witnesses.map(({ seen }) => seen());
 	expect(mine?.minions.size).toBeGreaterThan(100);
 	expect(mine?.effects).toMatchObject({
-		charge: expect.any(Number),
-		volley: expect.any(Number),
-		frost: expect.any(Number),
+		"charge of 0": expect.any(Number),
+		"volley of 1": expect.any(Number),
+		"frost of 2": expect.any(Number),
 		"fireball-exploded": expect.any(Number),
 	});
-	for (const seen of others) expect(seen).toEqual(mine);
+	for (const { own, ...seen } of others) {
+		// A Guest's own Hero uses an ability before the Host agrees. Now and then
+		// it has just been killed or stunned there.
+		const effects = { ...seen.effects };
+		for (const [name, count] of Object.entries(own)) {
+			const really = mine?.effects[name] ?? 0;
+			expect(Math.abs(count - really)).toBeLessThanOrEqual(3);
+			effects[name] = really;
+		}
+		expect(Object.keys(own)).toHaveLength(2);
+		const { minions, deaths, fallen } = mine ?? {};
+		expect({ ...seen, effects }).toEqual({
+			minions,
+			deaths,
+			fallen,
+			effects: mine?.effects,
+		});
+	}
 	for (const session of everyone) {
 		const state = session.look()?.state;
 		expect(state?.result).toEqual(end?.result);

@@ -51,6 +51,36 @@ export const drawBehind = {
 	host: 40,
 };
 
+/**
+ * How many of a Guest's inputs go into each message, the newest one included.
+ * So one that comes late or after a newer one holds nothing up.
+ */
+export const INPUTS_PER_MESSAGE = 8;
+
+/** The most inputs that may wait for a step of the match. */
+export const waitingInputs = {
+	/**
+	 * Each of a Guest's inputs should count for one step, as it did for them. More
+	 * than this many, such as after a gap, would only make them play in the past.
+	 */
+	guest: 6,
+	/** The Host has nothing to wait for. */
+	host: 1,
+};
+
+/**
+ * A Guest's own Hero moves at once, and is corrected when the Host's answer says
+ * something else. Both times are in ms.
+ */
+export const prediction = {
+	/** How long it may go on without an answer. */
+	longest: 1500,
+	/** How soon about two thirds of a correction are done. */
+	smoothing: 150,
+	/** From this many pixels on, such as after a respawn, it is done at once. */
+	snapFrom: 200,
+};
+
 /** Every timeout of a Room, in ms. */
 export const roomTimeouts: RoomTimeouts = {
 	/** How long the PeerJS server may take before the Room gives up. */

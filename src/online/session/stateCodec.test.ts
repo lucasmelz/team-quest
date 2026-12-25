@@ -7,9 +7,15 @@ import type {
 	MinionState,
 	ShotState,
 } from "../../sim/state";
-import { STATE_BYTES } from "../config";
-import { decodeInput, encodeInput } from "./inputs";
-import { decodeState, encodeState } from "./stateCodec";
+import { INPUTS_PER_MESSAGE, STATE_BYTES } from "../config";
+import { decodeInputs, encodeInputs } from "./inputs";
+import {
+	decodeForGuest,
+	decodeState,
+	encodeState,
+	type OwnHero,
+	withOwnHero,
+} from "./stateCodec";
 
 const hero = (changes: Partial<HeroState> = {}): HeroState => ({
 	id: 5,
@@ -174,7 +180,35 @@ describe("the encoded state", () => {
 			}),
 		);
 
-		expect(bytes.byteLength).toBeLessThanOrEqual(STATE_BYTES);
+		// All that a Guest can suffer or enjoy at once.
+		const effects = [
+			{ kind: "stun", remaining: 23 },
+			{ kind: "slow", amount: 0.4, remaining: 90 },
+			{ kind: "damage-reduction", amount: 0.6, remaining: 90 },
+		] as const;
+		const sent = withOwnHero(bytes, { applied: 21600, effects });
+		expect(sent.byteLength).toBeLessThanOrEqual(STATE_BYTES);
+	});
+});
+
+describe("what a Guest gets about their own Hero", () => {
+	it("is exact, and doesn't change the state", () => {
+		const state = match({ heroes: [hero()] });
+		for (const own of [
+			{ applied: 70_000, effects: [] },
+			{
+				applied: 0,
+				effects: [
+					{ kind: "stun", remaining: 23 },
+					{ kind: "slow", amount: 0.4, remaining: 90 },
+				],
+			},
+			{ applied: null, effects: [] },
+		] satisfies OwnHero[]) {
+			const bytes = withOwnHero(encodeState(1, state), own);
+			expect(decodeForGuest(1, bytes)).toEqual({ state: nearly(state), own });
+			expect(decodeForGuest(2, bytes)).toBeNull();
+		}
 	});
 });
 
@@ -188,19 +222,29 @@ describe("an encoded input", () => {
 			for (const button of ["attack", "q", "e"] as const) {
 				const buttons = { attack: false, q: false, e: false, [button]: true };
 				const input = { moveX, moveY, aim: -1.25, buttons };
-				const decoded = decodeInput(encodeInput({ number: 70_000, input }));
+				const inputs = Array.from({ length: INPUTS_PER_MESSAGE }, (_, index) => ({
+					number: 70_000 + index,
+					input: { ...input, aim: index / 4 },
+				}));
 
-				expect(decoded).toEqual({
-					number: 70_000,
-					input: { ...input, aim: expect.closeTo(-1.25, 3) },
-				});
+				expect(decodeInputs(encodeInputs(inputs))).toEqual(
+					inputs.map(({ number }, index) => ({
+						number,
+						input: { ...input, aim: expect.closeTo(index / 4, 3) },
+					})),
+				);
 			}
 		}
 	});
 
 	it("is ignored if it is anything else", () => {
-		for (const wrong of [new ArrayBuffer(0), new ArrayBuffer(8), "hello", null]) {
-			expect(decodeInput(wrong)).toBeNull();
+		const tooMany = 4 + 3 * (INPUTS_PER_MESSAGE + 1);
+		for (const wrong of [
+			...[0, 4, 8, tooMany].map((size) => new ArrayBuffer(size)),
+			"hello",
+			null,
+		]) {
+			expect(decodeInputs(wrong)).toBeNull();
 		}
 	});
 });

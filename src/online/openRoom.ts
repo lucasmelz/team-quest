@@ -11,6 +11,7 @@ import { createGuestTransport, createHostTransport } from "./peer/peerNetwork";
 import { guestToken, loadName } from "./profile";
 import { createGuestSession } from "./session/guestSession";
 import { createHostSession } from "./session/hostSession";
+import { type Trouble, withTrouble } from "./session/poorConnection";
 import type { RoomSession } from "./session/room";
 import { startTicking } from "./startTicking";
 
@@ -20,19 +21,27 @@ const loadMap = async () => {
 	return laneMapFromTiled((await response.json()) as TiledMap);
 };
 
-/** Enters a Room: as its Host in the tab that opened it, or else as a Guest. */
-export const openRoom = async (id: string): Promise<RoomSession> => {
+/**
+ * Enters a Room: as its Host in the tab that opened it, or else as a Guest.
+ * `trouble` makes the connection of a Guest worse, to try that out.
+ */
+export const openRoom = async (
+	id: string,
+	trouble: Trouble | null = null,
+): Promise<RoomSession> => {
 	const name = loadName();
 	const hosted = readHostedRoom(id);
+	const map = await loadMap();
 	if (!hosted) {
+		const transport = createGuestTransport(id);
 		return createGuestSession({
-			transport: createGuestTransport(id),
+			transport: trouble ? withTrouble(transport, clock, trouble) : transport,
 			clock,
+			map,
 			name,
 			token: guestToken(),
 		});
 	}
-	const map = await loadMap();
 	return createHostSession({
 		map,
 		bots: createBots(map),

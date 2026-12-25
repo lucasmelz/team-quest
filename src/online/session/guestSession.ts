@@ -1,7 +1,14 @@
-import { PING_EVERY, drawBehind, roomTimeouts } from "../config";
+import { type MatchMap, createSimulation } from "../../sim/simulation";
+import {
+	INPUTS_PER_MESSAGE,
+	PING_EVERY,
+	drawBehind,
+	roomTimeouts,
+} from "../config";
 import { type Clock, type RoomTimeouts, createTimer } from "./clock";
-import { encodeInput } from "./inputs";
+import { type NumberedInput, encodeInputs } from "./inputs";
 import { type Playback, createPlayback } from "./playback";
+import { type Prediction, createPrediction } from "./prediction";
 import {
 	type GuestMessage,
 	type HostMessage,
@@ -14,12 +21,13 @@ import {
 	createRoomStore,
 } from "./room";
 import { createSignalling } from "./signalling";
-import { decodeState } from "./stateCodec";
+import { decodeForGuest } from "./stateCodec";
 import type { Connection, GuestTransport } from "./transport";
 
 type GuestSessionOptions = {
 	transport: GuestTransport;
 	clock: Clock;
+	map: MatchMap;
 	/** The player's name, or empty if they haven't typed one yet. */
 	name: string;
 	/** The same in every session of this browser. */
@@ -29,19 +37,33 @@ type GuestSessionOptions = {
 	version?: number;
 };
 
+/** The match that the Guest is in. */
+type GuestMatch = {
+	number: number;
+	/** Everyone, a little behind the Host. */
+	playback: Playback;
+	/** The Guest's own Hero, ahead of the Host. */
+	prediction: Prediction;
+	/** The last few inputs, from the oldest to the newest. */
+	inputs: readonly NumberedInput[];
+};
+
 /**
  * A Guest's side of a Room. It sends what the player does, and draws what the
- * Host sends back. It decides nothing.
+ * Host sends back. Only the player's own Hero doesn't wait for that. It decides
+ * nothing.
  */
 export const createGuestSession = ({
 	transport,
 	clock,
+	map,
 	name: firstName,
 	token,
 	timeouts = roomTimeouts,
 	version = PROTOCOL_VERSION,
 }: GuestSessionOptions): RoomSession => {
 	const store = createRoomStore();
+	const simulation = createSimulation(map);
 	let name = firstName;
 	/** The one in use. It stays while a lost Host is dialled over a new one. */
 	let connection: Connection | null = null;
@@ -53,7 +75,7 @@ export const createGuestSession = ({
 	let known: RoomState | null = null;
 	/** Whether the Guest was in, and hears nothing from the Host any more. */
 	let isCutOff = false;
-	let match: { number: number; playback: Playback } | null = null;
+	let match: GuestMatch | null = null;
 	/** Whether the Host has said on this connection which match is on. */
 	let isUpToDate = false;
 	/** The last state that came before that. */
@@ -90,12 +112,14 @@ export const createGuestSession = ({
 	};
 
 	const draw = (
-		{ number, playback }: NonNullable<typeof match>,
+		{ number, playback, prediction }: GuestMatch,
 		bytes: ArrayBuffer,
 	) => {
 		// It may be from the match before. Then it is of no use.
-		const state = decodeState(number, bytes);
-		if (state) playback.push(state, clock.now());
+		const decoded = decodeForGuest(number, bytes);
+		if (!decoded) return;
+		playback.push(decoded.state, clock.now());
+		prediction.push(decoded.state, decoded.own, clock.now());
 	};
 
 	const show = () => {
@@ -141,7 +165,13 @@ export const createGuestSession = ({
 					// A Host who comes back may go on from a little earlier. A playback
 					// would take that for old states.
 					if (match?.number !== number || !isUpToDate) {
-						match = { number, playback: createPlayback(drawBehind.guest) };
+						const me = players.find(({ id }) => id === playerId);
+						match = {
+							number,
+							playback: createPlayback(drawBehind.guest),
+							prediction: createPrediction(simulation, me?.seat ?? -1),
+							inputs: [],
+						};
 						if (early) draw(match, early);
 					}
 					known = { phase: "match", players, playerId, match: number, bots, pause };
@@ -257,10 +287,24 @@ export const createGuestSession = ({
 	return {
 		getState: store.getState,
 		subscribe: store.subscribe,
-		look: () => match?.playback.look(clock.now()) ?? null,
-		control: (input) => {
+		look: () => {
+			const now = clock.now();
+			const shown = match?.playback.look(now);
+			return match && shown ? match.prediction.look(shown, now) : null;
+		},
+		control: (input, age = 0) => {
 			if (!match) return;
-			connection?.sendState(encodeInput({ number: ++inputs, input }));
+			const numbered = { number: ++inputs, input };
+			const state = store.getState();
+			if (state.phase === "match" && state.pause !== null) {
+				// The Host only wants to know that the player is there.
+				match.inputs = [];
+				match.prediction.stop();
+			} else {
+				match.prediction.control(numbered, clock.now(), age);
+			}
+			match.inputs = [...match.inputs, numbered].slice(-INPUTS_PER_MESSAGE);
+			connection?.sendState(encodeInputs(match.inputs));
 			if (input.buy) send({ type: "buy", slot: input.buy });
 		},
 		sit: (seat) => send({ type: "sit", seat }),

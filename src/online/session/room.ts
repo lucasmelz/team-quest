@@ -113,8 +113,11 @@ export type RoomSession = {
 	subscribe: (listener: () => void) => () => void;
 	/** What to draw now, or nothing while no state of the match is here. */
 	look: () => Shown | null;
-	/** What the player's Hero does from now on. */
-	control: (input: HeroInput) => void;
+	/**
+	 * What the player's Hero does for one step, and from then on. Steps are even,
+	 * but frames come in between, so this one may have begun `age` ms ago.
+	 */
+	control: (input: HeroInput, age?: number) => void;
 	/**
 	 * Asks for another Seat, or during a match for the Hero of a bot. Whoever asks the Host first gets it, and nothing
 	 * happens if it isn't free any more.

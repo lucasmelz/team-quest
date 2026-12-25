@@ -12,8 +12,11 @@ export type OnlineOptions = {
 	look: () => { state: MatchState; events: readonly MatchEvent[] } | null;
 	/** Asked before every frame: the ids of the Heroes that bots play now. */
 	getBots: () => readonly number[];
-	/** Told 30 times a second what the player does. */
-	control: (input: HeroInput) => void;
+	/**
+	 * Told 30 times a second what the player does in a step, which began `age` ms
+	 * ago.
+	 */
+	control: (input: HeroInput, age: number) => void;
 	/** Told once, when the match has ended. */
 	onEnded: (match: EndedMatch) => void;
 };
@@ -32,6 +35,14 @@ export class Online extends MatchScene {
 	}
 
 	override update(time: number) {
+		// First what the player does, so that this frame already shows it.
+		const player = this.isShown
+			? this.drawn.heroes.find(({ id }) => id === this.playerId)
+			: undefined;
+		for (const age of this.clock.advance(time).ages) {
+			if (player) this.options.control(this.devices.read(player), age);
+		}
+
 		const shown = this.options.look();
 		if (!shown) return;
 		const { state, events } = shown;
@@ -43,12 +54,6 @@ export class Online extends MatchScene {
 		}
 		this.view.draw(state, this.options.getBots());
 		this.present(events, state);
-
-		const player = state.heroes.find(({ id }) => id === this.playerId);
-		const { steps } = this.clock.advance(time);
-		for (let i = 0; player && i < steps; i++) {
-			this.options.control(this.devices.read(player));
-		}
 
 		if (state.result && !this.hasEnded) {
 			this.hasEnded = true;

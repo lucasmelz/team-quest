@@ -20,6 +20,9 @@ import { type Reader, type Writer, createReader, createWriter } from "./bytes";
 // shot a shot and how much it hurts, whom a Charge has passed, and how strong an
 // effect is and how long it lasts.
 //
+// Each Guest also gets a few bytes about their own Hero after the state, to move
+// it ahead of the Host. See `prediction.ts`.
+//
 // The match and the step number a state, so a Guest can tell an older one.
 
 const TEAMS = ["blue", "red"] as const;
@@ -38,6 +41,7 @@ const EFFECTS: readonly Effect[] = [
 	{ kind: "slow", amount: 0, remaining: 1 },
 	{ kind: "damage-reduction", amount: 0, remaining: 1 },
 ];
+const EFFECT_KINDS = EFFECTS.map(({ kind }) => kind);
 const effectFlags = (affected: { effects: readonly Effect[] }) =>
 	EFFECTS.map(({ kind }) => hasEffect(affected, kind));
 
@@ -269,12 +273,75 @@ export const encodeState = (match: number, state: MatchState): ArrayBuffer => {
 	return to.bytes();
 };
 
-/** The state in some bytes, or null if it isn't one of the given match. */
-export const decodeState = (
+/** What only the player of a Hero needs to know about it. */
+export type OwnHero = {
+	/**
+	 * The number of the last input of theirs that is in the state, or 0 before
+	 * the first. Null while a bot plays.
+	 */
+	applied: number | null;
+	/** With how strong they are and how long they last. */
+	effects: readonly Effect[];
+};
+
+/** How strong an effect is, is sent in hundredths. */
+const AMOUNT_SCALE = 100;
+
+/** Adds what one Guest needs to an encoded state that goes to all of them. */
+export const withOwnHero = (
+	state: ArrayBuffer,
+	{ applied, effects }: OwnHero,
+): ArrayBuffer => {
+	const to = createWriter(MOST_BYTES);
+	to.flags(applied !== null);
+	if (applied !== null) {
+		to.uint32(applied);
+		to.uint8(effects.length);
+		for (const effect of effects) {
+			to.oneOf(EFFECT_KINDS, effect.kind);
+			to.uint8(effect.remaining);
+			to.uint8("amount" in effect ? effect.amount * AMOUNT_SCALE : 0);
+		}
+	}
+	const own = to.bytes();
+	const both = new Uint8Array(state.byteLength + own.byteLength);
+	both.set(new Uint8Array(state));
+	both.set(new Uint8Array(own), state.byteLength);
+	return both.buffer;
+};
+
+const readEffect = (from: Reader): Effect => {
+	const kind = from.oneOf(EFFECT_KINDS);
+	const remaining = from.uint8();
+	const amount = from.uint8() / AMOUNT_SCALE;
+	return kind === "stun" ? { kind, remaining } : { kind, amount, remaining };
+};
+
+const readOwnHero = (from: Reader): OwnHero =>
+	from.flags()(0)
+		? {
+				applied: from.uint32(),
+				effects: Array.from({ length: from.uint8() }, () => readEffect(from)),
+			}
+		: { applied: null, effects: [] };
+
+/**
+ * What a Guest got from `withOwnHero`, or null if it isn't of the given match.
+ */
+export const decodeForGuest = (
 	match: number,
 	bytes: ArrayBuffer,
-): MatchState | null => {
+): { state: MatchState; own: OwnHero } | null => {
 	const from = createReader(bytes);
+	const state = readState(match, from);
+	return state && { state, own: readOwnHero(from) };
+};
+
+/** The state in some bytes, or null if it isn't one of the given match. */
+export const decodeState = (match: number, bytes: ArrayBuffer) =>
+	readState(match, createReader(bytes));
+
+const readState = (match: number, from: Reader): MatchState | null => {
 	const readAll = <T>(read: (from: Reader) => T): T[] =>
 		Array.from({ length: from.uint8() }, () => read(from));
 	if (from.uint8() !== match % MATCHES) return null;

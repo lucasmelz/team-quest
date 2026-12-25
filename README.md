@@ -70,7 +70,7 @@ Tests run in two Vitest projects. `*.test.ts` files belong to `sim` and run in N
 
 There is no server of ours. The browser of the Host, who opened the Room, runs the match in `src/sim/`, and the Guests connect straight to it with [PeerJS](https://peerjs.com/). PeerJS's public server only introduces them to each other.
 
-- **Two channels for each Guest.** One carries JSON in order: who is in the Room and in which Seat, the Host's settings, starts, purchases, and what happened in each step, for sounds and effects. The other carries binary messages in any order: 30 inputs a second from the Guest, and 20 states a second from the Host.
+- **Two channels for each Guest.** One carries JSON in order: who is in the Room and in which Seat, the Host's settings, starts, purchases, and what happened in each step, for sounds and effects. The other carries binary messages in any order: 30 inputs a second from the Guest, and 20 states a second from the Host. Each message from a Guest also repeats their last few inputs, so one that is late holds nothing up.
 - **The Host decides** who sits where. A Guest only asks for a Seat, so two people who click the same one never both get it. The rules are in `session/seating.ts`. The same goes for gear: a Guest asks, and the Host checks the gold and the place.
 - **Bots** run in the Host's browser, and play every Hero without a player. They also play for someone who sends no input for 3 seconds, such as from a hidden tab, or presses nothing for 30.
 - **Guests are known** by a random token that each browser keeps, and only the Host gets to see it. With it, a Guest who returns gets their Hero back, and one whom the Host removed can't come in again.
@@ -78,13 +78,16 @@ There is no server of ours. The browser of the Host, who opened the Room, runs t
 - **Both sides ping** once a second. After 3 seconds without anything from the Host, a Guest counts them as gone. The Host only thinks that their own connection is lost, and pauses the match, if every Guest and PeerJS's server are gone at once.
 - **During a match**, the Host decides who plays which Hero in `session/hostSession.ts`. A newcomer gets a list of the Heroes that are free, and asks for one like for a Seat in the lobby.
 - **States** are numbered by their step, so a Guest ignores one that comes after a newer one. They take at most 1,100 bytes, which tests check. The Host skips a Guest whose connection is backed up. The events between them add about 650 bytes a second for each Guest, and 1,500 in a big fight.
-- **Drawing** is about 100 ms behind the newest state, to blend between two of them. For now that also goes for a Guest's own Hero.
+- **Drawing** is about 100 ms behind the newest state, to blend between two of them.
+- **A Guest's own Hero** doesn't wait for the Host. `session/prediction.ts` moves it at once with `stepHero` from the simulation, abilities and attack animations included. The Host takes one input of a Guest for each step, and every state says which one was the last. The Guest puts the Hero where that state has it and repeats the newer inputs from there. If that leads somewhere else, a small difference is smoothed out and a large one jumps. Damage, stuns, deaths and gold come only from the Host.
 - **A Web Worker** keeps the match going at full speed while the Host's tab is hidden. In a hidden tab of Safari it runs in short bursts, which Guests may notice.
 - **Versions.** Raise `PROTOCOL_VERSION` in `session/protocol.ts` whenever a message, the state or the rules change. Someone with another version is asked to refresh.
 
 All rates, timeouts and servers are in `config.ts`. The sessions in `session/` only know a small transport interface and a clock, so tests run whole Rooms on an in-memory network. The start menu loads neither PeerJS nor Phaser.
 
 To try it on one computer, open a Room and then its link in other tabs. Only the tab that opened the Room is its Host. Keep each one in a window of its own, because a hidden tab sends no input. Tabs of one browser share their token, so a new one that opens the link during a match can take over the Hero of a hidden one. For a second player, use a private window or another browser.
+
+To feel what a long way to the Host is like, add `?delay=150` to the link as a Guest, on the dev server: `#/room/<id>?delay=150&variation=40&outOfOrder=20`. Every message then takes 150 ms longer in each direction, so the ping grows by 300 ms, and up to 40 ms more at random. Of the states and inputs, 20% take so long that newer ones overtake them. Each setting also works alone. Reload the page after changing them.
 
 ## Map
 
