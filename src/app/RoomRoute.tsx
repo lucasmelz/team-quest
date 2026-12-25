@@ -17,14 +17,17 @@ import type {
 	RoomSession,
 	RoomState,
 } from "../online/session/room";
+import { SEATS } from "../sim/seats";
 import { JoinMatch } from "./JoinMatch";
 import { LeaveRoom } from "./LeaveRoom";
 import { Lobby } from "./Lobby";
+import { LoadingScreen } from "./LoadingScreen";
+import { MatchControls } from "./MatchControls";
 import { MatchPaused } from "./MatchPaused";
-import { MuteButton } from "./MuteButton";
 import { Results } from "./Results";
 import { RoomClosed } from "./RoomClosed";
 import { playerName } from "./names";
+import { useLoading } from "./useLoading";
 
 export type OpenRoom = (id: string) => Promise<RoomSession>;
 /** Draws a match in the element. The result closes it. */
@@ -81,6 +84,8 @@ const useRoom = (id: string, openRoom: OpenRoom) => {
 type OnlineMatchProps = {
 	session: RoomSession;
 	players: readonly Player[];
+	/** The Seats whose Heroes bots play now. */
+	bots: readonly number[];
 	/** The id of the player's own Hero. */
 	heroId: number;
 	/** Why the match stands still, or null while it goes on. */
@@ -98,6 +103,7 @@ const botsIn = ({ getState }: RoomSession) => {
 const OnlineMatch = ({
 	session,
 	players,
+	bots,
 	heroId,
 	pause,
 	loadGame,
@@ -105,6 +111,7 @@ const OnlineMatch = ({
 	const parentRef = useRef<HTMLDivElement>(null);
 	const [failed, setFailed] = useState(false);
 	const [ended, setEnded] = useState<EndedMatch | null>(null);
+	const { isLoading, progress, onProgress, onReady } = useLoading();
 
 	useEffect(() => {
 		const parent = parentRef.current;
@@ -121,6 +128,8 @@ const OnlineMatch = ({
 					control,
 					getBots: () => botsIn(session),
 					onEnded: setEnded,
+					onProgress,
+					onReady,
 				});
 			})
 			.catch((error: unknown) => {
@@ -131,7 +140,7 @@ const OnlineMatch = ({
 			left = true;
 			close?.();
 		};
-	}, [session, heroId, loadGame]);
+	}, [session, heroId, loadGame, onProgress, onReady]);
 
 	const { host } = session;
 	useEffect(() => {
@@ -148,11 +157,24 @@ const OnlineMatch = ({
 		// It also plays on for someone who left.
 		return player ? playerName(player) : "Bot";
 	};
+	const own = SEATS.find(({ id }) => id === heroId);
 	const names =
 		ended && Object.fromEntries(ended.heroes.map(({ id }) => [id, nameOf(id)]));
 	return (
 		<>
 			<div ref={parentRef} className="game" />
+			{isLoading && !failed && own && (
+				<LoadingScreen
+					team={own.team}
+					heroClass={own.heroClass}
+					seats={SEATS.filter(
+						({ id }) =>
+							bots.includes(id) || players.some(({ seat }) => seat === id),
+					)}
+					canPause={host !== null}
+					progress={progress}
+				/>
+			)}
 			{failed && (
 				<p role="alert" className="game-message">
 					The game could not load. Check your connection and reload the page.
@@ -176,10 +198,7 @@ const OnlineMatch = ({
 					onGoOn={() => host?.setPaused(false)}
 				/>
 			)}
-			<Link to="/" className="leave-game">
-				Leave
-			</Link>
-			<MuteButton inMatch />
+			<MatchControls />
 		</>
 	);
 };
@@ -288,7 +307,7 @@ const RoomScreen = ({ id, session, state, loadGame }: RoomScreenProps) => {
 				)
 			);
 		case "match": {
-			const { match, players, playerId, pause } = state;
+			const { match, players, bots, playerId, pause } = state;
 			const heroId = players.find((player) => player.id === playerId)?.seat;
 			return (
 				<main>
@@ -297,6 +316,7 @@ const RoomScreen = ({ id, session, state, loadGame }: RoomScreenProps) => {
 							key={match}
 							session={session}
 							players={players}
+							bots={bots}
 							heroId={heroId}
 							pause={pause}
 							loadGame={loadGame}

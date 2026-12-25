@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { stepOfTime } from "../game/match/matchTime";
 import type { EndedMatch } from "../game/scenes/MatchScene";
-import type { PracticeOptions } from "../game/scenes/Practice";
+import { PLAYER_TEAM, type PracticeOptions } from "../game/scenes/practiceOptions";
 import type { Difficulty } from "../sim/bots";
+import { SEATS } from "../sim/seats";
 import type { HeroClass } from "../sim/state";
-import { MuteButton } from "./MuteButton";
+import { LoadingScreen } from "./LoadingScreen";
+import { MatchControls } from "./MatchControls";
 import { PracticePanel } from "./PracticePanel";
 import { Results } from "./Results";
+import { useLoading } from "./useLoading";
 
 /** A running game, drawn inside the element it was opened in. */
 export type OpenedGame = { restart: () => void; destroy: () => void };
@@ -31,6 +34,7 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 	const gameRef = useRef<OpenedGame>(undefined);
 	const [failed, setFailed] = useState(false);
 	const [ended, setEnded] = useState<EndedMatch | null>(null);
+	const { isLoading, progress, onProgress, onReady } = useLoading();
 	const [search] = useSearchParams();
 	const startStep = stepOfTime(search.get("time"));
 	const startGold = goldFrom(search.get("gold"));
@@ -57,6 +61,8 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 					getHeroClass: () => heroClassRef.current,
 					getDifficulty: () => difficultyRef.current,
 					onEnded: setEnded,
+					onProgress,
+					onReady,
 					startStep,
 					startGold,
 				});
@@ -72,7 +78,7 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 			gameRef.current = undefined;
 			setEnded(null);
 		};
-	}, [loadGame, startStep, startGold]);
+	}, [loadGame, startStep, startGold, onProgress, onReady]);
 
 	return (
 		<main>
@@ -93,16 +99,22 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 					</button>
 				</Results>
 			)}
-			<Link to="/" className="leave-game">
-				Leave
-			</Link>
-			<MuteButton inMatch />
 			<PracticePanel
 				heroClass={heroClass}
 				difficulty={difficulty}
 				onDifficultyChange={setDifficulty}
 				onClassChange={setHeroClass}
 			/>
+			{isLoading && !failed && (
+				<LoadingScreen
+					team={PLAYER_TEAM}
+					heroClass={heroClass}
+					seats={SEATS}
+					canPause={false}
+					progress={progress}
+				/>
+			)}
+			<MatchControls />
 		</main>
 	);
 };

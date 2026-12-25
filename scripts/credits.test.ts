@@ -8,11 +8,7 @@ import { allBuildingArt } from "../src/game/buildings/buildingArt.ts";
 import { characterSheets } from "../src/game/characters/animations.ts";
 import { allIcons } from "../src/game/icons.ts";
 import { minionSheets } from "../src/game/minions/minionSheets.ts";
-import {
-	BACKGROUND_FILE,
-	IMAGE_FILES,
-	MAP_FILE,
-} from "../src/game/scenes/matchFiles.ts";
+import { IMAGE_FILES, MAP_FILE } from "../src/game/scenes/matchFiles.ts";
 import { SOUND_FILES, soundKey } from "../src/game/sound/sounds.ts";
 import type { TiledMap } from "../src/sim/tiledMap.ts";
 import { listSiteFiles } from "./sitePaths.ts";
@@ -48,7 +44,6 @@ const usedFiles = new Set([
 		String(path),
 	),
 	...[
-		BACKGROUND_FILE,
 		MAP_FILE,
 		...Object.values(IMAGE_FILES),
 		...Object.values(SCENERY_FILES),

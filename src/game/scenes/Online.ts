@@ -1,8 +1,8 @@
 import type { HeroInput, MatchEvent, MatchState } from "../../sim/state";
 import { StepClock } from "../match/StepClock";
-import { type EndedMatch, MatchScene } from "./MatchScene";
+import { type EndedMatch, type LoadingOptions, MatchScene } from "./MatchScene";
 
-export type OnlineOptions = {
+export type OnlineOptions = LoadingOptions & {
 	/** The player's own Hero. */
 	playerId: number;
 	/**
@@ -29,7 +29,7 @@ export class Online extends MatchScene {
 	private hasEnded = false;
 
 	constructor(options: OnlineOptions) {
-		super();
+		super(options.onReady);
 		this.options = options;
 		this.playerId = options.playerId;
 	}

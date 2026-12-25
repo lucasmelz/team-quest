@@ -27,6 +27,7 @@ export const PracticePanel = ({
 			<button
 				key={level}
 				type="button"
+				className="small-button"
 				aria-pressed={level === difficulty}
 				onClick={() => onDifficultyChange(level)}
 			>
@@ -37,6 +38,7 @@ export const PracticePanel = ({
 			<button
 				key={heroClass}
 				type="button"
+				className="small-button"
 				aria-pressed={heroClass === chosen}
 				onClick={() => onClassChange(heroClass)}
 			>

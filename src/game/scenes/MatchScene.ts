@@ -30,6 +30,14 @@ export type EndedMatch = {
 	playerId: number;
 };
 
+/** What a game tells the page until there is something to see. */
+export type LoadingOptions = {
+	/** How much has loaded, from 0 to 1. It can also go down. */
+	onProgress: (share: number) => void;
+	/** Told once, when the match has drawn its first frame. */
+	onReady: () => void;
+};
+
 /** The map and everything on it, wherever the match itself runs. */
 export abstract class MatchScene extends Phaser.Scene {
 	protected tiled!: TiledMap;
@@ -41,7 +49,7 @@ export abstract class MatchScene extends Phaser.Scene {
 	private sounds!: SoundPlayer;
 	private results: Phaser.Time.TimerEvent | undefined;
 
-	constructor() {
+	constructor(private readonly onReady: () => void) {
 		super(MATCH_SCENE);
 	}
 
@@ -90,6 +98,7 @@ export abstract class MatchScene extends Phaser.Scene {
 			bases: { blue: blue.base, red: red.base },
 		};
 		this.scene.launch("Hud", hud);
+		this.game.events.once(Phaser.Core.Events.POST_RENDER, this.onReady);
 	}
 
 	/** Tells `onEnded` about the end of a match, a moment later. */
