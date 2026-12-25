@@ -1,64 +1,285 @@
-body {
-	margin: 0;
-	color: rgba(255, 255, 255, 0.87);
-	background-color: #000;
-	font-family: system-ui, sans-serif;
+/* Every size is in rem, so that a large window scales all of it at once. */
+:root {
+	--page: #0b1a14;
+	--panel: #2b1d14;
+	--raised: #452e1e;
+	--raised-hover: #6b482d;
+	--ink: #120b06;
+	--text: #f6ecd2;
+	--quiet: #e3d3b0;
+	--gold: #f3b33d;
+	--gold-top: #ffe09a;
+	--gold-bottom: #c47d20;
+	--on-gold: #2b1708;
+	--bright-gold: #ffcf66;
+	--title: "Jersey 10", "Courier New", monospace;
+	--label: "Jersey 20", "Courier New", monospace;
+	/* How large a pixel of the art is: always a whole number. */
+	--scenery-pixel: 2px;
+	--hero-pixel: 3px;
 }
 
-a:focus-visible,
-button:focus-visible,
-summary:focus-visible {
-	outline: 3px solid #fff;
-	outline-offset: 3px;
+@media (min-width: 1800px) and (min-height: 961px) {
+	:root {
+		font-size: 150%;
+		--hero-pixel: 4px;
+	}
+}
+
+@media (min-height: 961px), (min-width: 2561px) {
+	:root {
+		--scenery-pixel: 3px;
+	}
+}
+
+@media (min-height: 1441px), (min-width: 3841px) {
+	:root {
+		--scenery-pixel: 4px;
+	}
+}
+
+body {
+	margin: 0;
+	color: var(--text);
+	background-color: var(--page);
+	font-family: "Atkinson Hyperlegible", Verdana, sans-serif;
+}
+
+a {
+	color: inherit;
+}
+
+a:hover {
+	color: var(--bright-gold);
+}
+
+:is(a, button, input, summary):focus-visible {
+	outline: 0.25rem solid #fff;
+	outline-offset: 0.25rem;
+}
+
+/* A pixel frame around a box, with notched corners. */
+.framed {
+	--frame: var(--ink);
+	--inside: 0 0 transparent;
+	box-shadow:
+		0 -0.25rem 0 var(--frame),
+		0 0.25rem 0 var(--frame),
+		-0.25rem 0 0 var(--frame),
+		0.25rem 0 0 var(--frame),
+		var(--inside);
+}
+
+/* The art behind a screen. The file is in `scenery.ts`. */
+.scenery {
+	background-color: var(--page);
+	background-position: center bottom;
+	background-repeat: repeat-x;
+	background-size: calc(1280 * var(--scenery-pixel)) calc(480 * var(--scenery-pixel));
+	image-rendering: pixelated;
+}
+
+.icon {
+	flex: none;
+	width: 1.375rem;
+	height: 1.375rem;
 }
 
 .screen {
 	min-height: 100vh;
+	box-sizing: border-box;
 	display: flex;
 	flex-direction: column;
 	justify-content: center;
 	align-items: center;
 	gap: 2rem;
-	background-color: #1f3d2b;
 	text-align: center;
 }
 
-.screen h1 {
+.screen h1,
+.paused h1,
+.results h1,
+.credits h1 {
 	margin: 0;
-	font-size: 4rem;
+	font-family: var(--title);
+	font-weight: 400;
+	font-size: 4.75rem;
+	line-height: 0.8;
+	text-shadow:
+		0 0.25rem 0 #5a3218,
+		0 0.5rem 0 #0a120d;
 }
 
 .screen p {
 	max-width: 32rem;
 	margin: 0;
 	padding: 0 1rem;
+	font-size: 1.125rem;
+	line-height: 1.4;
 }
 
-.screen a:not(.button) {
-	color: inherit;
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.button,
+.small-button {
+	box-sizing: border-box;
+	border: 0;
+	font-family: var(--label);
+	font-weight: 400;
+	line-height: 1;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+/* What the player most likely wants next. */
+.button {
+	padding: 0.5rem 1.75rem 0.75rem;
+	background-color: var(--gold);
+	color: var(--on-gold);
+	font-size: 2rem;
+}
+
+.button.framed {
+	--inside: inset 0 0.25rem 0 var(--gold-top), inset 0 -0.375rem 0 var(--gold-bottom);
+}
+
+.button:hover {
+	background-color: var(--bright-gold);
+	color: var(--on-gold);
+}
+
+/* The other choice next to it. */
+.button.other {
+	--inside: 0 0 transparent;
+	background-color: var(--raised);
+	color: var(--text);
+}
+
+.button.other:hover {
+	background-color: var(--raised-hover);
+}
+
+.small-button {
+	display: flex;
+	align-items: center;
+	gap: 0.625rem;
+	min-height: 2.75rem;
+	padding: 0 0.875rem 0.125rem;
+	background-color: var(--panel);
+	color: var(--text);
+	font-size: 1.5rem;
+}
+
+.small-button:hover {
+	background-color: var(--raised-hover);
+	color: var(--text);
+}
+
+.small-button:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+.small-button[aria-pressed="true"] {
+	background-color: var(--gold);
+	color: var(--on-gold);
+}
+
+.start-menu {
+	position: relative;
+	box-sizing: border-box;
+	min-height: 100vh;
+	/* Keeps the last button clear of the corners in a low window. */
+	padding: 3.5rem 1.5rem 5.5rem;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+}
+
+.start-menu h1 {
+	margin: 0;
+	font-family: var(--title);
+	font-weight: 400;
+	font-size: clamp(6rem, 15vw, 12rem);
+	line-height: 0.78;
+	letter-spacing: 0.01em;
+	text-shadow:
+		0 0.375rem 0 #c98a2b,
+		0 0.75rem 0 #5a3218,
+		0 1.125rem 0 #0a120d;
+}
+
+.start-menu p {
+	margin: 2.5rem 0 0;
+	font-size: 1.25rem;
+	line-height: 1.4;
+	text-shadow: 0 0.125rem 0 #0a120d;
+}
+
+.start-menu .button {
+	--frame: var(--on-gold);
+	margin-top: 1.75rem;
+	padding: 0.625rem 4rem 0.875rem;
+	font-size: 3rem;
+}
+
+.start-menu .button:hover {
+	transform: translateY(0.125rem);
+}
+
+.corners {
+	position: absolute;
+	right: 1.5rem;
+	bottom: 1.25rem;
+	left: 1.5rem;
+	display: flex;
+	justify-content: space-between;
+}
+
+.corners .small-button {
+	padding-inline: 1rem;
 }
 
 .credits {
 	min-height: 100vh;
 	box-sizing: border-box;
 	padding: 1.5rem max(1rem, 50vw - 24rem) 3rem;
-	background-color: #1f3d2b;
 	line-height: 1.5;
 	/* Paths of files are long. */
 	overflow-wrap: anywhere;
 }
 
 .credits a {
-	color: #fcd34d;
+	color: var(--bright-gold);
+}
+
+.credits a:hover {
+	color: var(--text);
+}
+
+.credits h1 {
+	margin: 1.5rem 0 2rem;
 }
 
 .credits h2 {
 	margin: 2.5rem 0 0;
+	font-family: var(--label);
+	font-weight: 400;
+	font-size: 2.25rem;
+	line-height: 1;
 }
 
 .credits article {
 	padding: 1rem 0;
-	border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+	border-bottom: 0.25rem solid var(--panel);
 }
 
 .credits h3 {
@@ -73,6 +294,7 @@ summary:focus-visible {
 }
 
 .credits dt {
+	color: var(--quiet);
 	font-weight: bold;
 }
 
@@ -94,122 +316,120 @@ summary:focus-visible {
 	cursor: pointer;
 }
 
-.visually-hidden {
-	position: absolute;
-	width: 1px;
-	height: 1px;
-	overflow: hidden;
-	clip-path: inset(50%);
-	white-space: nowrap;
-}
-
-.button {
-	padding: 0.75rem 2rem;
-	border-radius: 0.5rem;
-	background-color: #b45309;
-	color: #fff;
-	font-size: 1.25rem;
-	font-weight: bold;
-	text-decoration: none;
-}
-
-button.button {
-	border: 0;
-	font-family: inherit;
-	cursor: pointer;
-}
-
-.button:disabled {
-	opacity: 0.5;
-	cursor: default;
-}
-
+/* All of it fits into a window of 1280×643 px. */
 .lobby {
-	gap: 1rem;
 	box-sizing: border-box;
-	padding: 0.75rem 0;
+	min-height: 100vh;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 1.25rem;
+}
+
+.lobby p {
+	margin: 0;
+}
+
+.lobby header {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: flex-end;
+	gap: 1rem 2rem;
+	padding: 1.375rem 2rem 0;
 }
 
 .lobby h1 {
-	font-size: 2rem;
+	margin: 0;
+	font-family: var(--title);
+	font-weight: 400;
+	font-size: 4.75rem;
+	line-height: 0.8;
+	text-shadow:
+		0 0.25rem 0 #5a3218,
+		0 0.5rem 0 #0a120d;
 }
 
-.invite {
+.lobby-fields {
 	display: flex;
 	flex-wrap: wrap;
-	justify-content: center;
-	gap: 0.5rem;
-	max-width: 40rem;
-	padding: 0 1rem;
+	align-items: flex-end;
+	gap: 1rem;
 }
 
-.invite label {
-	width: 100%;
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+}
+
+.field label {
+	text-shadow: 0 0.125rem 0 #0a120d;
+}
+
+.field input,
+.invite button {
+	box-sizing: border-box;
+	height: 2.75rem;
+	border: 0;
+	color: var(--on-gold);
+}
+
+.field input {
+	width: 9.375rem;
+	padding: 0 0.75rem;
+	background-color: var(--text);
+	font: inherit;
+	font-size: 1.0625rem;
+}
+
+.field input::placeholder {
+	color: #75624f;
+	opacity: 1;
+}
+
+.invite div {
+	display: flex;
 }
 
 .invite input {
-	flex: 1 1 20rem;
-}
-
-.lobby input,
-.invite button,
-.choice button {
-	padding: 0.5rem 0.75rem;
-	border: 0;
-	border-radius: 0.25rem;
-	font: inherit;
-}
-
-.invite button,
-.choice button {
-	background-color: #e5e7eb;
-	color: #111827;
-	cursor: pointer;
-}
-
-.choice button:disabled {
-	opacity: 0.5;
-	cursor: default;
-}
-
-.choice button[aria-pressed="true"] {
-	background-color: #b45309;
-	color: #fff;
+	flex: 1;
+	width: 18.75rem;
+	min-width: 0;
 }
 
 .invite button {
-	min-width: 7rem;
+	min-width: 7.25rem;
+	padding: 0 0.875rem 0.125rem;
+	background-color: var(--gold);
+	font-family: var(--label);
+	font-size: 1.625rem;
+	cursor: pointer;
 }
 
-.name label {
-	margin-right: 0.5rem;
+.invite button:hover {
+	background-color: var(--bright-gold);
+}
+
+.no-invite {
+	box-sizing: border-box;
+	max-width: 27rem;
+	padding: 0.5rem 0.75rem;
+	background-color: var(--panel);
+	font-size: 0.9375rem;
+	line-height: 1.3;
 }
 
 .teams {
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: center;
-	gap: 1rem;
-	padding: 0 1rem;
-}
-
-.team {
-	padding: 0.5rem 0.75rem 0.75rem;
-	border-top: 4px solid currentColor;
-	border-radius: 0.5rem;
-	background-color: rgba(0, 0, 0, 0.3);
-}
-
-.team h2 {
-	margin: 0 0 0.5rem;
-	font-size: 1.25rem;
+	gap: 1rem 4.5rem;
 }
 
 .team ul {
 	display: flex;
-	flex-wrap: wrap;
-	justify-content: center;
-	gap: 0.5rem;
+	gap: 0.25rem;
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -217,41 +437,45 @@ button.button {
 
 .team li {
 	position: relative;
+	width: 10.25rem;
 }
 
 .hero-card {
+	--ring: #3b82f6;
+	--ring-inside: rgba(59, 130, 246, 0.4);
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	width: 8.25rem;
-	height: 100%;
-	padding: 0.25rem 0.25rem 0.5rem;
-	border: 3px solid transparent;
-	border-radius: 0.5rem;
-	background-color: rgba(255, 255, 255, 0.08);
-	color: #fff;
+	gap: 0.625rem;
+	width: 100%;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
 	font: inherit;
+}
+
+.hero-card[data-team="red"] {
+	--ring: #ef4444;
+	--ring-inside: rgba(239, 68, 68, 0.35);
+}
+
+.hero-card[data-left-out] {
+	--ring: #8d9c8c;
+	--ring-inside: rgba(0, 0, 0, 0.2);
+}
+
+.hero-card[aria-pressed="true"] {
+	--ring: #ffcf4a;
+	--ring-inside: rgba(255, 207, 74, 0.45);
 }
 
 .hero-card:enabled:not([aria-pressed="true"]) {
 	cursor: pointer;
 }
 
-.hero-corner:hover {
-	background-color: #b45309;
-}
-
-.hero-card:enabled:not([aria-pressed="true"]):is(:hover, :focus-visible) {
-	border-color: #fff;
-	background-color: rgba(255, 255, 255, 0.2);
-}
-
-.hero-card[aria-pressed="true"] {
-	border-color: #fbbf24;
-	background-color: rgba(251, 191, 36, 0.2);
-}
-
-.hero-card[data-closed] {
+/* A Hero of someone who may come back. */
+.hero-card[data-closed]:not([data-left-out]) {
 	opacity: 0.5;
 }
 
@@ -266,25 +490,87 @@ button.button {
 	position: absolute;
 	top: 50%;
 	left: 50%;
+	width: var(--size);
+	height: var(--size);
+	margin: calc(var(--size) / -2);
 	image-rendering: pixelated;
 }
 
+.hero-stand {
+	position: relative;
+	width: 100%;
+	height: 12.25rem;
+}
+
+/* The ring on the ground. */
+.hero-stand::before {
+	content: "";
+	position: absolute;
+	bottom: 0;
+	left: 50%;
+	box-sizing: border-box;
+	width: 7.5rem;
+	height: 2.875rem;
+	margin-left: -3.75rem;
+	border: 0.25rem solid var(--ring);
+	border-radius: 50%;
+	background-color: var(--ring-inside);
+}
+
+/* A weapon may reach over the edge, to the next Hero. */
+.hero-stand .hero-picture {
+	--box: calc(64 * var(--hero-pixel));
+	position: absolute;
+	bottom: 0.75rem;
+	left: 50%;
+	width: var(--box);
+	height: var(--box);
+	margin-left: calc(var(--box) / -2);
+	overflow: visible;
+	pointer-events: none;
+}
+
+.hero-card[data-left-out] .hero-picture {
+	filter: brightness(0.12);
+}
+
+.hero-card:enabled:not([aria-pressed="true"]):is(:hover, :focus-visible) .hero-picture {
+	transform: translateY(-0.375rem);
+}
+
+.hero-plate {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	width: calc(100% - 0.75rem);
+	padding: 0.375rem 0.375rem 0.625rem;
+	background-color: var(--panel);
+}
+
+.hero-card[aria-pressed="true"] .hero-plate {
+	background-color: var(--gold);
+	color: var(--on-gold);
+}
+
+.hero-class,
+.hero-status {
+	font-family: var(--label);
+	line-height: 1;
+}
+
 .hero-class {
-	font-size: 1.125rem;
-	font-weight: bold;
+	font-size: 1.875rem;
 }
 
 .hero-about {
-	font-size: 0.8125rem;
-	opacity: 0.75;
+	min-height: 2.1875rem;
+	font-size: 0.875rem;
+	line-height: 1.25;
 }
 
 .hero-status {
-	max-width: 100%;
-	/* In line with the others, however long the text above is. */
-	margin-top: auto;
-	padding-top: 0.375rem;
-	font-weight: bold;
+	font-size: 1.5rem;
 }
 
 .hero-status span {
@@ -294,37 +580,64 @@ button.button {
 	white-space: nowrap;
 }
 
-.hero-card[aria-pressed="true"] .hero-status {
-	color: #fbbf24;
-}
-
 /* A free Hero says what a click does, but only when it is about to happen. */
 .hero-card:not(:is(:hover, :focus-visible)) .hero-status span + span,
 .hero-card:is(:hover, :focus-visible) .hero-status span:not(:only-child):first-child {
 	display: none;
 }
 
-.hero-card[data-left-out] .hero-picture {
-	opacity: 0.4;
-}
-
 .hero-corner {
 	position: absolute;
-	top: 0.375rem;
-	right: 0.375rem;
-	width: 1.75rem;
-	height: 1.75rem;
+	top: 1.875rem;
+	right: 0;
+	display: grid;
+	place-items: center;
+	width: 2.75rem;
+	height: 2.75rem;
 	padding: 0;
 	border: 0;
-	border-radius: 50%;
-	background-color: rgba(0, 0, 0, 0.6);
-	color: #fff;
-	font: inherit;
+	background-color: var(--panel);
+	color: var(--text);
 	cursor: pointer;
 }
 
-.remove:hover {
-	background-color: #b91c1c;
+.hero-corner:hover {
+	background-color: var(--raised-hover);
+}
+
+.lobby footer {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: center;
+	gap: 0.75rem 1.5rem;
+	padding: 0.75rem 2rem 0.875rem;
+	background-color: var(--panel);
+	box-shadow: 0 -0.25rem 0 var(--ink);
+}
+
+.lobby footer .small-button:not([aria-pressed="true"]) {
+	background-color: var(--raised);
+}
+
+.lobby footer .small-button:not([aria-pressed="true"], :disabled):hover {
+	background-color: var(--raised-hover);
+}
+
+.lobby-leave {
+	display: flex;
+	gap: 0.5rem;
+}
+
+.lobby-match {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.5rem;
+	/* In the middle, also without the Start button. */
+	margin: 0 auto;
+	color: var(--quiet);
+	text-align: center;
 }
 
 .settings {
@@ -332,23 +645,53 @@ button.button {
 	flex-wrap: wrap;
 	justify-content: center;
 	align-items: flex-start;
-	gap: 0.75rem 2.5rem;
+	gap: 0.625rem 2rem;
 }
 
 .choice {
 	display: flex;
 	flex-wrap: wrap;
-	justify-content: center;
 	align-items: center;
-	gap: 0.5rem;
+	gap: 0.25rem;
 }
 
+.choice > span {
+	margin-right: 0.5rem;
+	color: var(--text);
+	font-family: var(--label);
+	font-size: 1.625rem;
+}
+
+.choice .small-button {
+	font-size: 1.625rem;
+}
+
+/* As wide as the buttons above it, which it doesn't push apart. */
 .choice p {
-	width: 100%;
+	width: 0;
+	min-width: 100%;
 }
 
-.button:hover:not(:disabled) {
-	background-color: #92400e;
+.start {
+	margin: 0 0.25rem;
+	padding: 0.5rem 2.75rem 0.75rem;
+	font-size: 2.75rem;
+}
+
+/* Everything still side by side, but closer together. */
+@media (max-width: 1150px) {
+	.teams {
+		column-gap: 1.5rem;
+	}
+
+	.team li {
+		width: 9.5rem;
+	}
+
+	.lobby-match {
+		order: -1;
+		width: 100%;
+	}
 }
 
 /* The game fills the window; Phaser sizes its canvas to this element. */
@@ -356,6 +699,233 @@ button.button {
 	position: fixed;
 	inset: 0;
 	overflow: hidden;
+	background-color: #000;
+}
+
+/* Over the game until it has drawn something. */
+.loading {
+	position: fixed;
+	inset: 0;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	align-items: center;
+	gap: 1.5rem;
+	/* Leaves room for Leave and Mute at the top. */
+	padding: 4.75rem 2rem 1.75rem;
+	overflow: hidden auto;
+	background-color: var(--page);
+}
+
+/*
+ * One image wider than the window, so that it can move by a whole one. Each step
+ * is one pixel of the art, about 75 a second.
+ */
+.road {
+	--length: calc(1280 * var(--scenery-pixel));
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	width: calc(100vw + var(--length));
+	background-position: calc(50vw - var(--length) / 2) bottom;
+	animation: road 17s steps(1280) infinite;
+}
+
+@keyframes road {
+	to {
+		transform: translateX(calc(-1 * var(--length)));
+	}
+}
+
+.guide {
+	position: relative;
+	padding: 1.25rem 1.75rem 1.625rem;
+	background-color: var(--panel);
+}
+
+.guide h1 {
+	margin: 0 0 1.125rem;
+	font-family: var(--title);
+	font-weight: 400;
+	font-size: 3.5rem;
+	line-height: 0.9;
+	text-align: center;
+}
+
+.guide ul {
+	display: grid;
+	grid-auto-flow: column;
+	grid-template-rows: repeat(2, auto);
+	gap: 1.125rem 1.75rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.guide li {
+	display: flex;
+	align-items: center;
+	gap: 0.875rem;
+	line-height: 1.3;
+	white-space: nowrap;
+}
+
+.guide strong {
+	display: block;
+	font-size: 1.125rem;
+}
+
+.control-about {
+	color: var(--quiet);
+}
+
+.keys {
+	display: flex;
+	flex: none;
+	gap: 0.25rem;
+}
+
+/* In each column, the texts start in one line. */
+.guide li:nth-child(-n + 2) .keys {
+	width: 10.25rem;
+}
+
+.guide li:nth-child(n + 5) .keys {
+	width: 7.625rem;
+}
+
+.keys kbd {
+	flex: 1;
+	box-sizing: border-box;
+	display: grid;
+	place-items: center;
+	min-width: 2.375rem;
+	height: 3rem;
+	padding: 0 0.625rem 0.25rem;
+	background-color: var(--text);
+	color: var(--on-gold);
+	font-family: var(--label);
+	font-size: 2rem;
+	line-height: 1;
+	box-shadow: inset 0 -0.375rem 0 #c9b88d;
+}
+
+.guide li:is(:nth-child(3), :nth-child(4)) kbd {
+	min-width: 3rem;
+}
+
+.keys img {
+	/* Whole pixels of the art, also where the text is larger. */
+	width: 48px;
+	height: 48px;
+	place-self: center;
+	image-rendering: pixelated;
+}
+
+.walkers {
+	position: absolute;
+	right: 0;
+	bottom: 7.25rem;
+	left: 0;
+	display: flex;
+	justify-content: center;
+	pointer-events: none;
+}
+
+.walkers .hero-picture {
+	width: 10rem;
+	height: calc(64 * var(--hero-pixel));
+	overflow: visible;
+}
+
+.walkers .hero-picture:nth-last-child(1) {
+	bottom: 1.375rem;
+}
+
+.walkers .hero-picture:nth-last-child(2) {
+	bottom: 0.375rem;
+}
+
+.walkers .hero-picture:nth-last-child(3) {
+	bottom: 1.875rem;
+}
+
+/* The first frame is for standing, and the other eight are the walk. */
+.walking span {
+	animation: walk 0.8s steps(8) infinite;
+}
+
+@keyframes walk {
+	from {
+		background-position-x: calc(-1 * var(--size));
+	}
+	to {
+		background-position-x: calc(-9 * var(--size));
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.road,
+	.walking span {
+		animation: none;
+	}
+}
+
+.loading-progress {
+	position: relative;
+	width: min(55rem, 100%);
+}
+
+.loading-progress p {
+	display: flex;
+	justify-content: space-between;
+	margin: 0 0 0.75rem;
+	font-family: var(--label);
+	font-size: 1.875rem;
+	line-height: 1;
+	text-shadow: 0 0.1875rem 0 #0a120d;
+}
+
+.loading-progress [role="progressbar"] {
+	height: 1.75rem;
+	margin: 0 0.25rem 0.25rem;
+	background-color: var(--raised);
+}
+
+.loading-progress [role="progressbar"] div {
+	height: 100%;
+	background-color: var(--gold);
+	box-shadow:
+		inset 0 0.375rem 0 var(--gold-top),
+		inset 0 -0.375rem 0 var(--gold-bottom);
+}
+
+/* Three rows of two instead. */
+@media (max-width: 1150px) {
+	.guide ul {
+		grid-template-rows: repeat(3, auto);
+	}
+
+	.guide li:nth-child(3) .keys {
+		width: 10.25rem;
+	}
+
+	.guide li:nth-child(4) .keys {
+		width: 7.625rem;
+	}
+}
+
+@media (max-width: 52rem) {
+	.guide ul {
+		grid-template-rows: none;
+		grid-auto-flow: row;
+	}
+
+	.guide li:nth-child(n) .keys {
+		width: 10.25rem;
+	}
 }
 
 .game-message {
@@ -364,6 +934,9 @@ button.button {
 	display: grid;
 	place-content: center;
 	margin: 0;
+	padding: 1rem;
+	font-size: 1.125rem;
+	text-align: center;
 }
 
 .paused {
@@ -373,25 +946,23 @@ button.button {
 	flex-direction: column;
 	justify-content: center;
 	align-items: center;
-	gap: 1rem;
-	background-color: rgba(0, 0, 0, 0.6);
-}
-
-.paused h1,
-.paused p {
-	margin: 0;
-}
-
-.paused p {
-	max-width: 26rem;
+	gap: 1.75rem;
+	background-color: rgba(11, 26, 20, 0.75);
 	text-align: center;
+}
+
+.paused p {
+	max-width: 28rem;
+	margin: 0;
+	padding: 0 1rem;
+	font-size: 1.125rem;
+	line-height: 1.4;
 }
 
 /* Above everything else, and also over the lobby, which is lighter. */
 .leave-room {
 	z-index: 1;
-	background-color: rgba(0, 0, 0, 0.8);
-	color: #fff;
+	background-color: rgba(11, 26, 20, 0.9);
 	outline: none;
 }
 
@@ -402,70 +973,50 @@ button.button {
 	gap: 1rem;
 }
 
-.leave-game,
-.mute,
-.practice-panel button {
-	padding: 0.25rem 0.75rem;
-	border: 0;
-	border-radius: 0.25rem;
-	background-color: rgba(0, 0, 0, 0.6);
-	color: #fff;
-	font: inherit;
-	text-decoration: none;
-	cursor: pointer;
-}
-
-.leave-game {
+/* Above the loading screen and every message about the match. */
+.match-controls {
 	position: fixed;
-	top: 0.75rem;
-	left: 0.75rem;
-}
-
-.mute-in-match {
-	position: fixed;
-	top: 3rem;
-	left: 0.75rem;
+	top: 1rem;
+	left: 1.25rem;
+	display: flex;
+	gap: 0.5rem;
 }
 
 .practice-panel {
 	position: fixed;
-	top: 0.75rem;
-	right: 0.75rem;
+	top: 1rem;
+	right: 1.25rem;
 	display: flex;
 	flex-direction: column;
 	align-items: flex-end;
 	gap: 0.25rem;
 }
 
-.mute[aria-pressed="true"],
-.practice-panel button[aria-pressed="true"] {
-	background-color: #b45309;
-}
-
 .results {
+	/* A whole Hero fits next to a line of text. */
+	--hero-pixel: 1px;
 	position: fixed;
 	inset: 0;
 	width: fit-content;
 	height: fit-content;
 	max-width: 90vw;
-	max-height: 90vh;
+	max-height: 94vh;
 	box-sizing: border-box;
 	overflow: auto;
 	margin: auto;
-	padding: 1.5rem 2.5rem 2rem;
-	border-radius: 0.75rem;
-	background-color: rgba(10, 16, 13, 0.92);
+	padding: 1.25rem 2.5rem 1.625rem;
+	background-color: var(--panel);
 	text-align: center;
 	outline: none;
 }
 
 .results h1 {
-	margin: 0;
-	font-size: 2.5rem;
+	font-size: 3.5rem;
 }
 
 .results p {
-	margin: 0.5rem 0 1.25rem;
+	margin: 1rem 0 1.25rem;
+	font-size: 1.125rem;
 }
 
 .results table {
@@ -477,8 +1028,16 @@ button.button {
 .results th,
 .results td {
 	padding: 0.125rem 0.75rem;
-	border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+	border-bottom: 0.125rem solid var(--raised);
 	text-align: right;
+}
+
+.results thead th {
+	color: var(--quiet);
+	font-family: var(--label);
+	font-weight: 400;
+	font-size: 1.375rem;
+	line-height: 1.2;
 }
 
 .results th:first-child,
@@ -496,6 +1055,18 @@ button.button {
 
 .results tbody th {
 	white-space: nowrap;
+}
+
+/* Room for the longest names. */
+@media (max-width: 1150px) {
+	.results {
+		padding-inline: 1.25rem;
+	}
+
+	.results th,
+	.results td {
+		padding-inline: 0.5rem;
+	}
 }
 
 /* In a small window, the numbers matter more than the pictures. */
@@ -516,12 +1087,10 @@ button.button {
 }
 
 /* Lighter than the teams' colours in the match, to be easy to read. */
-.team[data-team="blue"],
 .results [data-team="blue"] {
 	color: #93c5fd;
 }
 
-.team[data-team="red"],
 .results [data-team="red"] {
 	color: #fca5a5;
 }

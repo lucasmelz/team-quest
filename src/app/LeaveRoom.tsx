@@ -34,10 +34,14 @@ export const LeaveRoom = ({ hasGuests, onLeave, onStay }: LeaveRoomProps) => {
 				nobody can go on with it.
 			</p>
 			<div className="buttons">
-				<button type="button" className="button" onClick={onStay}>
+				<button type="button" className="button framed" onClick={onStay}>
 					Stay
 				</button>
-				<button type="button" className="button" onClick={onLeave}>
+				<button
+					type="button"
+					className="button other framed"
+					onClick={onLeave}
+				>
 					{hasGuests ? "End it for everyone" : "Leave"}
 				</button>
 			</div>

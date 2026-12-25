@@ -20,8 +20,8 @@ You win by destroying the enemy Core, which nothing can hurt until its Tower has
 - **Move:** WASD or the arrow keys
 - **Aim:** the mouse
 - **Attack:** click, or Space. Hold it to keep attacking
-- **Abilities:** Q and E. Each has a cooldown, shown at the bottom left
-- **Gear:** 1, 2 and 3 buy a better weapon, armour or boots while you are in your base
+- **Abilities:** Q and E. Each has a cooldown, shown on its icon at the bottom left. A golden frame means that it is ready
+- **Gear:** 1, 2 and 3 buy a better weapon, armour or boots while you are in your base. The boxes at the bottom show what you wear, and get a golden frame when you can buy the next one
 - **Sound:** M, or the **Mute** button, turns it off and on. Your browser remembers it
 - **Pause:** Esc, while you are alone in the Room. It ends when someone comes in
 
@@ -55,12 +55,13 @@ npm run balance     # play many matches between bots, and report how balanced th
 Every pull request runs the type check, the tests, the build and its check in CI. Every push to `main` runs them too, then deploys to GitHub Pages if they all pass. To deploy `main` again by hand, run the CI workflow from the Actions tab.
 
 - `src/app/`: the screens around the game, in React. Each has a hash URL: `#/` is the start menu, `#/room/:id` is a Room, and `#/credits` says who made the art and the sounds. The dev server also has `#/practice`, a match against bots without a Room, where you can change your class while you play. `#/practice?time=11:50` starts it at 11:50, to try out the end without the wait, and `#/practice?gold=5000` gives you gold to try out gear.
+- `src/index.css`: how all screens look. The colours, the fonts and the pixel frame (`.framed`) are at the top. Sizes are in `rem`, so that a window from 1800×961 px shows everything 1.5 times as large, and art is only scaled by whole numbers. The HUD is drawn by Phaser, with the same colours in `src/game/scenes/hudStyle.ts`.
 - `src/sim/`: the rules, in plain TypeScript. `step(state, inputs)` moves a match on by 1/30 s and returns the new state and what happened. State is plain JSON data, and the same seed and inputs always give the same match. It imports nothing from outside its folder, and a test checks that. Every number to tune is in `balance.ts`.
 - `src/sim/bots.ts`: how the computer plays a Hero. `chooseInput(state, seat, difficulty, rng)` returns the same kind of input as the keyboard and mouse do, and remembers nothing between steps. `createBotMatches(map).play({ seed, levels })` in `botMatch.ts` plays a whole match between six bots without graphics, in about half a second. Add `seats` for smaller teams.
 - `src/sim/seats.ts`: the six Seats, and how bots fill the teams. A Hero has the id of its Seat.
-- `src/game/`: what draws the match, in Phaser 3.90. It turns the keyboard and mouse into inputs and draws the state, blended between steps, but holds no rules. It is only downloaded once a game opens.
+- `src/game/`: what draws the match, in Phaser 3.90. It turns the keyboard and mouse into inputs and draws the state, blended between steps, but holds no rules. It is only downloaded once a game opens. Until the match has drawn its first frame, `src/app/LoadingScreen.tsx` covers it and says how to play, unless that takes less than 200 ms.
 - `src/online/`: Rooms. See [Playing online](#playing-online).
-- `public/`: art and other files served as they are. Refer to them by relative path (`assets/bg.png`), never from the domain root (`/assets/bg.png`), so the site works from any folder. Every file needs an entry in a `CREDITS.csv`, see [Art](#art).
+- `public/`: art and other files served as they are. Refer to them by relative path (`assets/ui/road.png`), never from the domain root (`/assets/ui/road.png`), so the site works from any folder. Every file needs an entry in a `CREDITS.csv`, see [Art](#art).
 
 `npm run balance` takes about a minute, and is for whoever changes numbers in `balance.ts`. It plays 200 matches on each level and many fights one on one, in up to six threads, and never runs in CI. `-- --matches 400` plays more, `-- --fights 50` too, and `-- --seed 1001` plays others, to check that numbers aren't only good for the seeds they were tuned with. Each report is saved in `balance-reports/`, which git ignores, with its seeds and all the numbers it was played with. `-- --repeat <file>` plays one again with those numbers, and says whether everything went the same way. Bots aren't people, so it finds what is far off, not what is fun.
 
@@ -135,6 +136,8 @@ Minions have one sheet for each team in `public/assets/lpc/minion/`. They are th
 
 Towers and Cores have one image for each team in `public/assets/lpc/building/`, and another one for their ruins. They are put together from the castle tiles of the LPC Base Assets.
 
+The backgrounds of the screens are in `public/assets/ui/`, listed in `src/app/scenery.ts`. Next to them are the icons, listed in `src/game/icons.ts`: 48×48 px for each ability, and 32×32 px for each item that a Hero can wear. An item's icon is cut out of its own sheet, from the first frame that faces down. A new item needs one too, and a test says if it is missing.
+
 The characters and tiles come from the [Liberated Pixel Cup](https://lpc.opengameart.org/) collections. Art that the game doesn't use yet, such as the rest of the LPC Base Assets, is in [`art-library/`](art-library/README.md) and doesn't get into the build.
 
 ### Credits
@@ -143,9 +146,9 @@ Only files that the game uses belong in `public/`, and each has a row in the `CR
 
 1. Find out who made it, and under which licences. The [LPC generator](https://github.com/liberatedpixelcup/Universal-LPC-Spritesheet-Character-Generator) has a `CREDITS.csv` with the same columns to copy from. If you can't find out, don't use the file.
 2. Add a row: `"filename","notes","authors","licenses","urls"`. The filename is relative to the CSV, and commas separate several authors, licences or links. The notes say where the file comes from and what you changed, which most of the licences ask for.
-3. Load it through one of the lists that the game loads from: `gear.ts` and `animations.ts` for characters, the tilesets of the map, `src/game/scenes/matchFiles.ts` for single images, or `src/game/sound/sounds.ts` for [sounds](#sound).
+3. Load it through one of the lists that the game loads from: `gear.ts` and `animations.ts` for characters, the tilesets of the map, `src/game/scenes/matchFiles.ts` for single images of the match, `src/app/scenery.ts` and `src/game/icons.ts` for backgrounds and icons, or `src/game/sound/sounds.ts` for [sounds](#sound).
 
-If a pack has its own credits or licence text that has to stay with it, keep that next to the files, and name it in `urls` too. A licence that is new to the game needs a link in `src/app/credits/credits.ts`.
+If a pack has its own credits or licence text that has to stay with it, keep that next to the files, and name it in `urls` too. A licence that is new to the game needs a link in `src/app/credits/credits.ts`. The fonts come from npm packages, with their credits in `src/app/credits/fonts.ts`.
 
 `npm test` fails if a file has no row, a row has no file, or the game doesn't use a file.
 

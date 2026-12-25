@@ -1,7 +1,9 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
+import tables from "virtual:credits-tables";
 import type { LoadCredits } from "./CreditsRoute";
+import { parseCredits } from "./credits/credits";
 import { appRoutes } from "./routes";
 
 afterEach(() => {
@@ -48,6 +50,26 @@ it("lists the credits that ship, with links that open safely", async () => {
 		if (link.textContent === "Back to the menu") continue;
 		expect(link.getAttribute("rel")).toBe("noopener noreferrer");
 	}
+});
+
+it("shows every file of every table, and the fonts", async () => {
+	renderAt("/credits");
+	await screen.findByRole("heading", { level: 2, name: "Screens and icons" });
+	const shown = new Set(
+		[...document.querySelectorAll("details li")].map((item) => item.textContent),
+	);
+	const paths = Object.entries(tables).flatMap(([path, csv]) =>
+		parseCredits(path.replace("/CREDITS.csv", ""), csv).map(
+			(credit) => credit.path,
+		),
+	);
+	expect(paths).toContain("assets/ui/start.png");
+	expect(paths.filter((path) => !shown.has(path))).toEqual([]);
+
+	expect(
+		screen.getByRole("heading", { level: 3, name: "Jersey 10; Jersey 20" }),
+	).toBeTruthy();
+	expect(screen.getAllByRole("link", { name: "OFL 1.1" })).toHaveLength(2);
 });
 
 it("says so when the credits can't load, and still leads back", async () => {

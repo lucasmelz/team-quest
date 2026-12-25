@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { isMuted, onMuteChange, setMuted } from "../game/sound/mute";
+import { SoundIcon } from "./icons";
 
 const toggle = () => setMuted(!isMuted());
 
@@ -25,7 +26,7 @@ export const MuteButton = ({ inMatch = false }: { inMatch?: boolean }) => {
 	return (
 		<button
 			type="button"
-			className={inMatch ? "mute mute-in-match" : "mute"}
+			className="small-button"
 			aria-label="Mute sounds"
 			aria-pressed={muted}
 			title={inMatch ? "Mute sounds (M)" : "Mute sounds"}
@@ -33,7 +34,8 @@ export const MuteButton = ({ inMatch = false }: { inMatch?: boolean }) => {
 			onMouseDown={(event) => event.preventDefault()}
 			onClick={toggle}
 		>
-			<span aria-hidden>{muted ? "🔇" : "🔊"}</span> Mute
+			<SoundIcon muted={muted} />
+			Mute
 		</button>
 	);
 };

@@ -4,6 +4,10 @@ import { createHashRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { appRoutes } from "./app/routes";
 import { troubleFrom } from "./online/session/poorConnection";
+import "@fontsource/atkinson-hyperlegible/400.css";
+import "@fontsource/atkinson-hyperlegible/700.css";
+import "@fontsource/jersey-10/400.css";
+import "@fontsource/jersey-20/400.css";
 import "./index.css";
 
 const router = createHashRouter(

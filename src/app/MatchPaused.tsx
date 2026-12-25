@@ -13,7 +13,7 @@ export const MatchPaused = ({ why, isHost, onGoOn }: MatchPausedProps) => {
 		return (
 			<div role="dialog" aria-label="Paused" className="paused">
 				<h1>Paused</h1>
-				<button type="button" className="button" onClick={onGoOn}>
+				<button type="button" className="button framed" onClick={onGoOn}>
 					Go on
 				</button>
 				<p>Or press Esc</p>

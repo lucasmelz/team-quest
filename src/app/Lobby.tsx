@@ -10,8 +10,10 @@ import { canMoveTo, fits, lineUp, peopleIn, swapFor } from "../online/session/se
 import { SEATS, TEAMS, TEAM_SIZES, type TeamSize } from "../sim/seats";
 import type { Team } from "../sim/state";
 import { HeroCard, TeamSection } from "./HeroCard";
+import { LobbyScreen } from "./LobbyScreen";
 import { MuteButton } from "./MuteButton";
 import { NameField } from "./NameField";
+import { RemoveIcon, SwapIcon } from "./icons";
 import {
 	DIFFICULTIES,
 	classNames,
@@ -40,28 +42,30 @@ type LobbyProps = {
 const Invite = ({ link }: { link: string }) => {
 	const [copied, setCopied] = useState(false);
 	return (
-		<div className="invite">
+		<div className="field invite">
 			<label htmlFor="invite-link">
 				Send this link to up to five friends, or start alone:
 			</label>
-			<input
-				id="invite-link"
-				readOnly
-				value={link}
-				onFocus={(event) => event.currentTarget.select()}
-			/>
-			<button
-				type="button"
-				onClick={() => {
-					navigator.clipboard.writeText(link).then(
-						() => setCopied(true),
-						// The link can still be copied by hand.
-						(error: unknown) => console.error(error),
-					);
-				}}
-			>
-				{copied ? "Copied" : "Copy link"}
-			</button>
+			<div>
+				<input
+					id="invite-link"
+					readOnly
+					value={link}
+					onFocus={(event) => event.currentTarget.select()}
+				/>
+				<button
+					type="button"
+					onClick={() => {
+						navigator.clipboard.writeText(link).then(
+							() => setCopied(true),
+							// The link can still be copied by hand.
+							(error: unknown) => console.error(error),
+						);
+					}}
+				>
+					{copied ? "Copied" : "Copy link"}
+				</button>
+			</div>
 		</div>
 	);
 };
@@ -76,7 +80,7 @@ const NoInvite = ({
 	isAlone: boolean;
 	isHost: boolean;
 }) => (
-	<p role="status">
+	<p role="status" className="no-invite">
 		{server === "connecting" ? (
 			"Getting the link for your friends…"
 		) : (
@@ -139,12 +143,12 @@ const TeamCards = ({
 						{host && player && !isOwn && (
 							<button
 								type="button"
-								className="hero-corner remove"
+								className="hero-corner"
 								aria-label={`Remove ${playerName(player)}`}
 								title={`Remove ${playerName(player)}`}
 								onClick={() => host.remove(player.id)}
 							>
-								✕
+								<RemoveIcon />
 							</button>
 						)}
 						{host && other && (
@@ -155,7 +159,7 @@ const TeamCards = ({
 								title={`Swap for the ${classNames[other.heroClass]}`}
 								onClick={() => host.swapBot(id)}
 							>
-								⇄
+								<SwapIcon />
 							</button>
 						)}
 					</li>
@@ -208,6 +212,7 @@ const Choice = <Option extends string | number>({
 			<button
 				key={option}
 				type="button"
+				className="small-button"
 				aria-pressed={option === chosen}
 				disabled={isDisabled(option)}
 				onClick={() => onChoose(option)}
@@ -226,57 +231,73 @@ export const Lobby = ({ server, link, onRename, ...room }: LobbyProps) => {
 	const player = players.find(({ id }) => id === playerId);
 	const problem = sizeProblem(players);
 	return (
-		<main className="screen lobby">
-			{server === "reached" ? (
-				<Invite link={link} />
-			) : (
-				<NoInvite
-					server={server}
-					isAlone={players.length === 1}
-					isHost={host !== null}
-				/>
-			)}
-			{player && <NameField player={player} onRename={onRename} />}
-			<h1>Choose your Hero</h1>
-			<div className="teams">
-				{TEAMS.map((team) => (
-					<TeamCards key={team} team={team} {...room} />
-				))}
-			</div>
-			<p>{aboutTeams[teamSize]}</p>
-			{host ? (
+		<LobbyScreen
+			fields={
 				<>
-					<div className="settings">
-						<Choice
-							name="Team size"
-							options={TEAM_SIZES}
-							chosen={teamSize}
-							nameOf={sizeName}
-							isDisabled={(size) => !fits(players, size)}
-							onChoose={host.setTeamSize}
-						>
-							{problem && <p>{problem}</p>}
-						</Choice>
-						<Choice
-							name="Bots"
-							options={DIFFICULTIES}
-							chosen={difficulty}
-							nameOf={(level) => difficultyNames[level]}
-							onChoose={host.setDifficulty}
+					{player && <NameField player={player} onRename={onRename} />}
+					{server === "reached" ? (
+						<Invite link={link} />
+					) : (
+						<NoInvite
+							server={server}
+							isAlone={players.length === 1}
+							isHost={host !== null}
 						/>
-					</div>
-					<button type="button" className="button" onClick={host.start}>
-						Start
-					</button>
+					)}
 				</>
-			) : (
-				<p>
-					{sizeName(teamSize)}, with bots on {difficultyNames[difficulty]}.
-					Waiting for the Host to start the match.
-				</p>
-			)}
-			<MuteButton />
-			<Link to="/">Leave</Link>
-		</main>
+			}
+			teams={TEAMS.map((team) => (
+				<TeamCards key={team} team={team} {...room} />
+			))}
+			bar={
+				<>
+					<div className="lobby-leave">
+						<Link to="/" className="small-button">
+							Leave
+						</Link>
+						<MuteButton />
+					</div>
+					<div className="lobby-match">
+						{host && (
+							<div className="settings">
+								<Choice
+									name="Team size"
+									options={TEAM_SIZES}
+									chosen={teamSize}
+									nameOf={sizeName}
+									isDisabled={(size) => !fits(players, size)}
+									onChoose={host.setTeamSize}
+								>
+									{problem && <p>{problem}</p>}
+								</Choice>
+								<Choice
+									name="Bots"
+									options={DIFFICULTIES}
+									chosen={difficulty}
+									nameOf={(level) => difficultyNames[level]}
+									onChoose={host.setDifficulty}
+								/>
+							</div>
+						)}
+						<p>{aboutTeams[teamSize]}</p>
+						{!host && (
+							<p>
+								{sizeName(teamSize)}, with bots on {difficultyNames[difficulty]}.
+								Waiting for the Host to start the match.
+							</p>
+						)}
+					</div>
+					{host && (
+						<button
+							type="button"
+							className="button framed start"
+							onClick={host.start}
+						>
+							Start
+						</button>
+					)}
+				</>
+			}
+		/>
 	);
 };

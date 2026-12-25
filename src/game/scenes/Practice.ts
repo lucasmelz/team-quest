@@ -10,23 +10,8 @@ import type {
 import { type LaneMap, laneMapFromTiled } from "../../sim/tiledMap";
 import { StepClock } from "../match/StepClock";
 import { blendStates } from "../match/blendStates";
-import { type EndedMatch, MatchScene } from "./MatchScene";
-
-/** Whose Heroes the player can choose from. Bots play all the others. */
-const PLAYER_TEAM = "blue";
-
-export type PracticeOptions = {
-	/** Asked before every frame. Another class starts a new match. */
-	getHeroClass: () => HeroClass;
-	/** The level of all bots. A new one starts a new match. */
-	getDifficulty: () => Difficulty;
-	/** Told when a match has ended, and with nothing when a new one starts. */
-	onEnded: (match: EndedMatch | null) => void;
-	/** Every match starts at this step, to try out its end without the wait. */
-	startStep: number;
-	/** What the player has at the start, to try out gear without the wait. */
-	startGold: number;
-};
+import { MatchScene } from "./MatchScene";
+import { PLAYER_TEAM, type PracticeOptions } from "./practiceOptions";
 
 /** A whole match, with the player as one of the Blue Heroes and five bots. */
 export class Practice extends MatchScene {
@@ -43,7 +28,7 @@ export class Practice extends MatchScene {
 	private current!: MatchState;
 
 	constructor(options: PracticeOptions) {
-		super();
+		super(options.onReady);
 		this.options = options;
 	}
 

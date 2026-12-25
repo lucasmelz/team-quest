@@ -51,7 +51,7 @@ export const Results = ({
 	return (
 		<section
 			ref={screenRef}
-			className="results"
+			className="results framed"
 			role="dialog"
 			aria-labelledby="results-title"
 			aria-describedby="results-reason"
@@ -88,7 +88,6 @@ export const Results = ({
 									team={team}
 									heroClass={heroClass}
 									gear={gear}
-									scale={1}
 								/>
 								{teamNames[team]} {classNames[heroClass]}
 								{id === playerId && " (you)"}

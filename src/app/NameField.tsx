@@ -12,7 +12,7 @@ export const NameField = ({ player, onRename }: NameFieldProps) => {
 	// The Host answers a little later, which would disturb the typing.
 	const [name, setName] = useState(player.name);
 	return (
-		<div className="name">
+		<div className="field name">
 			<label htmlFor="player-name">Your name:</label>
 			<input
 				id="player-name"

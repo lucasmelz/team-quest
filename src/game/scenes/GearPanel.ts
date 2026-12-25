@@ -7,20 +7,26 @@ import {
 } from "../../sim/gear";
 import type { GearSlot, HeroState } from "../../sim/state";
 import type { Rect } from "../../sim/tileGrid";
+import { gearIconOf } from "../icons";
 import { GEAR_KEYS } from "../input/gearKeys";
+import { PixelBox } from "./PixelBox";
+import {
+	type AddText,
+	COLORS,
+	GAP,
+	placeInRow,
+	setTextColor,
+	toNumber,
+} from "./hudStyle";
 
-const BOX = { width: 112, height: 46, gap: 9 };
+const BOX = { width: 112, height: 48 };
+/** All places in a box are from its top left corner. */
+const ICON = { x: 6, y: 6, size: 36, inset: 2 };
+const TEXT = { x: 48, size: 16, nameY: 15, priceY: 33, gap: 4 };
 /** One small square for each tier that can be bought. */
-const PIP = { count: 3, size: 8, gap: 4 };
-
-const COLORS = {
-	gold: "#fcd34d",
-	problem: "#fca5a5",
-	pip: 0xfcd34d,
-	noPip: 0x4b5563,
-	canBuy: 0xfcd34d,
-	canNotBuy: 0x6b7280,
-};
+const TIER = { count: 3, size: 7, gap: 2, fromRight: 6 };
+/** From the boxes up to the middle of the gold. */
+const GOLD_ABOVE = 20;
 
 const NAMES: Record<GearSlot, string> = {
 	weapon: "Weapon",
@@ -31,17 +37,16 @@ const NAMES: Record<GearSlot, string> = {
 /** How long the answer to a key that bought nothing stays, in ms. */
 const PROBLEM_MS = 2500;
 
-type AddText = (x: number, y: number, size: number) => Phaser.GameObjects.Text;
-
-/** One slot: its key, its tier and what the next one costs. */
+/** One slot: what the Hero wears, its key, its tier and what the next one costs. */
 class GearBox {
 	private readonly slot: GearSlot;
-	private readonly frame: Phaser.GameObjects.Rectangle;
-	private readonly nameText: Phaser.GameObjects.Text;
+	private readonly box: PixelBox;
+	private readonly icon: Phaser.GameObjects.Image;
+	private readonly keyText: Phaser.GameObjects.Text;
 	private readonly priceText: Phaser.GameObjects.Text;
-	private readonly pips: Phaser.GameObjects.Rectangle[];
+	private readonly tiers: readonly Phaser.GameObjects.Rectangle[];
 
-	/** `x` and `y` are its middle. */
+	/** `x` and `y` are its top left corner. */
 	constructor(
 		scene: Phaser.Scene,
 		slot: GearSlot,
@@ -49,34 +54,59 @@ class GearBox {
 		addText: AddText,
 	) {
 		this.slot = slot;
-		this.frame = scene.add.rectangle(x, y, BOX.width, BOX.height, 0x1f2937, 0.85);
-		const left = x - BOX.width / 2 + 8;
-		this.nameText = addText(left, y - 10, 15)
-			.setOrigin(0, 0.5)
-			.setText(`${GEAR_KEYS[slot].label}  ${NAMES[slot]}`);
-		this.priceText = addText(left, y + 11, 16).setOrigin(0, 0.5);
-		this.pips = Array.from({ length: PIP.count }, (_, index) => {
-			const right = x + BOX.width / 2 - 8 - PIP.size / 2;
-			const fromRight = (PIP.count - 1 - index) * (PIP.size + PIP.gap);
-			return scene.add.rectangle(right - fromRight, y + 11, PIP.size, PIP.size);
-		});
+		this.box = new PixelBox(scene, { x, y, ...BOX });
+		scene.add
+			.rectangle(
+				x + ICON.x,
+				y + ICON.y,
+				ICON.size,
+				ICON.size,
+				toNumber(COLORS.raised),
+			)
+			.setOrigin(0);
+		// Any item will do until the first frame.
+		this.icon = scene.add
+			.image(
+				x + ICON.x + ICON.inset,
+				y + ICON.y + ICON.inset,
+				gearIconOf("knight", slot, { weapon: 0, armour: 0, boots: 0 }),
+			)
+			.setOrigin(0);
+
+		const addLeft = (fromTop: number) =>
+			addText(x + TEXT.x, y + fromTop, TEXT.size).setOrigin(0, 0.5);
+		this.keyText = addLeft(TEXT.nameY).setText(GEAR_KEYS[slot].label);
+		const nameText = addLeft(TEXT.nameY).setText(NAMES[slot]);
+		placeInRow([this.keyText, nameText], x + TEXT.x, TEXT.gap);
+		this.priceText = addLeft(TEXT.priceY);
+
+		const right = x + BOX.width - TIER.fromRight;
+		this.tiers = Array.from({ length: TIER.count }, (_, index) =>
+			scene.add
+				.rectangle(
+					right - (TIER.count - 1 - index) * (TIER.size + TIER.gap),
+					y + TEXT.priceY,
+					TIER.size,
+					TIER.size,
+				)
+				.setOrigin(1, 0.5),
+		);
 	}
 
 	draw(hero: HeroState, base: Rect) {
 		const price = nextPrice(hero, this.slot);
 		const canBuy = buyProblem(hero, this.slot, base) === null;
 		const isEnough = price !== null && hero.gold >= price;
-		this.pips.forEach((pip, index) =>
-			pip.setFillStyle(
-				index < hero.gear[this.slot] ? COLORS.pip : COLORS.noPip,
+		this.box.setColors(COLORS.panel, canBuy ? COLORS.gold : COLORS.ink);
+		this.icon.setTexture(gearIconOf(hero.heroClass, this.slot, hero.gear));
+		this.tiers.forEach((tier, index) =>
+			tier.setFillStyle(
+				toNumber(index < hero.gear[this.slot] ? COLORS.gold : COLORS.noTier),
 			),
 		);
-		this.priceText
-			.setText(price === null ? "Best" : String(price))
-			.setColor(isEnough ? COLORS.gold : "#ffffff")
-			.setAlpha(isEnough ? 1 : 0.6);
-		this.nameText.setAlpha(canBuy ? 1 : 0.7);
-		this.frame.setStrokeStyle(2, canBuy ? COLORS.canBuy : COLORS.canNotBuy);
+		this.priceText.setText(price === null ? "Best" : String(price));
+		setTextColor(this.keyText, COLORS.gold);
+		setTextColor(this.priceText, isEnough ? COLORS.gold : COLORS.quiet);
 	}
 }
 
@@ -86,6 +116,7 @@ export class GearPanel {
 	private readonly boxes: readonly GearBox[];
 	private readonly goldText: Phaser.GameObjects.Text;
 	private readonly hintText: Phaser.GameObjects.Text;
+	private readonly right: number;
 	/** What went wrong with the last key, and until when to say so. */
 	private problem = { text: "", until: 0 };
 
@@ -96,31 +127,33 @@ export class GearPanel {
 		addText: AddText,
 	) {
 		this.scene = scene;
-		const step = BOX.width + BOX.gap;
+		const step = BOX.width + GAP;
+		const width = GEAR_SLOTS.length * step - GAP;
+		const left = x - width / 2;
+		const top = bottom - BOX.height;
+		this.right = left + width;
 		this.boxes = GEAR_SLOTS.map(
 			(slot, index) =>
-				new GearBox(
-					scene,
-					slot,
-					{ x: x + (index - 1) * step, y: bottom - BOX.height / 2 },
-					addText,
-				),
+				new GearBox(scene, slot, { x: left + index * step, y: top }, addText),
 		);
-		const left = x - step - BOX.width / 2;
-		const above = bottom - BOX.height - 14;
-		this.goldText = addText(left, above, 20)
+		const above = top - GOLD_ABOVE;
+		this.goldText = addText(left, above, 27, 4)
 			.setOrigin(0, 0.5)
 			.setColor(COLORS.gold);
-		this.hintText = addText(x + step + BOX.width / 2, above, 14).setOrigin(1, 0.5);
+		this.hintText = addText(left, above + 2, 18, 3).setOrigin(0, 0.5);
 	}
 
 	draw(hero: HeroState, base: Rect) {
 		for (const box of this.boxes) box.draw(hero, base);
 		this.goldText.setText(`${hero.gold} gold`);
 		const isProblem = this.scene.time.now < this.problem.until;
-		this.hintText
-			.setText(isProblem ? this.problem.text : hintFor(hero, base))
-			.setColor(isProblem ? COLORS.problem : "#ffffff");
+		this.hintText.setText(isProblem ? this.problem.text : hintFor(hero, base));
+		setTextColor(this.hintText, isProblem ? COLORS.problem : COLORS.text);
+		// It ends with the boxes, unless there is a lot of gold.
+		const { x, width } = this.goldText;
+		this.hintText.setX(
+			Math.round(Math.max(this.right - this.hintText.width, x + width + GAP)),
+		);
 	}
 
 	/** Says why a key buys nothing, if that is so. */
@@ -155,5 +188,7 @@ const hintFor = (hero: HeroState, base: Rect) => {
 	const isEnough = GEAR_SLOTS.some(
 		(slot) => hero.gold >= (nextPrice(hero, slot) ?? Infinity),
 	);
-	return isEnough && problems.includes("away") ? "Buy in your base" : "";
+	return isEnough && problems.includes("away") 
+		? "You can afford gear. Buy in your base"
+		: "";
 };

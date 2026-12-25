@@ -15,6 +15,9 @@
 		"preview": "vite preview"
 	},
 	"dependencies": {
+		"@fontsource/atkinson-hyperlegible": "^6.0.0",
+		"@fontsource/jersey-10": "^6.0.0",
+		"@fontsource/jersey-20": "^6.0.0",
 		"peerjs": "~1.5.5",
 		"phaser": "~3.90.0",
 		"react": "~19.3.1",

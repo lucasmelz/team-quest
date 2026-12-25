@@ -2,14 +2,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { LICENSE_TEXTS, parseCredits } from "../src/app/credits/credits.ts";
+import { fontCredits } from "../src/app/credits/fonts.ts";
+import { SCENERY_FILES } from "../src/app/scenery.ts";
 import { allBuildingArt } from "../src/game/buildings/buildingArt.ts";
 import { characterSheets } from "../src/game/characters/animations.ts";
+import { allIcons } from "../src/game/icons.ts";
 import { minionSheets } from "../src/game/minions/minionSheets.ts";
-import {
-	BACKGROUND_FILE,
-	IMAGE_FILES,
-	MAP_FILE,
-} from "../src/game/scenes/matchFiles.ts";
+import { IMAGE_FILES, MAP_FILE } from "../src/game/scenes/matchFiles.ts";
 import { SOUND_FILES, soundKey } from "../src/game/sound/sounds.ts";
 import type { TiledMap } from "../src/sim/tiledMap.ts";
 import { listSiteFiles } from "./sitePaths.ts";
@@ -45,9 +44,10 @@ const usedFiles = new Set([
 		String(path),
 	),
 	...[
-		BACKGROUND_FILE,
 		MAP_FILE,
 		...Object.values(IMAGE_FILES),
+		...Object.values(SCENERY_FILES),
+		...allIcons.map((key) => `${key}.png`),
 		...map.tilesets.map(({ image }) => image),
 		...[...characterSheets, ...minionSheets, ...allBuildingArt].map(
 			({ key }) => `${key}.png`,
@@ -93,8 +93,22 @@ describe("credits", () => {
 		expect(incomplete.map(({ path }) => path)).toEqual([]);
 	});
 
+	it("name every font that the page loads", () => {
+		const packages = Array.from(
+			read("src/main.tsx").matchAll(/@fontsource\/([^/"]+)/g),
+			([, name]) => name,
+		);
+		expect(
+			fontCredits.map(({ path }) =>
+				path.replace("fonts/", "").toLowerCase().replaceAll(" ", "-"),
+			).sort(),
+		).toEqual([...new Set(packages)].sort());
+	});
+
 	it("name only licences that the page can link to", () => {
-		const licenses = new Set(credits.flatMap((credit) => credit.licenses));
+		const licenses = new Set(
+			[...credits, ...fontCredits].flatMap((credit) => credit.licenses),
+		);
 		expect([...licenses].filter((name) => !LICENSE_TEXTS.has(name))).toEqual([]);
 	});
 });

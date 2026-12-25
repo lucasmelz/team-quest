@@ -1,6 +1,5 @@
 filename,notes,authors,licenses,urls
 "../favicon.png","Unchanged from Phaser's project template. Copyright (c) 2025 Phaser Studio Inc.","Phaser Studio Inc","MIT","https://github.com/phaserjs/template-rollup-ts,LICENSE-phaser-template.txt"
-"bg.png","Unchanged from Phaser's project template. Copyright (c) 2025 Phaser Studio Inc.","Phaser Studio Inc","MIT","https://github.com/phaserjs/template-rollup-ts,LICENSE-phaser-template.txt"
 "collision.png","Made for this game. It marks walls in the map editor and is never drawn in a match.","Team Quest","MIT","https://github.com/lucasmelz/team-quest"
 "lane-map.json","The map, made for this game from the tiles listed on this page.","Team Quest","MIT","https://github.com/lucasmelz/team-quest"
 "magic-bolt.png","Drawn for this game.","Team Quest","MIT","https://github.com/lucasmelz/team-quest"
