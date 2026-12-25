@@ -20,6 +20,9 @@ export const stunServers = [
 	{ urls: "stun:stun.cloudflare.com:3478" },
 ];
 
+/** How long Metered may take to answer before a Room does without it, in ms. */
+export const RELAY_GIVE_UP_AFTER = 5_000;
+
 /**
  * Every Guest has both of these with the Host. PeerJS sends a lost message
  * again on either: `reliable: false` only stops the later ones from waiting.
@@ -83,7 +86,9 @@ export const prediction = {
 
 /** Every timeout of a Room, in ms. */
 export const roomTimeouts: RoomTimeouts = {
-	/** How long the PeerJS server may take before the Room gives up. */
+	/** How long the PeerJS server or the Host may take before the page says so. */
+	stillTryingAfter: 10_000,
+	/** How long the PeerJS server may take before a Guest gives up. */
 	signallingGiveUpAfter: 60_000,
 	/** How soon the PeerJS server is tried again after it fails. */
 	signallingRetryEvery: 2_000,

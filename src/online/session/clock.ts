@@ -19,6 +19,7 @@ export type StartTicking = (onTick: () => void) => () => void;
 /** In ms. What each one is for is in `config.ts`. */
 export type RoomTimeouts = Readonly<
 	Record<
+		| "stillTryingAfter"
 		| "signallingGiveUpAfter"
 		| "signallingRetryEvery"
 		| "redialEvery"

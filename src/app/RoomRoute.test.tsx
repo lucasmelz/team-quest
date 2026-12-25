@@ -25,6 +25,7 @@ const lobby = (
 	playerId: number,
 	players: readonly Player[] = BOTH,
 	settings: Partial<Settings> = {},
+	changes: Partial<RoomState & { phase: "lobby" }> = {},
 ): RoomState => ({
 	phase: "lobby",
 	players,
@@ -35,6 +36,8 @@ const lobby = (
 		botOrder: FIRST_BOT_ORDER,
 		...settings,
 	},
+	server: "reached",
+	...changes,
 });
 
 /** The first match, or another one, as someone sees it. */
@@ -275,6 +278,58 @@ describe("the lobby", () => {
 		});
 		expect(writeText).toHaveBeenCalledExactlyOnceWith(link.value);
 		expect(button("Copied")).toBeInTheDocument();
+	});
+
+	it("has no link while the server can't be reached, but still starts", async () => {
+		const { set, host } = await renderRoom(true);
+		const link = () => screen.queryByLabelText(/Send this link/);
+		await set(lobby(0, [HOST], {}, { server: "connecting" }));
+		expect(link()).toBeNull();
+		expect(screen.getByRole("status")).toHaveTextContent(/^Getting the link/);
+
+		await set(lobby(0, [HOST], {}, { server: "unreachable" }));
+		expect(link()).toBeNull();
+		expect(screen.queryByRole("button", { name: "Copy link" })).toBeNull();
+		expect(screen.getByRole("status")).toHaveTextContent(
+			/isn't answering, .* You can still play with bots\./,
+		);
+		fireEvent.click(button("Start"));
+		expect(host.start).toHaveBeenCalledOnce();
+
+		await set(lobby(0, BOTH, {}, { server: "unreachable" }));
+		expect(screen.getByRole("status")).toHaveTextContent(
+			/You can still start with everyone who is here\./,
+		);
+		await set(lobby(0, [HOST]));
+		expect(link()).toBeInTheDocument();
+		expect(screen.queryByRole("status")).toBeNull();
+	});
+
+	it("doesn't tell a Guest that they can start", async () => {
+		const { set } = await renderRoom(false);
+		await set(lobby(1, BOTH, {}, { server: "unreachable" }));
+		expect(screen.getByRole("status")).toHaveTextContent(/isn't answering/);
+		expect(screen.getByRole("status")).not.toHaveTextContent(/You can/);
+	});
+});
+
+describe("connecting to a Room", () => {
+	it("says what takes so long, and lets the player leave", async () => {
+		const { set, leave, router } = await renderRoom(false);
+		expect(screen.getByRole("heading")).toHaveTextContent("Connecting…");
+		expect(screen.getByRole("status")).toBeEmptyDOMElement();
+		for (const [waitingFor, text] of [
+			["server", /^Still trying\. The server/],
+			["host", /^Still trying to reach the Host/],
+		] as const) {
+			await set({ phase: "connecting", waitingFor });
+			expect(screen.getByRole("status")).toHaveTextContent(text);
+		}
+		await act(async () => {
+			fireEvent.click(screen.getByRole("link", { name: "Leave" }));
+		});
+		expect(leave).toHaveBeenCalledOnce();
+		expect(router.state.location.pathname).toBe("/");
 	});
 });
 
@@ -569,21 +624,41 @@ describe("a Room that is closed to the player", () => {
 		expect(reload).toHaveBeenCalledOnce();
 	});
 
-	it.each<[RoomProblem, string, string]>([
-		["could-not-connect", "Couldn't connect", "Try again"],
-		["not-found", "Room not found", "Open a Room"],
-		["full", "Room full", "Open a Room"],
-		["elsewhere", "Open in another tab", "Play here"],
-		["removed", "You were removed", "Open a Room"],
-		["ended", "The Host left", "Open a Room"],
-		["host-lost", "Lost the Host", "Try again"],
-		["over", "This Room has ended", "Open a Room"],
-	])("says why and what to do: %s", async (problem, title, next) => {
+	it.each<[RoomProblem, string, string[]]>([
+		["not-loaded", "The game didn't load", ["Try again"]],
+		["no-server", "Couldn't reach the server", ["Try again", "Open a Room"]],
+		["could-not-connect", "Couldn't connect", ["Try again", "Open a Room"]],
+		["not-found", "Room not found", ["Open a Room"]],
+		["full", "Room full", ["Open a Room"]],
+		["elsewhere", "Open in another tab", ["Play here"]],
+		["removed", "You were removed", ["Open a Room"]],
+		["ended", "The Host left", ["Open a Room"]],
+		["host-lost", "Lost the Host", ["Try again"]],
+		["over", "This Room has ended", ["Open a Room"]],
+	])("says why and what to do: %s", async (problem, title, buttons) => {
 		const { set } = await renderRoom(false);
 		await set({ phase: "closed", problem });
 
 		expect(screen.getByRole("heading")).toHaveTextContent(title);
-		expect(button(next)).toBeInTheDocument();
+		expect(
+			screen.getAllByRole("button").map(({ textContent }) => textContent),
+		).toEqual(buttons);
+	});
+
+	it("suggests another network if the Host can't be reached", async () => {
+		const reload = vi
+			.spyOn(window.location, "reload")
+			.mockImplementation(() => {});
+		const { set, router } = await renderRoom(false);
+		await set({ phase: "closed", problem: "could-not-connect" });
+		expect(screen.getByRole("alert")).toHaveTextContent(/Try another network/);
+
+		fireEvent.click(button("Try again"));
+		expect(reload).toHaveBeenCalledOnce();
+		await act(async () => {
+			fireEvent.click(button("Open a Room"));
+		});
+		expect(router.state.location.pathname).toMatch(/^\/room\/teamquest-.{16}$/);
 	});
 
 	it("can lead to a Room of the player's own", async () => {
@@ -608,7 +683,7 @@ describe("a Room that is closed to the player", () => {
 		);
 		render(<RouterProvider router={router} />);
 
-		expect(await screen.findByRole("alert")).toHaveTextContent(/Try again/);
+		expect(await screen.findByRole("alert")).toHaveTextContent(/try again/);
 		expect(logged).toHaveBeenCalledOnce();
 	});
 });

@@ -107,6 +107,8 @@ export const createFakeNetwork = (clock: Clock) => {
 	const network = {
 		/** Whether the server that introduces browsers answers. */
 		serverAnswers: true,
+		/** Whether it doesn't even say that it can't be reached. */
+		serverIsSilent: false,
 		/** Whether two browsers can reach each other once introduced. */
 		reachable: true,
 		/** Whether a dial gets no answer at all, not even that it failed. */
@@ -155,6 +157,7 @@ export const createFakeNetwork = (clock: Clock) => {
 		canReach = () => true,
 	) =>
 		clock.setTimeout(() => {
+			if (network.serverIsSilent) return;
 			if (!network.serverAnswers || !canReach()) {
 				handlers.lost();
 				return;

@@ -31,7 +31,11 @@ export const cleanName = (name: string) => {
 
 /** Why someone isn't in the Room, or not any more. */
 export type RoomProblem =
-	/** The PeerJS server didn't answer, or the two browsers can't connect. */
+	/** The game's own files didn't load. */
+	| "not-loaded"
+	/** The PeerJS server didn't answer. */
+	| "no-server"
+	/** The Host is there, but the two browsers can't connect. */
 	| "could-not-connect"
 	/** No Host has this Room's id. */
 	| "not-found"
@@ -59,9 +63,23 @@ export type Pause =
 	/** The Host is back, and the match waits a moment for the others. */
 	| "players-away";
 
+/**
+ * How it goes with the PeerJS server, which introduces new people to the Host.
+ * Those who are in the Room don't need it.
+ */
+export type ServerStatus =
+	| "connecting"
+	| "reached"
+	/** It doesn't answer. The browser goes on trying. */
+	| "unreachable";
+
 /** Everything that the Room's page shows. */
 export type RoomState =
-	| { phase: "connecting" }
+	| {
+			phase: "connecting";
+			/** Who is taking long to answer, if anyone. */
+			waitingFor: "server" | "host" | null;
+	  }
 	/** Only for a Guest. During a match, its `pause` says so instead. */
 	| { phase: "reconnecting" }
 	| {
@@ -70,6 +88,8 @@ export type RoomState =
 			/** The player's own id. */
 			playerId: number;
 			settings: Settings;
+			/** Only while it is reached can someone new come in. */
+			server: ServerStatus;
 	  }
 	/** A match is on, and the player can take over one of its Heroes. */
 	| {
@@ -155,7 +175,7 @@ export type RoomSession = {
 
 /** Keeps a Room's state for whoever listens. */
 export const createRoomStore = () => {
-	let state: RoomState = { phase: "connecting" };
+	let state: RoomState = { phase: "connecting", waitingFor: null };
 	const listeners = new Set<() => void>();
 	return {
 		getState: () => state,

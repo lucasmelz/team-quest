@@ -17,11 +17,13 @@ const router = createHashRouter(
 		// And PeerJS once a Room does.
 		openRoom: async (id) => {
 			const { openRoom } = await import("./online/openRoom");
-			// Only for development, such as `#/room/<id>?delay=150`.
-			const trouble = import.meta.env.DEV
-				? troubleFrom(new URLSearchParams(location.hash.split("?")[1]))
-				: null;
-			return openRoom(id, trouble);
+			if (!import.meta.env.DEV) return openRoom(id);
+			// Only for development, such as `#/room/<id>?delay=150` or `?relay=only`.
+			const query = new URLSearchParams(location.hash.split("?")[1]);
+			return openRoom(id, {
+				trouble: troubleFrom(query),
+				onlyRelay: query.get("relay") === "only",
+			});
 		},
 	}),
 );

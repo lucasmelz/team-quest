@@ -21,19 +21,24 @@ const loadMap = async () => {
 	return laneMapFromTiled((await response.json()) as TiledMap);
 };
 
-/**
- * Enters a Room: as its Host in the tab that opened it, or else as a Guest.
- * `trouble` makes the connection of a Guest worse, to try that out.
- */
+/** Changes the connection of a Guest, to try something out. */
+type TryOut = {
+	/** Makes it worse. */
+	trouble: Trouble | null;
+	/** Lets it go only through the relay. */
+	onlyRelay: boolean;
+};
+
+/** Enters a Room: as its Host in the tab that opened it, or else as a Guest. */
 export const openRoom = async (
 	id: string,
-	trouble: Trouble | null = null,
+	{ trouble, onlyRelay }: TryOut = { trouble: null, onlyRelay: false },
 ): Promise<RoomSession> => {
 	const name = loadName();
 	const hosted = readHostedRoom(id);
 	const map = await loadMap();
 	if (!hosted) {
-		const transport = createGuestTransport(id);
+		const transport = createGuestTransport(id, onlyRelay);
 		return createGuestSession({
 			transport: trouble ? withTrouble(transport, clock, trouble) : transport,
 			clock,

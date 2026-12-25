@@ -33,7 +33,7 @@ export const LeaveRoom = ({ hasGuests, onLeave, onStay }: LeaveRoomProps) => {
 				You are the Host, so the Room ends{hasGuests && " for everyone"}, and
 				nobody can go on with it.
 			</p>
-			<div className="leave-buttons">
+			<div className="buttons">
 				<button type="button" className="button" onClick={onStay}>
 					Stay
 				</button>

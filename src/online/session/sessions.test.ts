@@ -215,18 +215,48 @@ describe("joining a Room", () => {
 
 	it("keeps trying while the server doesn't answer, but not forever", () => {
 		for (const comesBack of [true, false]) {
-			const clock = createFakeClock();
-			const network = createFakeNetwork(clock);
+			const { clock, network, join } = openRoom();
+			network.loseServer();
 			network.serverAnswers = false;
-			const host = createHost(clock, network.host());
+			const { session } = join();
+			expect(session.getState()).toEqual({
+				phase: "connecting",
+				waitingFor: "server",
+			});
 			clock.advance(roomTimeouts.signallingGiveUpAfter / 2);
-			expect(host.getState().phase).toBe("connecting");
+			expect(session.getState().phase).toBe("connecting");
 
 			network.serverAnswers = comesBack;
 			clock.advance(roomTimeouts.signallingGiveUpAfter);
-			if (comesBack) expect(host.getState().phase).toBe("lobby");
-			else expect(problemOf(host)).toBe("could-not-connect");
+			if (comesBack) expect(session.getState().phase).toBe("lobby");
+			else expect(problemOf(session)).toBe("no-server");
 		}
+	});
+
+	it("says after a while who doesn't answer", () => {
+		for (const waitingFor of ["server", "host"] as const) {
+			const { clock, network, join } = openRoom();
+			network.serverIsSilent = waitingFor === "server";
+			network.ignoresDials = true;
+			const { session } = join();
+			clock.advance(roomTimeouts.stillTryingAfter - 10);
+			expect(session.getState()).toEqual({
+				phase: "connecting",
+				waitingFor: null,
+			});
+			clock.advance(20);
+			expect(session.getState()).toEqual({ phase: "connecting", waitingFor });
+		}
+	});
+
+	it("blames the server if it is gone before the Host answers", () => {
+		const { clock, network, join } = openRoom();
+		network.ignoresDials = true;
+		const { session } = join();
+		network.loseServer();
+		network.serverAnswers = false;
+		clock.advance(roomTimeouts.joinGiveUpAfter);
+		expect(problemOf(session)).toBe("no-server");
 	});
 });
 
@@ -1647,6 +1677,111 @@ describe("a Host who refreshes the page", () => {
 		clock.advance(3000);
 		expect(playersOf(back)).toEqual(["blue knight"]);
 		expect(problemOf(red)).toBe("version");
+	});
+});
+
+describe("a Host without the server", () => {
+	/** Opens a Room while the server is down. */
+	const openAlone = () => {
+		const clock = createFakeClock();
+		const network = createFakeNetwork(clock);
+		network.serverAnswers = false;
+		return { clock, network, host: createHost(clock, network.host()) };
+	};
+
+	it("can play with bots at once, for as long as they like", () => {
+		const { clock, host } = openAlone();
+		expect(lobbyOf(host).server).toBe("connecting");
+		clock.advance(1);
+		expect(lobbyOf(host).server).toBe("unreachable");
+
+		host.host?.start();
+		clock.advance(2 * roomTimeouts.signallingGiveUpAfter);
+		expect(host.getState()).toMatchObject({ phase: "match", pause: null });
+		expect(stepOf(host)).toBeGreaterThan(3000);
+		host.host?.endMatch();
+		expect(lobbyOf(host).server).toBe("unreachable");
+	});
+
+	it("can let friends in once the server answers", () => {
+		const { clock, network, host } = openAlone();
+		clock.advance(30_000);
+		network.serverAnswers = true;
+		clock.advance(roomTimeouts.signallingRetryEvery + 1);
+		expect(lobbyOf(host).server).toBe("reached");
+
+		const guest = createGuestSession({
+			transport: network.guest().transport,
+			clock,
+			map: testMap,
+			name: "",
+			token: "browser",
+		});
+		clock.advance(1);
+		for (const session of [host, guest]) {
+			expect(playersOf(session)).toHaveLength(2);
+		}
+	});
+
+	it("hears that it is slow, even if it says nothing at all", () => {
+		const clock = createFakeClock();
+		const network = createFakeNetwork(clock);
+		network.serverIsSilent = true;
+		const host = createHost(clock, network.host());
+		clock.advance(roomTimeouts.stillTryingAfter - 1);
+		expect(lobbyOf(host).server).toBe("connecting");
+		clock.advance(1);
+		expect(lobbyOf(host).server).toBe("unreachable");
+	});
+
+	it("keeps everyone in the lobby, who also hear of it", () => {
+		const { clock, network, host, join } = openRoom();
+		const { session: guest } = join();
+		network.loseServer();
+		network.serverAnswers = false;
+		for (const session of [host, guest]) {
+			expect(lobbyOf(session).server).toBe("connecting");
+		}
+		clock.advance(roomTimeouts.signallingRetryEvery + 1);
+		guest.sit(BLUE.mage);
+		clock.advance(1);
+		for (const session of [host, guest]) {
+			expect(lobbyOf(session).server).toBe("unreachable");
+			expect(playersOf(session)).toEqual(["blue knight", "blue mage"]);
+		}
+
+		network.serverAnswers = true;
+		clock.advance(roomTimeouts.signallingRetryEvery + 1);
+		for (const session of [host, guest]) {
+			expect(lobbyOf(session).server).toBe("reached");
+		}
+	});
+
+	it("goes on with a match against bots after a refresh", () => {
+		const { clock, network, host, play, reopen } = openKeptRoom();
+		host.host?.start();
+		play(2000, [{ session: host, does: input() }]);
+		const step = stepOf(host);
+		host.suspend();
+		network.serverAnswers = false;
+		clock.advance(1000);
+		const back = reopen();
+		play(3000, [{ session: back, does: input() }]);
+		expect(pauseOf(back)).toBeNull();
+		expect(stepOf(back)).toBeGreaterThan(step + 30);
+	});
+
+	it("is told what the Room waits for after a refresh with Guests", () => {
+		const { clock, network, host, join, reopen } = openKeptRoom();
+		join();
+		host.suspend();
+		network.serverAnswers = false;
+		const back = reopen();
+		clock.advance(1);
+		expect(back.getState()).toEqual({
+			phase: "connecting",
+			waitingFor: "server",
+		});
 	});
 });
 

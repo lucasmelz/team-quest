@@ -87,10 +87,13 @@ export const createGuestSession = ({
 	const redial = createTimer(clock);
 	const notFound = createTimer(clock);
 	const giveUp = createTimer(clock);
+	const slowHost = createTimer(clock);
 	const attemptEnds = createTimer(clock);
 	/** Stops looking for the Host. */
 	const stopDialling = () => {
-		for (const timer of [redial, notFound, giveUp, attemptEnds]) timer.stop();
+		for (const timer of [redial, notFound, giveUp, slowHost, attemptEnds]) {
+			timer.stop();
+		}
 		const unused = attempt;
 		attempt = null;
 		unused?.close();
@@ -159,7 +162,8 @@ export const createGuestSession = ({
 				const { players, playerId, settings } = message;
 				if (!message.match) {
 					match = null;
-					known = { phase: "lobby", players, playerId, settings };
+					const server = signalling.status;
+					known = { phase: "lobby", players, playerId, settings, server };
 				} else {
 					const { number, bots, pause } = message.match;
 					// A Host who comes back may go on from a little earlier. A playback
@@ -266,23 +270,33 @@ export const createGuestSession = ({
 		clock,
 		timeouts,
 		open: transport.open,
-		reached: () => {
-			// Reached again: whatever was going on goes on.
+		changed: (server) => {
+			if (known?.phase === "lobby") known = { ...known, server };
+			show();
+			// Once the Guest has dialled, whatever was going on goes on.
 			if (hasDialled) return;
+			store.set({
+				phase: "connecting",
+				waitingFor: server === "unreachable" ? "server" : null,
+			});
+			if (server !== "reached") return;
 			hasDialled = true;
+			slowHost.start(timeouts.stillTryingAfter, () =>
+				store.set({ phase: "connecting", waitingFor: "host" }),
+			);
 			notFound.start(timeouts.notFoundAfter, () => {
 				if (hostMissing) close("not-found");
 			});
-			giveUp.start(timeouts.joinGiveUpAfter, () =>
-				close(hostMissing ? "not-found" : "could-not-connect"),
-			);
+			giveUp.start(timeouts.joinGiveUpAfter, () => {
+				if (hostMissing) close("not-found");
+				else if (signalling.status === "reached") close("could-not-connect");
+				else close("no-server");
+			});
 			dial();
 		},
 	});
-	giveUp.start(timeouts.signallingGiveUpAfter, () =>
-		close("could-not-connect"),
-	);
-	signalling.reach();
+	giveUp.start(timeouts.signallingGiveUpAfter, () => close("no-server"));
+	signalling.start();
 
 	return {
 		getState: store.getState,

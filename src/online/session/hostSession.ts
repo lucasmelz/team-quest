@@ -185,6 +185,8 @@ export const createHostSession = ({
 			: null;
 	/** Once it is, nothing changes any more. */
 	let isOver = saved?.room === "ended" || (timeLeft !== null && timeLeft <= 0);
+	/** Whether the Room has started, or goes on. */
+	let isOpen = false;
 
 	let settings: Settings = before?.settings ?? {
 		teamSize: 3,
@@ -296,18 +298,30 @@ export const createHostSession = ({
 			};
 			connection?.sendEvent(message);
 		}
+		show();
+	};
+
+	/** Shows this page how the Room is now. */
+	const show = () => {
+		const players = playersNow();
 		const playerId = me.player.id;
 		store.set(
-			now
+			match
 				? {
 						phase: "match",
 						players,
 						playerId,
-						match: now.number,
-						bots: now.bots,
-						pause: now.pause,
+						match: match.number,
+						bots: match.seats.bots,
+						pause: match.pause?.why ?? null,
 					}
-				: { phase: "lobby", players, playerId, settings },
+				: {
+						phase: "lobby",
+						players,
+						playerId,
+						settings,
+						server: signalling.status,
+					},
 		);
 	};
 
@@ -382,7 +396,9 @@ export const createHostSession = ({
 			// One Guest who is gone has a problem of their own. If all of them and the
 			// server are, then so does the Host.
 			const isCutOff =
-				!signalling.up && guests.length > 0 && guests.every(isQuiet);
+				signalling.status !== "reached" &&
+				guests.length > 0 &&
+				guests.every(isQuiet);
 			if (!isCutOff) return;
 			const missing = new Set(guests.map(({ player }) => player.id));
 			pause(current, "host-away", missing);
@@ -391,7 +407,9 @@ export const createHostSession = ({
 		const { why, since, missing } = current.pause;
 		const waited = clock.now() - since;
 		if (why === "host-away") {
-			const isBack = signalling.up || guests.some((each) => !isQuiet(each));
+			const isBack =
+				signalling.status === "reached" ||
+				guests.some((each) => !isQuiet(each));
 			if (isBack) pause(current, "players-away", missing);
 			else if (waited >= timeouts.hostBackWithin) end();
 		} else if (why === "players-away") {
@@ -781,27 +799,34 @@ export const createHostSession = ({
 		clock,
 		timeouts,
 		open: (handlers) => transport.open({ ...handlers, accept }),
-		reached: () => {
-			if (store.getState().phase !== "connecting") return;
-			giveUp.stop();
-			if (before?.match) restore(before.match);
-			stopTicking = startTicking(tick);
-			announce();
+		changed: (server) => {
+			if (isOpen) {
+				// Nobody else has to know, and a match doesn't show it.
+				if (!match) show();
+			} else if (server === "reached") {
+				open();
+			} else {
+				const waitingFor = server === "unreachable" ? "server" : null;
+				store.set({ phase: "connecting", waitingFor });
+			}
 		},
 	});
+	/** Starts the Room, or goes on with it. */
+	const open = () => {
+		isOpen = true;
+		giveUp.stop();
+		if (before?.match) restore(before.match);
+		stopTicking = startTicking(tick);
+		announce();
+	};
 	if (isOver) {
 		closeWith("over");
 	} else {
-		giveUp.start(timeLeft ?? timeouts.signallingGiveUpAfter, () => {
-			if (timeLeft !== null) {
-				end();
-				return;
-			}
-			stop();
-			transport.close();
-			closeWith("could-not-connect");
-		});
-		signalling.reach();
+		const hadGuests = before !== null && before.guests.length > 0;
+		// Only they need the server. The Host can always play with bots.
+		if (hadGuests && timeLeft !== null) giveUp.start(timeLeft, end);
+		else open();
+		signalling.start();
 	}
 
 	return {
