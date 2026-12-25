@@ -7,7 +7,7 @@ import {
 	soundsOf,
 } from "./chooseSounds";
 import { isMuted, onMuteChange } from "./mute";
-import { soundKey } from "./sounds";
+import { createTurns, soundKey } from "./sounds";
 
 /** How much higher or lower a sound can be, so that no two are quite the same. */
 const PITCH_CHANGE = 0.06;
@@ -37,6 +37,7 @@ export class SoundPlayer {
 	/** Null in a browser that can't play sounds this way. The match is silent then. */
 	private readonly manager: Phaser.Sound.WebAudioSoundManager | null;
 	private readonly loaded: Phaser.Cache.BaseCache;
+	private readonly nextFile = createTurns();
 	private playing: PlayingSound[] = [];
 	private before: MatchState | null = null;
 
@@ -77,7 +78,7 @@ export class SoundPlayer {
 		{ name, volume, rank, delay }: Sound,
 		now: number,
 	) {
-		const key = soundKey(name);
+		const key = soundKey(this.nextFile(name));
 		const buffer = this.loaded.get(key) as AudioBuffer | undefined;
 		// It didn't load. The match goes on without it.
 		if (!buffer) return;

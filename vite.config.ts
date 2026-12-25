@@ -1,5 +1,6 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
+import { creditsTables } from "./scripts/creditsPlugin.ts";
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -8,7 +9,7 @@ export default defineConfig({
 	base: "./",
 	// Phaser alone is about 1.2 MB. It has its own chunk, loaded with the game.
 	build: { chunkSizeWarningLimit: 1500 },
-	plugins: [react()],
+	plugins: [react(), creditsTables()],
 	server: {
 		// raw_assets/ is a huge local art library, and .claude/ can hold whole
 		// copies of the project. Neither is part of the app.

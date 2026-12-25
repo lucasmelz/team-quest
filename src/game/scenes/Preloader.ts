@@ -3,7 +3,7 @@ import type { TiledMap } from "../../sim/tiledMap";
 import { allBuildingArt } from "../buildings/buildingArt";
 import { characterSheets } from "../characters/animations";
 import { minionSheets } from "../minions/minionSheets";
-import { SOUND_NAMES, soundKey } from "../sound/sounds";
+import { SOUND_FILES, soundKey } from "../sound/sounds";
 import { MATCH_SCENE } from "./MatchScene";
 import { IMAGE_FILES, MAP_FILE } from "./matchFiles";
 
@@ -50,7 +50,7 @@ export class Preloader extends Scene {
 			this.load.spritesheet(key, `${key}.png`, { frameWidth, frameHeight });
 		}
 		// One that doesn't load is left out of the match.
-		for (const key of SOUND_NAMES.map(soundKey)) {
+		for (const key of SOUND_FILES.map(soundKey)) {
 			this.load.audio(key, `${key}.wav`);
 		}
 	}

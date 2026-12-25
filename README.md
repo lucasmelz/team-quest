@@ -129,8 +129,10 @@ If a pack has its own credits or licence text that has to stay with it, keep tha
 
 ## Sound
 
-There is no recorded sound and no music. `scripts/soundSynthesis.ts` makes every effect from sine waves and noise, and `npm run sounds` writes them to `public/assets/sounds/`, along with their credits. A test checks that the files are the ones it makes.
+There is no music. `scripts/soundSynthesis.ts` makes most effects from sine waves and noise, and `npm run sounds` writes them to `public/assets/sounds/`, along with the credits of all sounds. A test checks that the files are the ones it makes. The others are recordings, listed with their credits in `scripts/recordedSounds.ts`, and `npm run sounds` leaves their files alone.
 
 The match plays them from its events, the same for the Host, Guests and practice. `src/game/sound/chooseSounds.ts` decides which ones and how loud: quieter further away from your Hero, and only a few at once, with your own Hero first. `SoundPlayer.ts` plays them through a limiter.
+
+To use a recording for a sound, save it as `public/assets/sounds/<name>.wav`: 16 kHz, mono, 16 bits, a peak of 0.8, silent at both ends, and under 60 kB, which is about 1.8 s. Then take its recipe out of `soundSynthesis.ts`, put its credits in `recordedSounds.ts`, and run `npm run sounds`. A sound can have several files that take turns, such as `hero-hit-01.wav` to `hero-hit-03.wav`: say how many in `takes` in `sounds.ts`. [Credits](#credits) says what they need.
 
 To add one, put its name and volume in `src/game/sound/sounds.ts` and how to make it in `soundSynthesis.ts`, run `npm run sounds`, and say in `chooseSounds.ts` which event it belongs to. If `isSentToGuests` in `session/protocol.ts` leaves that event out, Guests won't hear it. The attack sounds hold back their hit or shot for 0.23 s, to match `hitDelay` in `balance.ts`.

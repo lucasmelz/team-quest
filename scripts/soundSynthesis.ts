@@ -1,8 +1,15 @@
-import type { SoundName } from "../src/game/sound/sounds.ts";
+import { SOUND_NAMES, type SoundName, filesOf } from "../src/game/sound/sounds.ts";
 import { createRandom } from "../src/sim/random.ts";
+import {
+	type RecordedSoundName,
+	type SoundCredit,
+	isRecorded,
+	recordedSounds,
+} from "./recordedSounds.ts";
 
-// Every sound effect of the game, made from sine waves and noise. The same code
-// always gives the same sounds. `npm run sounds` writes them to files.
+// The sound effects of the game that are made from sine waves and noise. The same
+// code always gives the same sounds. `npm run sounds` writes them to files. The
+// others are in recordedSounds.ts.
 
 /** Samples per second. It leaves out what is above 8 kHz, which sounds softer. */
 export const SAMPLE_RATE = 16_000;
@@ -125,26 +132,8 @@ const HORN = [
 	[4, 0.12],
 	[5, 0.06],
 ] as const;
-/** A plucked string. */
-const STRING = [
-	[1, 1],
-	[2, 0.6],
-	[3, 0.35],
-	[4, 0.15],
-] as const;
 
 const NOTES = { C4: 262, Eb4: 311, F4: 349, G4: 392, C5: 523, E5: 659, G5: 784, C6: 1047 };
-
-/** Drawing a bow for as long as the Hero does, and how it creaks. */
-const draw = ({ noise }: Mixer) =>
-	noise({
-		seconds: HIT,
-		pitch: [260, 620],
-		width: 0.15,
-		volume: 0.4,
-		attack: 0.15,
-		fade: 1,
-	});
 
 /** What a low blow or a fall sounds like. */
 const thump = (
@@ -162,7 +151,7 @@ type Recipe = {
 	play: (mixer: Mixer) => void;
 };
 
-const recipes: Record<SoundName, Recipe> = {
+const recipes: Record<Exclude<SoundName, RecordedSoundName>, Recipe> = {
 	swing: {
 		seconds: 0.36,
 		about: "a sword cuts through the air",
@@ -170,41 +159,6 @@ const recipes: Record<SoundName, Recipe> = {
 			noise({ at: 0.06, seconds: 0.28, pitch: [500, 2200], width: 0.6, volume: 1, attack: 0.15, fade: 1.5 });
 			noise({ at: 0.12, seconds: 0.2, pitch: [2600, 1200], width: 0.4, volume: 0.4, attack: 0.08, fade: 2 });
 			tone({ at: 0.15, seconds: 0.2, pitch: 1900, overtones: METAL, volume: 0.05, attack: 0.03 });
-		},
-	},
-	bow: {
-		seconds: 0.45,
-		about: "a bow is drawn and shoots",
-		play: (mixer) => {
-			draw(mixer);
-			mixer.tone({ at: HIT, seconds: 0.2, pitch: [240, 170], overtones: STRING, volume: 0.6 });
-			mixer.noise({ at: HIT, seconds: 0.18, pitch: [2400, 900], volume: 0.7, fade: 2 });
-		},
-	},
-	bolt: {
-		seconds: 0.5,
-		about: "magic gathers and flies off",
-		play: ({ tone, noise }) => {
-			tone({ seconds: HIT + 0.02, pitch: [420, 880], overtones: GLASS, wobble: 0.03, volume: 0.25, attack: 0.18, fade: 1 });
-			tone({ at: HIT, seconds: 0.25, pitch: [1150, 380], overtones: GLASS, volume: 0.8 });
-			noise({ at: HIT, seconds: 0.2, pitch: [2600, 900], width: 0.5, volume: 0.35 });
-		},
-	},
-	"hero-hit": {
-		seconds: 0.18,
-		about: "a blow against someone in armour",
-		play: (mixer) => {
-			thump(mixer, { pitch: 85, volume: 1 });
-			mixer.noise({ seconds: 0.12, pitch: [1400, 700], width: 0.8, volume: 0.7 });
-			mixer.tone({ seconds: 0.12, pitch: 740, overtones: METAL, volume: 0.08 });
-		},
-	},
-	"minion-hit": {
-		seconds: 0.12,
-		about: "a soft blow against something small",
-		play: ({ tone, noise }) => {
-			tone({ seconds: 0.1, pitch: [300, 130], volume: 1 });
-			noise({ seconds: 0.06, pitch: 700, volume: 0.6 });
 		},
 	},
 	"building-hit": {
@@ -233,18 +187,6 @@ const recipes: Record<SoundName, Recipe> = {
 			mixer.tone({ at: 0.05, seconds: 0.48, pitch: 784, overtones: GLASS, volume: 0.35, attack: 0.03 });
 		},
 	},
-	volley: {
-		seconds: 0.55,
-		about: "a bow is drawn and shoots five arrows",
-		play: (mixer) => {
-			draw(mixer);
-			for (let arrow = 0; arrow < 5; arrow++) {
-				const at = HIT + arrow * 0.018;
-				mixer.tone({ at, seconds: 0.18, pitch: [210 + arrow * 22, 160 + arrow * 14], overtones: STRING, volume: 0.3 });
-				mixer.noise({ at, seconds: 0.2, pitch: [2600 - arrow * 200, 800], width: 0.7, volume: 0.35, fade: 2 });
-			}
-		},
-	},
 	roll: {
 		seconds: 0.36,
 		about: "someone rolls over the ground",
@@ -264,27 +206,6 @@ const recipes: Record<SoundName, Recipe> = {
 			}
 			noise({ at: HIT, seconds: 0.4, pitch: [1100, 260], volume: 1, attack: 0.02, fade: 2 });
 			tone({ at: HIT, seconds: 0.32, pitch: [230, 90], volume: 0.6, attack: 0.01 });
-		},
-	},
-	explosion: {
-		seconds: 0.75,
-		about: "a ball of fire bursts",
-		play: ({ noise, tone, random }) => {
-			tone({ seconds: 0.45, pitch: [130, 38], volume: 1, attack: 0.006, fade: 2 });
-			noise({ seconds: 0.7, pitch: [1300, 130], width: 1.6, volume: 0.9, attack: 0.006 });
-			for (let spark = 0; spark < 9; spark++) {
-				noise({ at: 0.1 + random() * 0.5, seconds: 0.035, pitch: 900 + random() * 1600, volume: 0.13, attack: 0.002 });
-			}
-		},
-	},
-	frost: {
-		seconds: 0.7,
-		about: "ice spreads and tinkles",
-		play: ({ noise, tone }) => {
-			noise({ seconds: 0.5, pitch: [3200, 1100], width: 0.5, volume: 0.5, attack: 0.03, fade: 2 });
-			for (const [index, pitch] of [2093, 1568, 1760, 1319, 1047].entries()) {
-				tone({ at: index * 0.055, seconds: 0.4, pitch, overtones: GLASS, volume: 0.3 });
-			}
 		},
 	},
 	"hero-death": {
@@ -419,29 +340,37 @@ const makeSound = (name: string, { seconds, play }: Recipe) => {
 	return wavOf(samples.map((sample) => (sample / highest) * PEAK));
 };
 
+const creditOf = (name: SoundName): SoundCredit =>
+	isRecorded(name)
+		? recordedSounds[name]
+		: {
+				notes: `${recipes[name].about}, made by scripts/make-sounds.ts`,
+				authors: "Team Quest contributors",
+				licenses: "MIT",
+				urls: "https://github.com/lucasmelz/team-quest",
+			};
+
 /** In the form of the lists that the LPC character generator makes. */
-const creditsOf = (sounds: readonly (readonly [string, Recipe])[]) => {
-	const rows = sounds.map(([name, { about }]) =>
-		[
-			`${name}.wav`,
-			`${about}, made by scripts/make-sounds.ts`,
-			"Team Quest contributors",
-			"MIT",
-			"https://github.com/lucasmelz/team-quest",
-		]
-			.map((field) => `"${field}"`)
-			.join(","),
-	);
+const makeCredits = () => {
+	const rows = SOUND_NAMES.flatMap((name) => {
+		const { notes, authors, licenses, urls } = creditOf(name);
+		return filesOf(name).map((file) =>
+			[`${file}.wav`, notes, authors, licenses, urls]
+				.map((field) => `"${field}"`)
+				.join(","),
+		);
+	});
 	return `${["filename,notes,authors,licenses,urls", ...rows].join("\n")}\n`;
 };
 
-/** Every file for `public/assets/sounds/`, by its name. */
-export const makeSoundFiles = (): Map<string, Buffer> => {
-	const sounds = Object.entries(recipes);
-	return new Map([
-		...sounds.map(
+/**
+ * Every file for `public/assets/sounds/` that is not recorded, by its name. The
+ * credits are for all of them.
+ */
+export const makeSoundFiles = (): Map<string, Buffer> =>
+	new Map([
+		...Object.entries(recipes).map(
 			([name, recipe]) => [`${name}.wav`, makeSound(name, recipe)] as const,
 		),
-		["CREDITS.csv", Buffer.from(creditsOf(sounds))] as const,
+		["CREDITS.csv", Buffer.from(makeCredits())] as const,
 	]);
-};
