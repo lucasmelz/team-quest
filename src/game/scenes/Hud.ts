@@ -17,10 +17,10 @@ import { COLORS, GAP, HUD_FONT, MARGIN, TEAM_SHADES } from "./hudStyle";
 /** In the bottom left corner. The minimap is in the bottom right one. */
 const HEALTH_BAR = { width: 225, height: 27, edge: 4 };
 /** At the top, in the middle: the score of Blue, the time, the score of Red. */
-const SCORE = { y: 3, height: 45, points: 60, time: 105 };
+const SCORE = { y: 3, height: 34, points: 44, time: 80, textSize: 27 };
 /** Under the score. */
 const COVERED = {
-	y: 68,
+	y: 56,
 	text: "A bot is playing for you. Move or attack to take over.",
 };
 
@@ -138,7 +138,7 @@ export class Hud extends Phaser.Scene {
 	}
 
 	private addScore(middle: number) {
-		const { y, height, points, time } = SCORE;
+		const { y, height, points, time, textSize } = SCORE;
 		const width = time + points * 2;
 		const left = middle - width / 2;
 		new PixelBox(this, { x: left, y, width, height });
@@ -146,7 +146,7 @@ export class Hud extends Phaser.Scene {
 			this.add
 				.rectangle(x, y, points, height, TEAM_SHADES[team].dark)
 				.setOrigin(0);
-			return this.addText(x + points / 2, y + height / 2, 36).setColor(
+			return this.addText(x + points / 2, y + height / 2, textSize).setColor(
 				COLORS.white,
 			);
 		};
@@ -154,7 +154,7 @@ export class Hud extends Phaser.Scene {
 			blue: addPoints("blue", left),
 			red: addPoints("red", left + points + time),
 		};
-		this.timeText = this.addText(middle, y + height / 2, 36);
+		this.timeText = this.addText(middle, y + height / 2, textSize);
 	}
 
 	private findHero() {
