@@ -1,11 +1,15 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SOUND_NAMES } from "../src/game/sound/sounds.ts";
+import { SOUND_FILES, SOUND_NAMES, filesOf } from "../src/game/sound/sounds.ts";
+import { isRecorded, recordedSounds } from "./recordedSounds.ts";
 import { SAMPLE_RATE, makeSoundFiles } from "./soundSynthesis.ts";
 
 const folder = join(import.meta.dirname, "..", "public", "assets", "sounds");
-const committed = readdirSync(folder).sort();
+const committed = readdirSync(folder)
+	// Finder leaves these around. Git ignores them.
+	.filter((name) => name !== ".DS_Store")
+	.sort();
 const made = makeSoundFiles();
 
 /** The samples of a WAV file as the script writes it, from -1 to 1. */
@@ -17,21 +21,25 @@ const samplesOf = (file: Buffer) =>
 
 it("the files are the ones that the game plays", () => {
 	expect(committed).toEqual(
-		["CREDITS.csv", ...SOUND_NAMES.map((name) => `${name}.wav`)].sort(),
+		["CREDITS.csv", ...SOUND_FILES.map((file) => `${file}.wav`)].sort(),
 	);
 });
 
 it("the files are small", () => {
 	const sizes = committed.map((name) => readFileSync(join(folder, name)).length);
 	expect(Math.max(...sizes)).toBeLessThan(60_000);
-	expect(sizes.reduce((sum, size) => sum + size, 0)).toBeLessThan(500_000);
+	expect(sizes.reduce((sum, size) => sum + size, 0)).toBeLessThan(600_000);
 });
 
-describe.each(SOUND_NAMES)("%s", (name) => {
-	const file = readFileSync(join(folder, `${name}.wav`));
+const files = SOUND_NAMES.flatMap((name) =>
+	filesOf(name).map((fileName) => ({ name, fileName })),
+);
+
+describe.each(files)("$fileName", ({ name, fileName }) => {
+	const file = readFileSync(join(folder, `${fileName}.wav`));
 	const samples = samplesOf(file);
 
-	it("is what `npm run sounds` makes", () => {
+	it.skipIf(isRecorded(name))("is what `npm run sounds` makes", () => {
 		const other = made.get(`${name}.wav`);
 		expect(other?.subarray(0, 44).equals(file.subarray(0, 44))).toBe(true);
 		// Another kind of processor may round the last bit differently.
@@ -67,15 +75,22 @@ describe.each(SOUND_NAMES)("%s", (name) => {
 });
 
 it("every sound has its credits, and nothing else does", () => {
-	const [header, ...rows] = readFileSync(join(folder, "CREDITS.csv"), "utf8")
-		.trimEnd()
-		.split("\n");
+	const csv = readFileSync(join(folder, "CREDITS.csv"), "utf8");
+	expect(csv).toBe(made.get("CREDITS.csv")?.toString());
+	const [header, ...rows] = csv.trimEnd().split("\n");
 	expect(header).toBe("filename,notes,authors,licenses,urls");
 	const fields = rows.map((row) => row.slice(1, -1).split('","'));
-	expect(fields.map(([name]) => name).sort()).toEqual(
+	expect(fields.map(([file]) => file).sort()).toEqual(
 		committed.filter((name) => name !== "CREDITS.csv"),
 	);
-	for (const [, notes, ...rest] of fields) {
+	for (const { name, fileName } of files) {
+		const [, notes, ...rest] =
+			fields.find(([file]) => file === `${fileName}.wav`) ?? [];
+		if (isRecorded(name)) {
+			const { authors, licenses, urls } = recordedSounds[name];
+			expect(rest).toEqual([authors, licenses, urls]);
+			continue;
+		}
 		expect(notes).toMatch(/made by scripts\/make-sounds\.ts$/);
 		expect(rest).toEqual([
 			"Team Quest contributors",
