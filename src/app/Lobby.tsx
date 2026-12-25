@@ -1,6 +1,11 @@
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
-import type { Player, RoomSession, Settings } from "../online/session/room";
+import type {
+	Player,
+	RoomSession,
+	ServerStatus,
+	Settings,
+} from "../online/session/room";
 import { canMoveTo, fits, lineUp, peopleIn, swapFor } from "../online/session/seating";
 import { SEATS, TEAMS, TEAM_SIZES, type TeamSize } from "../sim/seats";
 import type { Team } from "../sim/state";
@@ -22,6 +27,8 @@ type LobbyProps = {
 	/** The player's own id. */
 	playerId: number;
 	settings: Settings;
+	/** The link only works while it is reached. */
+	server: ServerStatus;
 	/** Opens this Room for whoever has it. */
 	link: string;
 	onSit: (seat: number) => void;
@@ -59,7 +66,34 @@ const Invite = ({ link }: { link: string }) => {
 	);
 };
 
-type TeamCardsProps = Omit<LobbyProps, "link" | "onRename"> & { team: Team };
+/** Instead of the link, while nobody could come in with it. */
+const NoInvite = ({
+	server,
+	isAlone,
+	isHost,
+}: {
+	server: Exclude<ServerStatus, "reached">;
+	isAlone: boolean;
+	isHost: boolean;
+}) => (
+	<p role="status">
+		{server === "connecting" ? (
+			"Getting the link for your friends…"
+		) : (
+			<>
+				The server that connects players isn't answering, so nobody new can join
+				for now.{" "}
+				{isHost &&
+					`You can still ${isAlone ? "play with bots" : "start with everyone who is here"}. `}
+				The link will be here once the server answers.
+			</>
+		)}
+	</p>
+);
+
+type TeamCardsProps = Omit<LobbyProps, "server" | "link" | "onRename"> & {
+	team: Team;
+};
 
 /** The three Heroes of a team. A click on a free one takes it. */
 const TeamCards = ({
@@ -186,14 +220,22 @@ const Choice = <Option extends string | number>({
 );
 
 /** Who plays what in the next match, before it starts and between matches. */
-export const Lobby = ({ link, onRename, ...room }: LobbyProps) => {
+export const Lobby = ({ server, link, onRename, ...room }: LobbyProps) => {
 	const { players, playerId, settings, host } = room;
 	const { teamSize, difficulty } = settings;
 	const player = players.find(({ id }) => id === playerId);
 	const problem = sizeProblem(players);
 	return (
 		<main className="screen lobby">
-			<Invite link={link} />
+			{server === "reached" ? (
+				<Invite link={link} />
+			) : (
+				<NoInvite
+					server={server}
+					isAlone={players.length === 1}
+					isHost={host !== null}
+				/>
+			)}
 			{player && <NameField player={player} onRename={onRename} />}
 			<h1>Choose your Hero</h1>
 			<div className="teams">

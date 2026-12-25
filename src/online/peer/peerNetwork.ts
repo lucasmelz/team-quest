@@ -3,6 +3,7 @@ import { browserClock as clock } from "../browserClock";
 import {
 	CLOSE_AFTER,
 	LOST_AFTER,
+	RELAY_GIVE_UP_AFTER,
 	channels,
 	roomTimeouts,
 	signallingServer,
@@ -17,9 +18,21 @@ import type {
 	HostTransport,
 	SignallingHandlers,
 } from "../session/transport";
+import { createIceServers } from "./iceServers";
 
 // A Room's network over PeerJS. Only a Room loads this, so that nothing else
 // has to wait for PeerJS.
+
+/**
+ * Metered's TURN relay, for two browsers that can't reach each other directly.
+ * Both values are set when the site is built, see the README. Everyone can read
+ * them there. The key only opens one relay credential, and is never the secret
+ * key of the account. Without them, a Room has only the STUN servers.
+ */
+const meteredRelay = {
+	domain: import.meta.env.VITE_METERED_DOMAIN as string | undefined,
+	apiKey: import.meta.env.VITE_METERED_API_KEY as string | undefined,
+};
 
 type Channel = keyof typeof channels;
 /** The two PeerJS connections that make up one of ours. */
@@ -113,11 +126,31 @@ const wire = (pair: Pair, handlers: ConnectionHandlers): Wired => {
 	};
 };
 
+/** The settings of every connection. It takes a moment to get them. */
+type GetConnectionSettings = () => Promise<RTCConfiguration>;
+
+const createConnectionSettings = (
+	/** Lets nothing go directly, to try out the relay. */
+	onlyRelay = false,
+): GetConnectionSettings => {
+	const getIceServers = createIceServers({
+		stun: stunServers,
+		relay: meteredRelay,
+		giveUpAfter: RELAY_GIVE_UP_AFTER,
+		clock,
+	});
+	return async () => ({
+		iceServers: await getIceServers(),
+		iceTransportPolicy: onlyRelay ? "relay" : "all",
+	});
+};
+
 /**
  * This browser's place on the PeerJS server. If it loses the server, the same
  * peer goes back to it, so that its connections stay open.
  */
 const createPeer = (
+	getSettings: GetConnectionSettings,
 	/** Adds what one side listens to. */
 	listen: (peer: Peer) => void,
 	own?: { id: string; token: string },
@@ -125,7 +158,28 @@ const createPeer = (
 	let peer: Peer | null = null;
 	/** Whether the server ever knew this peer. Only then can it go back. */
 	let isKnown = false;
+	/** Null before it is opened, and once it is closed. */
 	let handlers: SignallingHandlers | null = null;
+
+	const connect = (config: RTCConfiguration) => {
+		if (!handlers) return;
+		peer?.destroy();
+		const options = { ...signallingServer, debug: 0, config };
+		const opened = own
+			? new Peer(own.id, { ...options, token: own.token })
+			: new Peer(options);
+		peer = opened;
+		isKnown = false;
+		opened.on("open", () => {
+			isKnown = true;
+			handlers?.open();
+		});
+		// This also follows every error that costs the peer its server.
+		opened.on("disconnected", () => {
+			if (peer === opened) handlers?.lost();
+		});
+		listen(opened);
+	};
 
 	// Without a network, it can take the browser long to notice that the server
 	// is gone.
@@ -141,30 +195,8 @@ const createPeer = (
 		},
 		open: (next: SignallingHandlers) => {
 			handlers = next;
-			if (peer && isKnown && !peer.destroyed) {
-				peer.reconnect();
-				return;
-			}
-			peer?.destroy();
-			const options = {
-				...signallingServer,
-				debug: 0,
-				config: { iceServers: stunServers },
-			};
-			const opened = own
-				? new Peer(own.id, { ...options, token: own.token })
-				: new Peer(options);
-			peer = opened;
-			isKnown = false;
-			opened.on("open", () => {
-				isKnown = true;
-				handlers?.open();
-			});
-			// This also follows every error that costs the peer its server.
-			opened.on("disconnected", () => {
-				if (peer === opened) handlers?.lost();
-			});
-			listen(opened);
+			if (peer && isKnown && !peer.destroyed) peer.reconnect();
+			else void getSettings().then(connect);
 		},
 		close: () => {
 			handlers = null;
@@ -233,7 +265,11 @@ export const createHostTransport = (own: {
 		mine = wired.add(wire({ events, state }, handlers));
 	};
 
-	const peer = createPeer((opened) => opened.on("connection", take), own);
+	const peer = createPeer(
+		createConnectionSettings(),
+		(opened) => opened.on("connection", take),
+		own,
+	);
 	return {
 		open: (handlers) => {
 			({ accept } = handlers);
@@ -247,10 +283,13 @@ export const createHostTransport = (own: {
 	};
 };
 
-export const createGuestTransport = (roomId: string): GuestTransport => {
+export const createGuestTransport = (
+	roomId: string,
+	onlyRelay = false,
+): GuestTransport => {
 	const wired = createWiredSet();
 	let latest: Wired | null = null;
-	const peer = createPeer((opened) =>
+	const peer = createPeer(createConnectionSettings(onlyRelay), (opened) =>
 		// PeerJS says this about the peer, and not about the connection.
 		opened.on("error", ({ type }) => {
 			if (type === "peer-unavailable") latest?.fail("host-missing");

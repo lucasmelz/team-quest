@@ -37,8 +37,13 @@ jobs:
       - name: Test
         run: npm test
 
+      # The relay for Rooms, see the README. Everyone can read both values in the
+      # site, so they are variables and not secrets. The build also works without.
       - name: Build
         run: npm run build
+        env:
+          VITE_METERED_DOMAIN: ${{ vars.METERED_DOMAIN }}
+          VITE_METERED_API_KEY: ${{ vars.METERED_API_KEY }}
 
       - name: Check the build works from a sub-path
         run: npm run check:dist

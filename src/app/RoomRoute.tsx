@@ -34,8 +34,8 @@ export type OpenOnlineGame = (
 ) => () => void;
 export type LoadOnlineGame = () => Promise<OpenOnlineGame>;
 
-const CONNECTING: RoomState = { phase: "connecting" };
-const FAILED: RoomState = { phase: "closed", problem: "could-not-connect" };
+const CONNECTING: RoomState = { phase: "connecting", waitingFor: null };
+const FAILED: RoomState = { phase: "closed", problem: "not-loaded" };
 
 /** Enters the Room for as long as the page shows it. */
 const useRoom = (id: string, openRoom: OpenRoom) => {
@@ -223,6 +223,13 @@ type RoomScreenProps = {
 	loadGame: LoadOnlineGame;
 };
 
+/** Why it takes so long. */
+const stillTrying = {
+	server:
+		"Still trying. The server that connects players isn't answering yet.",
+	host: "Still trying to reach the Host.",
+};
+
 /** What the Room shows now. */
 const RoomScreen = ({ id, session, state, loadGame }: RoomScreenProps) => {
 	const link = new URL(useHref(`/room/${id}`), window.location.href).href;
@@ -236,6 +243,10 @@ const RoomScreen = ({ id, session, state, loadGame }: RoomScreenProps) => {
 			return (
 				<main className="screen">
 					<h1>Connecting…</h1>
+					{/* Always there, so that screen readers notice the text. */}
+					<p role="status">
+						{state.waitingFor && stillTrying[state.waitingFor]}
+					</p>
 					<Link to="/" className="button">
 						Leave
 					</Link>

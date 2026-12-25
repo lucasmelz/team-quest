@@ -68,12 +68,14 @@ Tests run in two Vitest projects. `*.test.ts` files belong to `sim` and run in N
 
 ## Playing online
 
-There is no server of ours. The browser of the Host, who opened the Room, runs the match in `src/sim/`, and the Guests connect straight to it with [PeerJS](https://peerjs.com/). PeerJS's public server only introduces them to each other.
+There is no server of ours. The browser of the Host, who opened the Room, runs the match in `src/sim/`, and the Guests connect straight to it with [PeerJS](https://peerjs.com/). PeerJS's public server only introduces them to each other. If two browsers can't reach each other directly, a [relay](#the-relay) passes everything on.
 
 - **Two channels for each Guest.** One carries JSON in order: who is in the Room and in which Seat, the Host's settings, starts, purchases, and what happened in each step, for sounds and effects. The other carries binary messages in any order: 30 inputs a second from the Guest, and 20 states a second from the Host. Each message from a Guest also repeats their last few inputs, so one that is late holds nothing up.
 - **The Host decides** who sits where. A Guest only asks for a Seat, so two people who click the same one never both get it. The rules are in `session/seating.ts`. The same goes for gear: a Guest asks, and the Host checks the gold and the place.
 - **Bots** run in the Host's browser, and play every Hero without a player. They also play for someone who sends no input for 3 seconds, such as from a hidden tab, or presses nothing for 30.
 - **Guests are known** by a random token that each browser keeps, and only the Host gets to see it. With it, a Guest who returns gets their Hero back, and one whom the Host removed can't come in again.
+- **Without PeerJS's server**, the Host's lobby opens all the same, and they can play with bots. It has no link then, until the server answers. Only a Host who refreshes a Room with Guests has to wait for it. Open connections don't need it.
+- **Someone who can't get in** is told why. A Room that nobody hosts is given up after 15 seconds, a Host who can't be reached after 20, and PeerJS's server after 60. The texts are in `src/app/RoomClosed.tsx`.
 - **A Host who is gone** gets the Room back. Their tab saves all of it once a second and when the page goes away (`session/savedRoom.ts`, kept in `sessionStorage`), along with the token that proves to PeerJS that the Room's id is theirs. Guests keep their game open meanwhile, and dial again every few seconds. The match then waits up to 5 seconds for everyone. A Room that has ended is marked as such, so its tab can't open it again.
 - **Both sides ping** once a second. After 3 seconds without anything from the Host, a Guest counts them as gone. The Host only thinks that their own connection is lost, and pauses the match, if every Guest and PeerJS's server are gone at once.
 - **During a match**, the Host decides who plays which Hero in `session/hostSession.ts`. A newcomer gets a list of the Heroes that are free, and asks for one like for a Seat in the lobby.
@@ -83,11 +85,31 @@ There is no server of ours. The browser of the Host, who opened the Room, runs t
 - **A Web Worker** keeps the match going at full speed while the Host's tab is hidden. In a hidden tab of Safari it runs in short bursts, which Guests may notice.
 - **Versions.** Raise `PROTOCOL_VERSION` in `session/protocol.ts` whenever a message, the state or the rules change. Someone with another version is asked to refresh.
 
-All rates, timeouts and servers are in `config.ts`. The sessions in `session/` only know a small transport interface and a clock, so tests run whole Rooms on an in-memory network. The start menu loads neither PeerJS nor Phaser.
+All rates, timeouts and our own servers are in `config.ts`. The sessions in `session/` only know a small transport interface and a clock, so tests run whole Rooms on an in-memory network. The start menu loads neither PeerJS nor Phaser.
 
 To try it on one computer, open a Room and then its link in other tabs. Only the tab that opened the Room is its Host. Keep each one in a window of its own, because a hidden tab sends no input. Tabs of one browser share their token, so a new one that opens the link during a match can take over the Hero of a hidden one. For a second player, use a private window or another browser.
 
 To feel what a long way to the Host is like, add `?delay=150` to the link as a Guest, on the dev server: `#/room/<id>?delay=150&variation=40&outOfOrder=20`. Every message then takes 150 ms longer in each direction, so the ping grows by 300 ms, and up to 40 ms more at random. Of the states and inputs, 20% take so long that newer ones overtake them. Each setting also works alone. Reload the page after changing them.
+
+### The relay
+
+Most browsers can connect directly, with the help of free STUN servers. Some networks don't allow that. Then the connection goes through the free TURN relay of [Metered](https://www.metered.ca/), if it is set up. Without it, or when Metered doesn't answer within 5 seconds, a Room has only direct connections, and a Guest on such a network sees "Couldn't connect".
+
+Two values set it up when the site is built:
+
+| Variable of the GitHub repository | In `.env.local`, for the dev server | What it is |
+|---|---|---|
+| `METERED_DOMAIN` | `VITE_METERED_DOMAIN` | The domain of the Metered app, such as `example.metered.live` |
+| `METERED_API_KEY` | `VITE_METERED_API_KEY` | The API key of **one TURN credential** |
+
+**Both are public.** They end up in the site's JavaScript, where anyone can read them. The key only opens that one credential, so the worst that someone can do is use up the free traffic. To stop that, delete the credential in Metered, make a new one, and deploy again.
+
+- Never use the **secret key** of the Metered account here, or any other secret. Every variable that starts with `VITE_` is published with the site.
+- Keep the account on the free plan, without a payment method, so that it can never cost anything.
+- The free plan relays 500 MB a month, and counts what comes in and what goes out. A whole match takes very roughly 25 MB for each Guest who needs the relay, so that is about 20 matches with one such Guest. Every app of the account shares it.
+- Git ignores `.env.local`.
+
+To try it out, add `?relay=only` to a Room's link as a Guest, on the dev server. The connection then goes through the relay or not at all. Without a relay, that shows what someone sees who can't reach the Host.
 
 ## Map
 

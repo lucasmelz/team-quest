@@ -1,4 +1,5 @@
 import { type Clock, type RoomTimeouts, createTimer } from "./clock";
+import type { ServerStatus } from "./room";
 import type { SignallingHandlers } from "./transport";
 
 type SignallingOptions = {
@@ -6,8 +7,8 @@ type SignallingOptions = {
 	timeouts: RoomTimeouts;
 	/** Makes one attempt to reach the server. */
 	open: (handlers: SignallingHandlers) => void;
-	/** The server is reached, for the first time or again. */
-	reached: () => void;
+	/** Told every new status. It is `connecting` at first. */
+	changed: (status: ServerStatus) => void;
 };
 
 /** Reaches the server, and tries again whenever that fails or it is lost. */
@@ -15,37 +16,56 @@ export const createSignalling = ({
 	clock,
 	timeouts,
 	open,
-	reached,
+	changed,
 }: SignallingOptions) => {
-	let state: "down" | "trying" | "up" | "stopped" = "down";
+	let attempt: "none" | "trying" | "done" | "stopped" = "none";
+	let status: ServerStatus = "connecting";
 	const retry = createTimer(clock);
+	const slow = createTimer(clock);
+
+	const change = (next: ServerStatus) => {
+		if (next === status) return;
+		status = next;
+		slow.stop();
+		if (status === "connecting") waitForIt();
+		changed(status);
+	};
+	/** The server may not even say that it can't be reached. */
+	const waitForIt = () =>
+		slow.start(timeouts.stillTryingAfter, () => change("unreachable"));
 
 	const reach = () => {
-		if (state !== "down") return;
-		state = "trying";
+		if (attempt !== "none") return;
+		attempt = "trying";
 		open({
 			open: () => {
-				if (state !== "trying") return;
-				state = "up";
-				reached();
+				if (attempt !== "trying") return;
+				attempt = "done";
+				change("reached");
 			},
 			lost: () => {
-				if (state === "stopped") return;
-				state = "down";
+				if (attempt === "stopped") return;
+				attempt = "none";
 				retry.start(timeouts.signallingRetryEvery, reach);
+				// One that was there is often back at once.
+				change(status === "reached" ? "connecting" : "unreachable");
 			},
 		});
 	};
 
 	return {
-		get up() {
-			return state === "up";
+		get status() {
+			return status;
 		},
-		reach,
+		start: () => {
+			waitForIt();
+			reach();
+		},
 		/** Tries no more, and says nothing more. */
 		stop: () => {
-			state = "stopped";
+			attempt = "stopped";
 			retry.stop();
+			slow.stop();
 		},
 	};
 };
