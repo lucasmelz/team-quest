@@ -304,92 +304,120 @@ a:hover {
 	cursor: pointer;
 }
 
+/* All of it fits into a window of 1280×643 px. */
 .lobby {
-	gap: 1rem;
 	box-sizing: border-box;
-	padding: 0.75rem 0;
+	min-height: 100vh;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 1.25rem;
+}
+
+.lobby p {
+	margin: 0;
+}
+
+.lobby header {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: flex-end;
+	gap: 1rem 2rem;
+	padding: 1.375rem 2rem 0;
 }
 
 .lobby h1 {
-	font-size: 2rem;
+	margin: 0;
+	font-family: var(--title);
+	font-weight: 400;
+	font-size: 4.75rem;
+	line-height: 0.8;
+	text-shadow:
+		0 0.25rem 0 #5a3218,
+		0 0.5rem 0 #0a120d;
 }
 
-.invite {
+.lobby-fields {
 	display: flex;
 	flex-wrap: wrap;
-	justify-content: center;
-	gap: 0.5rem;
-	max-width: 40rem;
-	padding: 0 1rem;
+	align-items: flex-end;
+	gap: 1rem;
 }
 
-.invite label {
-	width: 100%;
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+}
+
+.field label {
+	text-shadow: 0 0.125rem 0 #0a120d;
+}
+
+.field input,
+.invite button {
+	box-sizing: border-box;
+	height: 2.75rem;
+	border: 0;
+	color: var(--on-gold);
+}
+
+.field input {
+	width: 9.375rem;
+	padding: 0 0.75rem;
+	background-color: var(--text);
+	font: inherit;
+	font-size: 1.0625rem;
+}
+
+.field input::placeholder {
+	color: #75624f;
+	opacity: 1;
+}
+
+.invite div {
+	display: flex;
 }
 
 .invite input {
-	flex: 1 1 20rem;
-}
-
-.lobby input,
-.invite button,
-.choice button {
-	padding: 0.5rem 0.75rem;
-	border: 0;
-	border-radius: 0.25rem;
-	font: inherit;
-}
-
-.invite button,
-.choice button {
-	background-color: #e5e7eb;
-	color: #111827;
-	cursor: pointer;
-}
-
-.choice button:disabled {
-	opacity: 0.5;
-	cursor: default;
-}
-
-.choice button[aria-pressed="true"] {
-	background-color: #b45309;
-	color: #fff;
+	flex: 1;
+	width: 18.75rem;
+	min-width: 0;
 }
 
 .invite button {
-	min-width: 7rem;
+	min-width: 7.25rem;
+	padding: 0 0.875rem 0.125rem;
+	background-color: var(--gold);
+	font-family: var(--label);
+	font-size: 1.625rem;
+	cursor: pointer;
 }
 
-.name label {
-	margin-right: 0.5rem;
+.invite button:hover {
+	background-color: var(--bright-gold);
+}
+
+.no-invite {
+	box-sizing: border-box;
+	max-width: 27rem;
+	padding: 0.5rem 0.75rem;
+	background-color: var(--panel);
+	font-size: 0.9375rem;
+	line-height: 1.3;
 }
 
 .teams {
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: center;
-	gap: 1rem;
-	padding: 0 1rem;
-}
-
-.team {
-	padding: 0.5rem 0.75rem 0.75rem;
-	border-top: 4px solid currentColor;
-	border-radius: 0.5rem;
-	background-color: rgba(0, 0, 0, 0.3);
-}
-
-.team h2 {
-	margin: 0 0 0.5rem;
-	font-size: 1.25rem;
+	gap: 1rem 4.5rem;
 }
 
 .team ul {
 	display: flex;
-	flex-wrap: wrap;
-	justify-content: center;
-	gap: 0.5rem;
+	gap: 0.25rem;
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -397,41 +425,45 @@ a:hover {
 
 .team li {
 	position: relative;
+	width: 10.25rem;
 }
 
 .hero-card {
+	--ring: #3b82f6;
+	--ring-inside: rgba(59, 130, 246, 0.4);
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	width: 8.25rem;
-	height: 100%;
-	padding: 0.25rem 0.25rem 0.5rem;
-	border: 3px solid transparent;
-	border-radius: 0.5rem;
-	background-color: rgba(255, 255, 255, 0.08);
-	color: #fff;
+	gap: 0.625rem;
+	width: 100%;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
 	font: inherit;
+}
+
+.hero-card[data-team="red"] {
+	--ring: #ef4444;
+	--ring-inside: rgba(239, 68, 68, 0.35);
+}
+
+.hero-card[data-left-out] {
+	--ring: #8d9c8c;
+	--ring-inside: rgba(0, 0, 0, 0.2);
+}
+
+.hero-card[aria-pressed="true"] {
+	--ring: #ffcf4a;
+	--ring-inside: rgba(255, 207, 74, 0.45);
 }
 
 .hero-card:enabled:not([aria-pressed="true"]) {
 	cursor: pointer;
 }
 
-.hero-corner:hover {
-	background-color: #b45309;
-}
-
-.hero-card:enabled:not([aria-pressed="true"]):is(:hover, :focus-visible) {
-	border-color: #fff;
-	background-color: rgba(255, 255, 255, 0.2);
-}
-
-.hero-card[aria-pressed="true"] {
-	border-color: #fbbf24;
-	background-color: rgba(251, 191, 36, 0.2);
-}
-
-.hero-card[data-closed] {
+/* A Hero of someone who may come back. */
+.hero-card[data-closed]:not([data-left-out]) {
 	opacity: 0.5;
 }
 
@@ -446,25 +478,87 @@ a:hover {
 	position: absolute;
 	top: 50%;
 	left: 50%;
+	width: var(--size);
+	height: var(--size);
+	margin: calc(var(--size) / -2);
 	image-rendering: pixelated;
 }
 
+.hero-stand {
+	position: relative;
+	width: 100%;
+	height: 12.25rem;
+}
+
+/* The ring on the ground. */
+.hero-stand::before {
+	content: "";
+	position: absolute;
+	bottom: 0;
+	left: 50%;
+	box-sizing: border-box;
+	width: 7.5rem;
+	height: 2.875rem;
+	margin-left: -3.75rem;
+	border: 0.25rem solid var(--ring);
+	border-radius: 50%;
+	background-color: var(--ring-inside);
+}
+
+/* A weapon may reach over the edge, to the next Hero. */
+.hero-stand .hero-picture {
+	--box: calc(64 * var(--hero-pixel));
+	position: absolute;
+	bottom: 0.75rem;
+	left: 50%;
+	width: var(--box);
+	height: var(--box);
+	margin-left: calc(var(--box) / -2);
+	overflow: visible;
+	pointer-events: none;
+}
+
+.hero-card[data-left-out] .hero-picture {
+	filter: brightness(0.12);
+}
+
+.hero-card:enabled:not([aria-pressed="true"]):is(:hover, :focus-visible) .hero-picture {
+	transform: translateY(-0.375rem);
+}
+
+.hero-plate {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	width: calc(100% - 0.75rem);
+	padding: 0.375rem 0.375rem 0.625rem;
+	background-color: var(--panel);
+}
+
+.hero-card[aria-pressed="true"] .hero-plate {
+	background-color: var(--gold);
+	color: var(--on-gold);
+}
+
+.hero-class,
+.hero-status {
+	font-family: var(--label);
+	line-height: 1;
+}
+
 .hero-class {
-	font-size: 1.125rem;
-	font-weight: bold;
+	font-size: 1.875rem;
 }
 
 .hero-about {
-	font-size: 0.8125rem;
-	opacity: 0.75;
+	min-height: 2.1875rem;
+	font-size: 0.875rem;
+	line-height: 1.25;
 }
 
 .hero-status {
-	max-width: 100%;
-	/* In line with the others, however long the text above is. */
-	margin-top: auto;
-	padding-top: 0.375rem;
-	font-weight: bold;
+	font-size: 1.5rem;
 }
 
 .hero-status span {
@@ -474,37 +568,64 @@ a:hover {
 	white-space: nowrap;
 }
 
-.hero-card[aria-pressed="true"] .hero-status {
-	color: #fbbf24;
-}
-
 /* A free Hero says what a click does, but only when it is about to happen. */
 .hero-card:not(:is(:hover, :focus-visible)) .hero-status span + span,
 .hero-card:is(:hover, :focus-visible) .hero-status span:not(:only-child):first-child {
 	display: none;
 }
 
-.hero-card[data-left-out] .hero-picture {
-	opacity: 0.4;
-}
-
 .hero-corner {
 	position: absolute;
-	top: 0.375rem;
-	right: 0.375rem;
-	width: 1.75rem;
-	height: 1.75rem;
+	top: 1.875rem;
+	right: 0;
+	display: grid;
+	place-items: center;
+	width: 2.75rem;
+	height: 2.75rem;
 	padding: 0;
 	border: 0;
-	border-radius: 50%;
-	background-color: rgba(0, 0, 0, 0.6);
-	color: #fff;
-	font: inherit;
+	background-color: var(--panel);
+	color: var(--text);
 	cursor: pointer;
 }
 
-.remove:hover {
-	background-color: #b91c1c;
+.hero-corner:hover {
+	background-color: var(--raised-hover);
+}
+
+.lobby footer {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: center;
+	gap: 0.75rem 1.5rem;
+	padding: 0.75rem 2rem 0.875rem;
+	background-color: var(--panel);
+	box-shadow: 0 -0.25rem 0 var(--ink);
+}
+
+.lobby footer .small-button:not([aria-pressed="true"]) {
+	background-color: var(--raised);
+}
+
+.lobby footer .small-button:not([aria-pressed="true"], :disabled):hover {
+	background-color: var(--raised-hover);
+}
+
+.lobby-leave {
+	display: flex;
+	gap: 0.5rem;
+}
+
+.lobby-match {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.5rem;
+	/* In the middle, also without the Start button. */
+	margin: 0 auto;
+	color: var(--quiet);
+	text-align: center;
 }
 
 .settings {
@@ -512,23 +633,53 @@ a:hover {
 	flex-wrap: wrap;
 	justify-content: center;
 	align-items: flex-start;
-	gap: 0.75rem 2.5rem;
+	gap: 0.625rem 2rem;
 }
 
 .choice {
 	display: flex;
 	flex-wrap: wrap;
-	justify-content: center;
 	align-items: center;
-	gap: 0.5rem;
+	gap: 0.25rem;
 }
 
+.choice > span {
+	margin-right: 0.5rem;
+	color: var(--text);
+	font-family: var(--label);
+	font-size: 1.625rem;
+}
+
+.choice .small-button {
+	font-size: 1.625rem;
+}
+
+/* As wide as the buttons above it, which it doesn't push apart. */
 .choice p {
-	width: 100%;
+	width: 0;
+	min-width: 100%;
 }
 
-.button:hover:not(:disabled) {
-	background-color: #92400e;
+.start {
+	margin: 0 0.25rem;
+	padding: 0.5rem 2.75rem 0.75rem;
+	font-size: 2.75rem;
+}
+
+/* Everything still side by side, but closer together. */
+@media (max-width: 1150px) {
+	.teams {
+		column-gap: 1.5rem;
+	}
+
+	.team li {
+		width: 9.5rem;
+	}
+
+	.lobby-match {
+		order: -1;
+		width: 100%;
+	}
 }
 
 /* The game fills the window; Phaser sizes its canvas to this element. */
@@ -696,12 +847,10 @@ a:hover {
 }
 
 /* Lighter than the teams' colours in the match, to be easy to read. */
-.team[data-team="blue"],
 .results [data-team="blue"] {
 	color: #93c5fd;
 }
 
-.team[data-team="red"],
 .results [data-team="red"] {
 	color: #fca5a5;
 }

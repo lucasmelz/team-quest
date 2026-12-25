@@ -239,6 +239,32 @@ describe("the lobby", () => {
 		expect(seatsOf("Red")[0]).toBe("You");
 	});
 
+	it("shows a Hero that is left out as a silhouette, which can be taken", async () => {
+		const { set, sit } = await renderRoom(true);
+		await set(lobby(0, [HOST], { teamSize: 2 }));
+		const silhouettes = () =>
+			[...document.querySelectorAll("[data-left-out]")].map((card) =>
+				card.getAttribute("aria-label"),
+			);
+		expect(silhouettes()).toEqual([
+			"Play as Blue Mage: Left out",
+			"Play as Red Mage: Left out",
+		]);
+		const mage = button("Play as Blue Mage: Left out");
+		expect(mage).toHaveTextContent(/Left out\s*Play as Mage$/);
+		fireEvent.click(mage);
+		expect(sit).toHaveBeenCalledExactlyOnceWith(2);
+
+		// In a full team it looks the same, but does nothing.
+		await set(lobby(0, BOTH, { teamSize: 1 }));
+		expect(silhouettes()).toContain("Red Mage: Team full");
+		const full = button("Red Mage: Team full");
+		expect(full).toBeDisabled();
+		expect(full).not.toHaveTextContent(/Play as/);
+		fireEvent.click(full);
+		expect(sit).toHaveBeenCalledOnce();
+	});
+
 	it("offers no Hero of a team that is full", async () => {
 		const { set } = await renderRoom(false);
 		await set(lobby(1, BOTH, { teamSize: 1 }));

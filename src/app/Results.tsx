@@ -88,7 +88,6 @@ export const Results = ({
 									team={team}
 									heroClass={heroClass}
 									gear={gear}
-									scale={1}
 								/>
 								{teamNames[team]} {classNames[heroClass]}
 								{id === playerId && " (you)"}
