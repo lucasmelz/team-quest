@@ -2,6 +2,8 @@ import * as Phaser from "phaser";
 import type { HeroState, MatchState } from "../../sim/state";
 import { COLLISION_LAYER, type TiledMap } from "../../sim/tiledMap";
 import { teamColors } from "../match/teamColors";
+import { PixelBox } from "./PixelBox";
+import { COLORS, MARGIN } from "./hudStyle";
 
 export type MinimapData = {
 	map: TiledMap;
@@ -12,7 +14,8 @@ export type MinimapData = {
 
 /** Screen pixels for each tile of the map. */
 const SCALE = 2;
-const MARGIN = 8;
+/** Around the map, in the lighter colour and then in the darker one. */
+const FRAME = 3;
 /** A Core is the larger square. */
 const BUILDING_SIZE = { tower: 7, core: 11 };
 const TERRAIN = "minimap-terrain";
@@ -45,10 +48,12 @@ export class Minimap extends Phaser.Scene {
 		const [width, height] = [map.width * SCALE, map.height * SCALE];
 		const x = this.scale.width - width - MARGIN;
 		const y = this.scale.height - height - MARGIN;
-		this.add
-			.rectangle(x, y, width, height)
-			.setOrigin(0)
-			.setStrokeStyle(4, 0x000000, 0.7);
+		new PixelBox(this, {
+			x: x - FRAME,
+			y: y - FRAME,
+			width: width + FRAME * 2,
+			height: height + FRAME * 2,
+		}).setColors(COLORS.ink, COLORS.edge);
 		this.add.image(x, y, TERRAIN).setOrigin(0).setScale(SCALE);
 		this.dots = this.add.graphics({ x, y });
 	}

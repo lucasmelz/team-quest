@@ -6,10 +6,8 @@ import { allIcons } from "../icons";
 import { minionSheets } from "../minions/minionSheets";
 import { SOUND_FILES, soundKey } from "../sound/sounds";
 import { MATCH_SCENE } from "./MatchScene";
+import { HUD_FONT } from "./hudStyle";
 import { IMAGE_FILES, MAP_FILE } from "./matchFiles";
-
-/** What the HUD writes with. */
-export const HUD_FONT = '"Jersey 20"';
 
 /** Loads the art and the sounds. The page shows how far along it is. */
 export class Preloader extends Phaser.Scene {

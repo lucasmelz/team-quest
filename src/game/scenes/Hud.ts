@@ -7,20 +7,20 @@ import { teamScore } from "../../sim/result";
 import type { HeroState, MatchState, Team } from "../../sim/state";
 import type { Rect } from "../../sim/tileGrid";
 import { GEAR_KEYS } from "../input/gearKeys";
-import { HealthBar } from "../match/HealthBar";
 import { formatMatchTime } from "../match/matchTime";
 import { teamColors } from "../match/teamColors";
 import { ABILITY_BOX, AbilityBox } from "./AbilityBox";
 import { GearPanel } from "./GearPanel";
+import { PixelBox } from "./PixelBox";
+import { COLORS, GAP, HUD_FONT, MARGIN, TEAM_SHADES } from "./hudStyle";
 
 /** In the bottom left corner. The minimap is in the bottom right one. */
-const HEALTH_BAR = { width: 220, height: 20 };
-const MARGIN = 9;
+const HEALTH_BAR = { width: 225, height: 27, edge: 4 };
 /** At the top, in the middle: the score of Blue, the time, the score of Red. */
-const SCORE = { width: 176, height: 34, pointsFromMiddle: 62 };
+const SCORE = { y: 3, height: 45, points: 60, time: 105 };
 /** Under the score. */
 const COVERED = {
-	y: 62,
+	y: 68,
 	text: "A bot is playing for you. Move or attack to take over.",
 };
 
@@ -37,7 +37,11 @@ export type HudData = {
 /** Over the match: the timer, the score, and the player's own state. */
 export class Hud extends Phaser.Scene {
 	private hudData!: HudData;
-	private healthBar!: HealthBar;
+	/** What is left: the light on top, the colour of the team, the shade below. */
+	private health!: Record<
+		"light" | "middle" | "dark",
+		Phaser.GameObjects.Rectangle
+	>;
 	private healthText!: Phaser.GameObjects.Text;
 	/** Why the player can't do anything, if so. */
 	private helplessText!: Phaser.GameObjects.Text;
@@ -57,21 +61,18 @@ export class Hud extends Phaser.Scene {
 
 	create() {
 		const { width, height } = this.scale;
-		const x = MARGIN + HEALTH_BAR.width / 2;
-		const y = height - MARGIN - HEALTH_BAR.height / 2;
-		this.healthBar = new HealthBar(this, HEALTH_BAR);
-		this.healthBar.container.setPosition(x, y);
-		this.healthText = this.addText(x, y, 16);
-		this.helplessText = this.addText(width / 2, height / 3, 32);
-		this.coveredText = this.addText(width / 2, COVERED.y, 20).setText(
+		const top = height - MARGIN - HEALTH_BAR.height;
+		this.addHealthBar(MARGIN, top);
+		this.helplessText = this.addText(width / 2, height / 3, 40, 6);
+		this.coveredText = this.addText(width / 2, COVERED.y, 21, 4).setText(
 			COVERED.text,
 		);
 
 		// Side by side, above the health bar.
 		this.abilities = ABILITY_KEYS.map((key, index) => {
 			const place = {
-				x: MARGIN + ABILITY_BOX.width / 2 + index * (ABILITY_BOX.width + MARGIN),
-				y: y - HEALTH_BAR.height / 2 - MARGIN - ABILITY_BOX.height / 2,
+				x: MARGIN + index * (ABILITY_BOX.width + GAP),
+				y: top - GAP - ABILITY_BOX.height,
 			};
 			return new AbilityBox(this, key, place, (...at) => this.addText(...at));
 		});
@@ -90,21 +91,7 @@ export class Hud extends Phaser.Scene {
 			});
 		}
 
-		const middle = { x: width / 2, y: SCORE.height / 2 };
-		this.add.rectangle(
-			middle.x,
-			middle.y,
-			SCORE.width,
-			SCORE.height,
-			0x000000,
-			0.6,
-		);
-		this.timeText = this.addText(middle.x, middle.y, 20);
-		const addScore = (team: Team, side: -1 | 1) =>
-			this.addText(middle.x + SCORE.pointsFromMiddle * side, middle.y, 22)
-				// Lighter than the team's colour, to be easy to read.
-				.setTint(0xffffff, 0xffffff, teamColors[team], teamColors[team]);
-		this.scoreTexts = { blue: addScore("blue", -1), red: addScore("red", 1) };
+		this.addScore(width / 2);
 	}
 
 	override update() {
@@ -119,13 +106,55 @@ export class Hud extends Phaser.Scene {
 		if (!hero) return;
 
 		const full = maxHealth(hero);
-		this.healthBar.draw(hero.team, hero.health / full);
+		this.drawHealth(hero.team, hero.health / full);
 		// Rounded up, so that only the dead have none.
 		this.healthText.setText(`${Math.ceil(hero.health)} / ${full}`);
 
 		for (const ability of this.abilities) ability.draw(hero);
 		this.gear.draw(hero, this.hudData.bases[hero.team]);
 		this.helplessText.setText(this.whyHelpless(hero));
+	}
+
+	private addHealthBar(x: number, y: number) {
+		const { width, height, edge } = HEALTH_BAR;
+		new PixelBox(this, { x, y, width, height });
+		const add = (fromTop: number, high: number) =>
+			this.add.rectangle(x, y + fromTop, width, high).setOrigin(0);
+		this.health = {
+			light: add(0, edge),
+			middle: add(edge, height - edge * 2),
+			dark: add(height - edge, edge),
+		};
+		this.healthText = this.addText(x + width / 2, y + height / 2, 21, 4);
+	}
+
+	/** `share` is how much health is left, from 0 to 1. */
+	private drawHealth(team: Team, share: number) {
+		const { light, middle, dark } = this.health;
+		light.setFillStyle(TEAM_SHADES[team].light);
+		middle.setFillStyle(teamColors[team]);
+		dark.setFillStyle(TEAM_SHADES[team].dark);
+		for (const part of [light, middle, dark]) part.setScale(share, 1);
+	}
+
+	private addScore(middle: number) {
+		const { y, height, points, time } = SCORE;
+		const width = time + points * 2;
+		const left = middle - width / 2;
+		new PixelBox(this, { x: left, y, width, height });
+		const addPoints = (team: Team, x: number) => {
+			this.add
+				.rectangle(x, y, points, height, TEAM_SHADES[team].dark)
+				.setOrigin(0);
+			return this.addText(x + points / 2, y + height / 2, 36).setColor(
+				COLORS.white,
+			);
+		};
+		this.scoreTexts = {
+			blue: addPoints("blue", left),
+			red: addPoints("red", left + points + time),
+		};
+		this.timeText = this.addText(middle, y + height / 2, 36);
 	}
 
 	private findHero() {
@@ -142,15 +171,14 @@ export class Hud extends Phaser.Scene {
 		return hasEffect(hero, "stun") ? "Stunned" : "";
 	}
 
-	private addText(x: number, y: number, size: number) {
+	private addText(x: number, y: number, size: number, stroke = 0) {
 		return this.add
 			.text(x, y, "", {
-				fontFamily: "system-ui, sans-serif",
+				fontFamily: `${HUD_FONT}, system-ui, sans-serif`,
 				fontSize: size,
-				fontStyle: "bold",
-				color: "#ffffff",
-				stroke: "#000000",
-				strokeThickness: size / 6,
+				color: COLORS.text,
+				stroke: COLORS.ink,
+				strokeThickness: stroke,
 			})
 			.setOrigin(0.5);
 	}
