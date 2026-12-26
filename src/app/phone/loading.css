@@ -1,0 +1,253 @@
+/*
+ * The loading screen on a phone: how to play at the top, the progress at the
+ * bottom, and the Heroes in what is left between them. They never cover text.
+ */
+.phone-loading {
+	--scenery-pixel: 1px;
+	position: fixed;
+	inset: 0 0 auto;
+	height: 100vh;
+	height: 100dvh;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	/* The frames are 4 px, and stay clear of the edges as well. */
+	padding: 10px calc(var(--edge-right) + 4px) calc(var(--edge-bottom) + 4px)
+		calc(var(--edge-left) + 4px);
+	overflow: hidden auto;
+	background-color: var(--page);
+}
+
+.phone-guide {
+	position: relative;
+	flex: none;
+	padding: 12px 18px 14px;
+	background-color: var(--panel);
+}
+
+.phone-guide h1 {
+	margin: 0;
+	font-family: var(--title);
+	font-weight: 400;
+	font-size: 36px;
+	line-height: 0.85;
+}
+
+.phone-guide ul {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 20px;
+	margin: 8px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* The picture and the name side by side, and the text under both. */
+.phone-guide li {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	align-content: start;
+	align-items: center;
+	gap: 8px 10px;
+}
+
+.phone-guide strong {
+	font-family: var(--label);
+	font-weight: 400;
+	font-size: 26px;
+	line-height: 1;
+}
+
+.phone-guide .control-about {
+	grid-column: 1 / -1;
+	color: var(--text);
+	font-size: 14px;
+	line-height: 1.35;
+	text-wrap: pretty;
+}
+
+.control-picture {
+	--ring: var(--bright-gold);
+	--inside-colour: #5a3d17;
+	position: relative;
+	display: block;
+	width: 60px;
+	height: 60px;
+}
+
+.control-picture.joystick-picture {
+	--ring: var(--text);
+	--inside-colour: #1f140d;
+}
+
+.control-picture > svg:first-child {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+.control-picture .ring {
+	fill: var(--ring);
+}
+
+.control-picture .inside {
+	fill: var(--inside-colour);
+}
+
+.control-picture .knob-edge {
+	fill: var(--ink);
+}
+
+/* Cuts off what is too long for the button, such as the end of a bow. */
+.control-picture > span {
+	position: absolute;
+	inset: 4px;
+	display: grid;
+	place-content: center;
+	overflow: hidden;
+	border-radius: 50%;
+}
+
+/* An ability at the size of its art, and a weapon at twice that, as in a match. */
+.control-picture img {
+	width: 48px;
+	height: 48px;
+	image-rendering: pixelated;
+}
+
+.control-picture img[src*="/gear/"] {
+	width: 64px;
+	height: 64px;
+}
+
+/* Its stone is at the very top. */
+.control-picture img[src*="-staff."] {
+	translate: 0 10px;
+}
+
+/* In the middle of the knob. */
+.control-picture .icon {
+	position: absolute;
+	top: 12.5px;
+	left: 36.5px;
+	width: 11px;
+	height: 11px;
+	color: var(--on-gold);
+}
+
+.phone-walkers {
+	flex: 1;
+	min-height: 0;
+	container-type: size;
+	/* The empty part of their art would make the page scroll. */
+	overflow: clip;
+	position: relative;
+	display: flex;
+	justify-content: center;
+	align-items: flex-end;
+	pointer-events: none;
+}
+
+.phone-walkers .hero-picture {
+	--hero-pixel: 1px;
+	flex: none;
+	width: calc(48 * var(--hero-pixel));
+	height: calc(64 * var(--hero-pixel));
+	overflow: visible;
+}
+
+/* The art leaves a little free above the highest hat. */
+@container (min-height: 112px) {
+	.phone-walkers .hero-picture {
+		--hero-pixel: 2px;
+	}
+}
+
+/* No room for anyone. */
+@container (max-height: 55px) {
+	.phone-walkers .hero-picture {
+		display: none;
+	}
+}
+
+.phone-loading .loading-progress {
+	flex: none;
+	width: auto;
+	display: grid;
+	grid-template-columns: 1fr auto;
+	align-items: center;
+	gap: 10px;
+	font-family: var(--label);
+	font-size: 20px;
+	line-height: 1;
+	text-shadow:
+		0 2px 0 var(--ink),
+		0 -2px 0 var(--ink),
+		2px 0 0 var(--ink),
+		-2px 0 0 var(--ink);
+}
+
+.phone-loading .loading-progress p {
+	display: contents;
+	font-size: inherit;
+	text-shadow: inherit;
+}
+
+.phone-loading .loading-progress [role="progressbar"] {
+	grid-column: 1 / -1;
+	height: 16px;
+	margin: 0;
+}
+
+.phone-loading .loading-progress [role="progressbar"] div {
+	box-shadow:
+		inset 0 4px 0 var(--gold-top),
+		inset 0 -4px 0 var(--gold-bottom);
+}
+
+/* Smaller, where all of it would leave too little for the Heroes. */
+@media (max-width: 739.98px), (max-height: 379.98px) {
+	.phone-loading .phone-guide {
+		padding: 8px 12px 9px;
+	}
+
+	.phone-loading .phone-guide h1 {
+		font-size: 30px;
+	}
+
+	.phone-loading .phone-guide ul {
+		gap: 12px;
+		margin-top: 4px;
+	}
+
+	.phone-loading .phone-guide li {
+		gap: 4px 8px;
+	}
+
+	.phone-loading .phone-guide strong {
+		font-size: 23px;
+	}
+
+	.phone-loading .phone-guide .control-about {
+		font-size: 12px;
+		line-height: 1.3;
+	}
+
+	/* All in one line, which leaves more room for the Heroes. */
+	.phone-loading .loading-progress {
+		grid-template-columns: auto 1fr auto;
+		column-gap: 14px;
+	}
+
+	.phone-loading .loading-progress [role="progressbar"] {
+		grid-row: 1;
+		grid-column: 2;
+	}
+
+	/* As wide as "100%" from the start, or the bar would get shorter on the way. */
+	.phone-loading .loading-progress p span:last-child {
+		grid-column: 3;
+		min-width: 2.2em;
+		text-align: right;
+	}
+}

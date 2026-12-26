@@ -158,13 +158,3 @@
 	color: var(--quiet);
 	font-size: 17px;
 }
-
-/*
- * Until the menu button is there, Leave and Mute go under the minimap, so that
- * they don't cover the health.
- */
-.match-overlay:has(.hud) ~ .match-controls {
-	top: 80px;
-	right: calc(var(--edge-right) + 4px);
-	left: auto;
-}

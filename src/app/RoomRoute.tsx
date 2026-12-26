@@ -29,6 +29,16 @@ import { RoomClosed } from "./RoomClosed";
 import { playerName } from "./names";
 import { MatchOverlay } from "./phone/MatchOverlay";
 import { gameLook, usePhoneLink } from "./phone/usePhoneLink";
+import { MatchMenu, useMatchMenu } from "./phone/MatchMenu";
+import {
+	PhoneLeaveRoom,
+	PhoneMatchPaused,
+	PhoneReconnecting,
+} from "./phone/Message";
+import { PhoneJoinMatch } from "./phone/PhoneJoinMatch";
+import { PhoneLobby } from "./phone/PhoneLobby";
+import { useScreen } from "./phone/useScreen";
+import { useScreenOn } from "./phone/wakeLock";
 import { useLoading } from "./useLoading";
 
 export type OpenRoom = (id: string) => Promise<RoomSession>;
@@ -92,6 +102,10 @@ type OnlineMatchProps = {
 	heroId: number;
 	/** Why the match stands still, or null while it goes on. */
 	pause: Pause | null;
+	/** Whether someone is in the Room who has no Hero yet. */
+	isSomeoneChoosing: boolean;
+	/** Whether the player is asked if they want to leave, above all of this. */
+	isAsked: boolean;
 	loadGame: LoadOnlineGame;
 };
 
@@ -108,6 +122,8 @@ const OnlineMatch = ({
 	bots,
 	heroId,
 	pause,
+	isSomeoneChoosing,
+	isAsked,
 	loadGame,
 }: OnlineMatchProps) => {
 	const parentRef = useRef<HTMLDivElement>(null);
@@ -115,6 +131,8 @@ const OnlineMatch = ({
 	const [ended, setEnded] = useState<EndedMatch | null>(null);
 	const { isLoading, progress, onProgress, onReady } = useLoading();
 	const phone = usePhoneLink();
+	const menu = useMatchMenu();
+	const MatchPausedHere = phone ? PhoneMatchPaused : MatchPaused;
 
 	useEffect(() => {
 		const parent = parentRef.current;
@@ -148,14 +166,18 @@ const OnlineMatch = ({
 
 	const { host } = session;
 	useEffect(() => {
-		if (!host) return;
+		// On a phone, the menu does it.
+		if (!host || phone) return;
 		const onKeyDown = ({ key, repeat }: KeyboardEvent) => {
 			if (key === "Escape" && !repeat) host.setPaused(pause === null);
 		};
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [host, pause]);
+	}, [host, pause, phone]);
 
+	const isAlone = players.length === 1 && !isSomeoneChoosing;
+	const onPause =
+		host && isAlone && !ended && !pause ? () => host.setPaused(true) : undefined;
 	const nameOf = (seat: number) => {
 		const player = players.find((each) => each.seat === seat);
 		// It also plays on for someone who left.
@@ -170,7 +192,9 @@ const OnlineMatch = ({
 			{phone && (
 				<MatchOverlay
 					link={phone}
-					isBlocked={ended !== null || pause !== null}
+					isBlocked={
+						ended !== null || pause !== null || menu.isOpen || isAsked
+					}
 				/>
 			)}
 			{isLoading && !failed && own && (
@@ -205,14 +229,15 @@ const OnlineMatch = ({
 					)}
 				</Results>
 			)}
+			{phone && <MatchMenu {...menu} onPause={onPause} />}
 			{pause && (
-				<MatchPaused
+				<MatchPausedHere
 					why={pause}
 					isHost={host !== null}
 					onGoOn={() => host?.setPaused(false)}
 				/>
 			)}
-			<MatchControls />
+			{!phone && <MatchControls />}
 		</>
 	);
 };
@@ -225,21 +250,31 @@ type RoomRouteProps = {
 /** A Room at `#/room/:id`, from entering it to leaving it. */
 const Room = ({ id, openRoom, loadGame }: RoomRouteProps & { id: string }) => {
 	const { session, state } = useRoom(id, openRoom);
+	const { phone } = useScreen();
+	// The match runs on the Host's phone, which stops with its screen.
+	useScreenOn(
+		phone &&
+			session?.host != null &&
+			(state.phase === "lobby" || state.phase === "match"),
+	);
 	const hasGuests = "players" in state && state.players.length > 1;
 	// Whichever way the player leaves, such as with the browser's back button.
 	const blocker = useBlocker(
 		session?.host != null && (state.phase === "match" || hasGuests),
 	);
+	const isAsked = blocker.state === "blocked";
+	const LeaveRoomHere = phone ? PhoneLeaveRoom : LeaveRoom;
 	return (
 		<>
 			<RoomScreen
 				id={id}
 				session={session}
 				state={state}
+				isAsked={isAsked}
 				loadGame={loadGame}
 			/>
-			{blocker.state === "blocked" && (
-				<LeaveRoom
+			{isAsked && (
+				<LeaveRoomHere
 					hasGuests={hasGuests}
 					onLeave={blocker.proceed}
 					onStay={blocker.reset}
@@ -253,6 +288,8 @@ type RoomScreenProps = {
 	id: string;
 	session: RoomSession | null;
 	state: RoomState;
+	/** Whether the player is asked if they want to leave. */
+	isAsked: boolean;
 	loadGame: LoadOnlineGame;
 };
 
@@ -263,8 +300,19 @@ const stillTrying = {
 	host: "Still trying to reach the Host.",
 };
 
+const HOST_GONE = "The Room ends if they aren't back within 30 seconds.";
+
 /** What the Room shows now. */
-const RoomScreen = ({ id, session, state, loadGame }: RoomScreenProps) => {
+const RoomScreen = ({
+	id,
+	session,
+	state,
+	isAsked,
+	loadGame,
+}: RoomScreenProps) => {
+	const { phone } = useScreen();
+	const LobbyHere = phone ? PhoneLobby : Lobby;
+	const JoinMatchHere = phone ? PhoneJoinMatch : JoinMatch;
 	const link = new URL(useHref(`/room/${id}`), window.location.href).href;
 	const rename = (name: string) => {
 		saveName(name);
@@ -286,12 +334,14 @@ const RoomScreen = ({ id, session, state, loadGame }: RoomScreenProps) => {
 				</main>
 			);
 		case "reconnecting":
-			return (
+			return phone ? (
+				<main>
+					<PhoneReconnecting text={HOST_GONE} />
+				</main>
+			) : (
 				<main className="screen">
 					<h1>Host reconnecting…</h1>
-					<p role="alert">
-						The Room ends if they aren't back within 30 seconds.
-					</p>
+					<p role="alert">{HOST_GONE}</p>
 					<Link to="/" className="button other framed">
 						Leave
 					</Link>
@@ -300,7 +350,7 @@ const RoomScreen = ({ id, session, state, loadGame }: RoomScreenProps) => {
 		case "lobby":
 			return (
 				session && (
-					<Lobby
+					<LobbyHere
 						{...state}
 						link={link}
 						onSit={session.sit}
@@ -312,7 +362,7 @@ const RoomScreen = ({ id, session, state, loadGame }: RoomScreenProps) => {
 		case "choosing":
 			return (
 				session && (
-					<JoinMatch
+					<JoinMatchHere
 						{...state}
 						name={loadName()}
 						onSit={session.sit}
@@ -322,6 +372,7 @@ const RoomScreen = ({ id, session, state, loadGame }: RoomScreenProps) => {
 			);
 		case "match": {
 			const { match, players, bots, playerId, pause } = state;
+			const { isSomeoneChoosing = false } = state;
 			const heroId = players.find((player) => player.id === playerId)?.seat;
 			return (
 				<main>
@@ -333,6 +384,8 @@ const RoomScreen = ({ id, session, state, loadGame }: RoomScreenProps) => {
 							bots={bots}
 							heroId={heroId}
 							pause={pause}
+							isSomeoneChoosing={isSomeoneChoosing}
+							isAsked={isAsked}
 							loadGame={loadGame}
 						/>
 					)}

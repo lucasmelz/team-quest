@@ -314,6 +314,7 @@ export const createHostSession = ({
 						match: match.number,
 						bots: match.seats.bots,
 						pause: match.pause?.why ?? null,
+						...(newcomers.length > 0 && { isSomeoneChoosing: true }),
 					}
 				: {
 						phase: "lobby",
@@ -697,7 +698,11 @@ export const createHostSession = ({
 		const gone = () => {
 			newcomers = newcomers.filter((each) => each.connection !== connection);
 			const member = find();
-			if (!member) return;
+			if (!member) {
+				// Only this page knows of someone who was still choosing.
+				if (!isOver) show();
+				return;
+			}
 			const { player, token } = member;
 			members = members.filter((other) => other !== member);
 			if (match && token !== null) {

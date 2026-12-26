@@ -18,24 +18,31 @@ const matrixOf = ({ grey, light }: typeof GREY) => {
 	return [...row(0), ...row(1), ...row(2), 0, 0, 0, 1, 0];
 };
 
+type Pass = Phaser.Renderer.WebGL.Pipelines.PostFXPipeline;
+
+const createPasses = ({ cameras }: Phaser.Scene): Pass[] => {
+	try {
+		const effect = cameras.main.postFX.addColorMatrix();
+		effect.multiply(matrixOf(GREY));
+		return [cameras.main.getPostPipeline(String(effect.type))].flat();
+	} catch (error) {
+		// The match is worth more than its colours, and the HUD says it too.
+		console.error(error);
+		return [];
+	}
+};
+
 /**
  * Turns the whole picture grey and dark while the player of a phone is dead. The
  * graphics card does it in one more pass over the picture's own 960×540 px. A CSS
  * filter would do it for every pixel of the screen, which has several times more.
  */
 export class GreyPicture {
-	private readonly passes: readonly Phaser.Renderer.WebGL.Pipelines.PostFXPipeline[];
+	private readonly passes: readonly Pass[];
 
 	/** It gets everything ready now, so that nothing stops when the Hero dies. */
 	constructor(scene: Phaser.Scene) {
-		if (scene.renderer.type !== Phaser.WEBGL) {
-			this.passes = [];
-			return;
-		}
-		const camera = scene.cameras.main;
-		const effect = camera.postFX.addColorMatrix();
-		effect.multiply(matrixOf(GREY));
-		this.passes = [camera.getPostPipeline(String(effect.type))].flat();
+		this.passes = scene.renderer.type === Phaser.WEBGL ? createPasses(scene) : [];
 		this.show(false);
 	}
 
