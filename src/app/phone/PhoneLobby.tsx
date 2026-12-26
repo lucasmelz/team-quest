@@ -29,7 +29,7 @@ export const PhoneLobby = ({ server, link, onRename, ...room }: LobbyProps) => {
 						<SettingsButton players={players} settings={settings} host={host} />
 						<button
 							type="button"
-							className="phone-button gold framed phone-start"
+							className="phone-button gold framed phone-start-match"
 							onClick={host.start}
 						>
 							Start

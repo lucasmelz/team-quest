@@ -335,7 +335,7 @@
 
 /* At the right edge, also with nothing before it. */
 .phone-lobby footer > [role="status"],
-.phone-lobby .phone-start {
+.phone-lobby .phone-start-match {
 	margin-left: auto;
 }
 
@@ -344,7 +344,7 @@
 	text-align: right;
 }
 
-.phone-lobby .phone-start {
+.phone-lobby .phone-start-match {
 	padding: 0 36px 4px;
 	font-size: 34px;
 }

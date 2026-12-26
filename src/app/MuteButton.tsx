@@ -4,18 +4,12 @@ import { SoundIcon } from "./icons";
 
 const toggle = () => setMuted(!isMuted());
 
-/** Whether all sounds are off, and what turns them off or on again. */
-export const useMute = () => ({
-	muted: useSyncExternalStore(onMuteChange, isMuted),
-	toggle,
-});
-
 /**
  * Turns all sounds off and on again, for good. During a match, the M key does
  * the same.
  */
 export const MuteButton = ({ inMatch = false }: { inMatch?: boolean }) => {
-	const { muted } = useMute();
+	const muted = useSyncExternalStore(onMuteChange, isMuted);
 
 	useEffect(() => {
 		if (!inMatch) return;

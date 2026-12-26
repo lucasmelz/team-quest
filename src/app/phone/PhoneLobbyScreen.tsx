@@ -3,12 +3,12 @@ import { Link } from "react-router";
 import type { Player } from "../../online/session/room";
 import { TEAMS } from "../../sim/seats";
 import { HeroButton } from "../HeroCard";
-import { useMute } from "../MuteButton";
 import { type HeroOption, ofTeam } from "../heroOptions";
 import { PixelIcon } from "../icons";
 import { classNames, teamNames } from "../names";
 import { sceneryStyle } from "../scenery";
 import { NameButton } from "./NameButton";
+import { PhoneMuteButton } from "./PhoneMuteButton";
 import "./lobby.css";
 import { useScreen } from "./useScreen";
 
@@ -76,7 +76,6 @@ export const PhoneLobbyScreen = ({
 	bar,
 }: PhoneLobbyScreenProps) => {
 	const { small, large } = useScreen();
-	const { muted, toggle } = useMute();
 	return (
 		<main
 			className="phone-lobby scenery"
@@ -90,15 +89,7 @@ export const PhoneLobbyScreen = ({
 					{!small && "Leave"}
 				</Link>
 				<h1>Choose your Hero</h1>
-				<button
-					type="button"
-					className="phone-button framed"
-					aria-label="Mute sounds"
-					aria-pressed={muted}
-					onClick={toggle}
-				>
-					<PixelIcon name={muted ? "mute" : "sound"} />
-				</button>
+				<PhoneMuteButton iconOnly />
 				{player && <NameButton player={player} onRename={onRename} />}
 				{invite}
 			</header>

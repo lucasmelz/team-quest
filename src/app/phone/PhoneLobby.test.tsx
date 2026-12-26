@@ -191,7 +191,7 @@ describe("the lobby on a phone", () => {
 		expect(rename).toHaveBeenCalledExactlyOnceWith("Bo ");
 		expect(loadName()).toBe("Bo ");
 
-		showOn({ ...PHONE, height: 160 });
+		showOn({ ...PHONE, keyboard: 230 });
 		await set(lobby(1, [HOST, { ...GUEST, name: "Bo" }]));
 		expect(screen.getByLabelText("Your name:")).toBe(field);
 		expect(field).toHaveFocus();
