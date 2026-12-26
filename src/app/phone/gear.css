@@ -1,0 +1,120 @@
+/* The gear buttons of a match on a phone, over the joystick zone. In px. */
+
+.gear-buttons {
+	position: absolute;
+	bottom: calc(var(--edge-bottom) + 4px);
+	left: 50%;
+	display: flex;
+	gap: 16px;
+	width: 368px;
+	margin-left: -184px;
+}
+
+/* Closer together, and clear of the first ability. */
+.gear-buttons.small {
+	gap: 12px;
+	width: 306px;
+	margin-left: -167px;
+}
+
+.gear-button {
+	position: relative;
+	box-sizing: border-box;
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	width: 112px;
+	height: 60px;
+	margin: 0;
+	padding: 0 6px 0 4px;
+	border: 0;
+	background-color: var(--panel);
+	color: var(--text);
+	font-family: var(--label);
+	font-weight: 400;
+	font-size: 17px;
+	line-height: 1;
+	text-align: left;
+	white-space: nowrap;
+	pointer-events: auto;
+}
+
+/* The frame belongs to it as well, and lies outside. */
+.gear-button::before {
+	content: "";
+	position: absolute;
+	inset: -6px;
+}
+
+.gear-button.can-buy {
+	--frame: var(--bright-gold);
+	background-color: #5a3d17;
+}
+
+.gear-button.pressed {
+	transform: translateY(3px);
+}
+
+.gear-button.can-buy.pressed {
+	--frame: var(--text);
+	background-color: #9a6a26;
+}
+
+.gear-button img {
+	flex: none;
+	image-rendering: pixelated;
+	pointer-events: none;
+}
+
+.small .gear-button {
+	gap: 4px;
+	width: 94px;
+}
+
+.gear-texts {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.gear-price {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	color: var(--bright-gold);
+}
+
+.match-overlay .gear-price .icon {
+	width: 11px;
+	height: 11px;
+}
+
+.gear-best,
+.gear-short {
+	color: var(--quiet);
+}
+
+.gear-short {
+	font-size: 15px;
+	line-height: 17px;
+}
+
+.small .gear-short {
+	font-size: 13px;
+}
+
+.gear-tiers {
+	display: flex;
+	gap: 3px;
+}
+
+.gear-tiers i {
+	width: 8px;
+	height: 8px;
+	background-color: #7a5a42;
+}
+
+.gear-tiers .has {
+	background-color: var(--bright-gold);
+}
