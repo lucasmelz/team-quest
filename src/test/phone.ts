@@ -13,9 +13,13 @@ type Device = {
 	height: number;
 	/** Whether a finger is what points at things, and not a mouse. */
 	touch: boolean;
+	/** The height that an open keyboard takes from the page, if any. */
+	keyboard?: number;
 };
 
 const { happyDOM } = window as unknown as Emulated;
+// Kept here, in case a test puts something else in its place.
+const deviceScreen = window.screen;
 const usual: Device = {
 	width: window.innerWidth,
 	height: window.innerHeight,
@@ -26,10 +30,11 @@ const usual: Device = {
  * Shows the page on another device for the rest of this test, or turns the one
  * that it is on.
  */
-export const showOn = ({ width, height, touch }: Device) =>
+export const showOn = ({ width, height, touch, keyboard = 0 }: Device) =>
 	act(() => {
+		Object.assign(deviceScreen, { width, height });
 		happyDOM.settings.navigator.maxTouchPoints = touch ? 5 : 0;
-		happyDOM.setViewport({ width, height });
+		happyDOM.setViewport({ width, height: height - keyboard });
 		// The size may be the same, but not the way to point.
 		window.dispatchEvent(new Event("resize"));
 	});
