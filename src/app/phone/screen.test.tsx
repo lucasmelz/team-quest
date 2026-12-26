@@ -23,6 +23,29 @@ describe("the screen", () => {
 		expect(on(820, 1180)).toEqual(NOT_A_PHONE);
 	});
 
+	it("isn't fooled by a keyboard, which makes the page lower", () => {
+		const withKeyboard = (width: number, height: number, keyboard: number) => {
+			showOn({ width, height, touch: true, keyboard });
+			return currentScreen();
+		};
+		// A tablet stays one, or the field would go away while someone types.
+		expect(withKeyboard(1180, 820, 400)).toEqual(NOT_A_PHONE);
+		expect(withKeyboard(820, 1180, 700)).toEqual(NOT_A_PHONE);
+		expect(withKeyboard(844, 390, 200)).toMatchObject({ phone: true });
+		expect(withKeyboard(390, 844, 300)).toMatchObject({
+			phone: true,
+			upright: true,
+		});
+	});
+
+	it("still knows a phone in a browser that hides the device's size", () => {
+		vi.stubGlobal("screen", {});
+		expect(on(844, 390)).toEqual(PHONE);
+		expect(on(390, 844)).toMatchObject({ phone: true, upright: true });
+		expect(on(1180, 820)).toEqual(NOT_A_PHONE);
+		vi.unstubAllGlobals();
+	});
+
 	it("never takes a small window on a computer for one", () => {
 		expect(on(844, 390, false)).toEqual(NOT_A_PHONE);
 		expect(on(390, 844, false)).toEqual(NOT_A_PHONE);
