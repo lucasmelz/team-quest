@@ -30,6 +30,7 @@ import { playerName } from "./names";
 import { PhoneJoinMatch } from "./phone/PhoneJoinMatch";
 import { PhoneLobby } from "./phone/PhoneLobby";
 import { useScreen } from "./phone/useScreen";
+import { useScreenOn } from "./phone/wakeLock";
 import { useLoading } from "./useLoading";
 
 export type OpenRoom = (id: string) => Promise<RoomSession>;
@@ -218,6 +219,13 @@ type RoomRouteProps = {
 /** A Room at `#/room/:id`, from entering it to leaving it. */
 const Room = ({ id, openRoom, loadGame }: RoomRouteProps & { id: string }) => {
 	const { session, state } = useRoom(id, openRoom);
+	const { phone } = useScreen();
+	// The match runs on the Host's phone, which stops with its screen.
+	useScreenOn(
+		phone &&
+			session?.host != null &&
+			(state.phase === "lobby" || state.phase === "match"),
+	);
 	const hasGuests = "players" in state && state.players.length > 1;
 	// Whichever way the player leaves, such as with the browser's back button.
 	const blocker = useBlocker(
