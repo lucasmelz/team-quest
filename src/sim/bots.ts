@@ -3,10 +3,10 @@ import { isProtected, middleOf, withBuildings } from "./buildings";
 import {
 	type Fighter,
 	aimPoint,
-	groundBelow,
 	isBuilding,
 	isEnemy,
 	isInBase,
+	isInSight,
 	radians,
 } from "./combat";
 import {
@@ -31,7 +31,7 @@ import type {
 	Team,
 } from "./state";
 import { STEPS_PER_SECOND } from "./time";
-import { type Point, distanceToWall } from "./tileGrid";
+import type { Point } from "./tileGrid";
 
 export type Difficulty = keyof typeof balance.bot.levels;
 
@@ -219,18 +219,6 @@ export const createBots = ({
 	});
 	const maps = { blue: mapOf("blue"), red: mapOf("red") };
 
-	/** Whether a shot would get to an enemy, or at least to someone before it. */
-	const canHit = (from: Point, fighter: Fighter) => {
-		const place = aimPoint(fighter, from);
-		const distance = distanceTo(from, place);
-		// Buildings are walls too, and the place to aim at is inside them.
-		const inside = isBuilding(fighter) ? balance.building.depth * 1.5 : 0;
-		return (
-			distanceToWall(grid, groundBelow(from), angleTo(from, place), distance) >=
-			distance - inside
-		);
-	};
-
 	/** The enemy Tower, and whether it is safe to be near it. */
 	const watchTower = (me: HeroState, state: MatchState) => {
 		const tower = state.buildings.find(
@@ -376,7 +364,7 @@ export const createBots = ({
 		const target = enemies.find(
 			({ fighter, distance }) =>
 				// A little less, because the enemy may walk away.
-				distance <= range * 0.97 && canHit(me, fighter),
+				distance <= range * 0.97 && isInSight(grid, me, fighter),
 		);
 		if (target) {
 			const { to, from } = CLOSES_IN[me.heroClass];
@@ -487,7 +475,7 @@ export const createBots = ({
 				closest &&
 				closest.distance <
 					rangeOf(me.heroClass) * (me.moving ? BACKS_OFF.to : BACKS_OFF.from) &&
-				canHit(me, closest.hero)
+				isInSight(grid, me, closest.hero)
 			) {
 				move = keepOut(me, backOff(me, closest.hero, ways.home), tower);
 			} else {

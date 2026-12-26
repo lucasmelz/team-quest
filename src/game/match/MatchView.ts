@@ -44,10 +44,12 @@ export class MatchView {
 	private readonly minions = new Map<number, MinionView>();
 	private readonly shots = new Map<number, ShotView>();
 	private readonly buildings = new Map<number, BuildingView>();
-	private readonly groundLayer: Phaser.GameObjects.Layer;
+	/** Under every character. */
+	readonly groundLayer: Phaser.GameObjects.Layer;
 	private readonly characterLayer: Phaser.GameObjects.Layer;
 	private readonly shotLayer: Phaser.GameObjects.Layer;
-	private readonly healthBarLayer: Phaser.GameObjects.Layer;
+	/** Above everything else, so that nobody covers it. */
+	readonly healthBarLayer: Phaser.GameObjects.Layer;
 	/** The step that was drawn last. */
 	private lastStep = 0;
 

@@ -10,6 +10,8 @@ import { LoadingScreen } from "./LoadingScreen";
 import { MatchControls } from "./MatchControls";
 import { PracticePanel } from "./PracticePanel";
 import { Results } from "./Results";
+import { MatchOverlay } from "./phone/MatchOverlay";
+import { gameLook, usePhoneLink } from "./phone/usePhoneLink";
 import { useLoading } from "./useLoading";
 
 /** A running game, drawn inside the element it was opened in. */
@@ -24,10 +26,15 @@ export type LoadGame = () => Promise<OpenGame>;
 const goldFrom = (text: string | null) =>
 	/^\d{1,5}$/.test(text ?? "") ? Number(text) : 0;
 
+const CLASSES: readonly HeroClass[] = ["knight", "archer", "mage"];
+const classFrom = (text: string | null) =>
+	CLASSES.find((heroClass) => heroClass === text);
+
 /**
  * Runs the game at `#/practice` for as long as the player stays there. With
  * `#/practice?time=11:50`, matches start at that time instead of 0:00, and with
  * `#/practice?gold=5000`, the player has that much gold at the start.
+ * `#/practice?class=mage` picks the class, which is the only way on a phone.
  */
 export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 	const parentRef = useRef<HTMLDivElement>(null);
@@ -38,10 +45,12 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 	const [search] = useSearchParams();
 	const startStep = stepOfTime(search.get("time"));
 	const startGold = goldFrom(search.get("gold"));
-	const [heroClass, setHeroClass] = useState<HeroClass>("archer");
+	const [chosenClass, setChosenClass] = useState<HeroClass>();
+	const heroClass = chosenClass ?? classFrom(search.get("class")) ?? "archer";
 	const heroClassRef = useRef(heroClass);
 	const [difficulty, setDifficulty] = useState<Difficulty>("medium");
 	const difficultyRef = useRef(difficulty);
+	const phone = usePhoneLink();
 
 	useEffect(() => {
 		heroClassRef.current = heroClass;
@@ -65,6 +74,7 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 					onReady,
 					startStep,
 					startGold,
+					phone,
 				});
 			})
 			.catch((error: unknown) => {
@@ -78,11 +88,12 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 			gameRef.current = undefined;
 			setEnded(null);
 		};
-	}, [loadGame, startStep, startGold, onProgress, onReady]);
+	}, [loadGame, startStep, startGold, onProgress, onReady, phone]);
 
 	return (
 		<main>
-			<div ref={parentRef} className="game" />
+			<div ref={parentRef} {...gameLook(phone)} />
+			{phone && <MatchOverlay link={phone} isBlocked={ended !== null} />}
 			{failed && (
 				<p role="alert" className="game-message">
 					The game could not load. Check your connection and reload the page.
@@ -99,12 +110,14 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 					</button>
 				</Results>
 			)}
-			<PracticePanel
-				heroClass={heroClass}
-				difficulty={difficulty}
-				onDifficultyChange={setDifficulty}
-				onClassChange={setHeroClass}
-			/>
+			{!phone && (
+				<PracticePanel
+					heroClass={heroClass}
+					difficulty={difficulty}
+					onDifficultyChange={setDifficulty}
+					onClassChange={setChosenClass}
+				/>
+			)}
 			{isLoading && !failed && (
 				<LoadingScreen
 					team={PLAYER_TEAM}

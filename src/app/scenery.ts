@@ -1,10 +1,14 @@
 import type { CSSProperties } from "react";
 
-/** The art behind the screens, under `assets/`. It repeats from side to side. */
+/**
+ * The art behind the screens, under `assets/`. It repeats from side to side. The
+ * last one is beside the match on phones.
+ */
 export const SCENERY_FILES = {
 	start: "ui/start.png",
 	lobby: "ui/lobby.png",
 	road: "ui/road.png",
+	side: "ui/side.png",
 } as const;
 
 /**

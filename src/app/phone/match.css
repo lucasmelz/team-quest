@@ -1,0 +1,239 @@
+/* The match on phones: what is beside the picture, and the controls over it. */
+
+/* The picture has the full height, and the forest fills the rest. */
+.phone-game {
+	background-color: var(--page);
+	background-position: center top;
+	background-size: 256px 484px;
+	image-rendering: pixelated;
+}
+
+.phone-game canvas {
+	box-shadow:
+		0 0 0 4px var(--ink),
+		0 0 0 8px var(--raised-hover),
+		0 0 0 12px var(--ink);
+}
+
+/* Only the controls do something, and nothing scrolls, zooms or gets selected. */
+.phone-game,
+.phone-game canvas,
+.match-overlay,
+.match-overlay *,
+.match-overlay ~ .match-controls,
+.match-overlay ~ .match-controls * {
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+/* Between the controls, touches go through to the picture, which ignores them. */
+.match-overlay {
+	position: fixed;
+	inset: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.joystick-zone {
+	position: absolute;
+	top: 84px;
+	bottom: 0;
+	left: 0;
+	width: 40%;
+	pointer-events: auto;
+}
+
+.joystick {
+	position: absolute;
+	bottom: calc(var(--edge-bottom) + 4px);
+	left: calc(var(--edge-left) + 8px);
+	opacity: 0.55;
+	--stick: var(--quiet);
+	--knob: var(--raised-hover);
+	--knob-icon: var(--quiet);
+}
+
+.joystick.held {
+	bottom: auto;
+	opacity: 1;
+	--stick: var(--text);
+	--knob: var(--text);
+	--knob-icon: var(--on-gold);
+}
+
+.joystick-ground,
+.joystick-edge {
+	position: absolute;
+	inset: 0;
+	background-color: rgba(18, 11, 6, 0.5);
+}
+
+.joystick-edge {
+	background-color: var(--stick);
+}
+
+/* One for each direction, turned around the middle of the joystick. */
+.joystick-dot {
+	position: absolute;
+	top: 8px;
+	left: 56px;
+	width: 8px;
+	height: 8px;
+	background-color: var(--text);
+	transform-origin: 4px 52px;
+}
+
+.joystick-dot:nth-child(even) {
+	opacity: 0.55;
+}
+
+.joystick-knob {
+	position: absolute;
+	top: 32px;
+	left: 32px;
+	box-sizing: border-box;
+	padding: 4px;
+	background-color: var(--ink);
+}
+
+.joystick-knob > span {
+	display: grid;
+	place-items: center;
+	height: 100%;
+	background-color: var(--knob);
+	color: var(--knob-icon);
+}
+
+.match-overlay .icon {
+	width: 22px;
+	height: 22px;
+}
+
+/* A state only sets these colours. */
+.round-button {
+	position: absolute;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	pointer-events: auto;
+	--ring: var(--bright-gold);
+	--inside: rgba(90, 61, 23, 0.92);
+}
+
+.round-button.pressed {
+	--ring: var(--text);
+	--inside: rgba(154, 106, 38, 0.96);
+}
+
+.round-button.pressed .round-face {
+	transform: translateY(3px);
+}
+
+.round-button.away > :is(.round-shadow, .round-face) {
+	visibility: hidden;
+}
+
+.round-shadow,
+.round-face,
+.round-ring {
+	position: absolute;
+	inset: 0;
+}
+
+.round-shadow {
+	background-color: var(--ink);
+	opacity: 0.5;
+	transform: translateY(4px);
+}
+
+.round-inside {
+	position: absolute;
+	inset: 4px;
+	display: grid;
+	place-items: center;
+	overflow: hidden;
+	background-color: var(--inside);
+}
+
+.round-ring {
+	background-color: var(--ring);
+}
+
+.round-icon {
+	image-rendering: pixelated;
+	pointer-events: none;
+}
+
+/* In the middle of its button. */
+.aim-ring {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	/* Over the buttons next to it. */
+	z-index: 1;
+	pointer-events: none;
+	--edge: var(--bright-gold);
+	--middle: var(--ink);
+	--middle-icon: var(--text);
+}
+
+.aim-ring.back {
+	--edge: var(--quiet);
+	--middle: var(--text);
+	--middle-icon: var(--ink);
+}
+
+.aim-ring > * {
+	position: absolute;
+}
+
+.aim-ground,
+.aim-edge,
+.aim-carried-edge {
+	inset: 0;
+}
+
+.aim-ground {
+	background-color: rgba(18, 11, 6, 0.55);
+}
+
+.aim-edge {
+	background-color: var(--edge);
+}
+
+.aim-middle {
+	top: 44px;
+	left: 44px;
+	display: grid;
+	place-items: center;
+	background-color: var(--middle);
+	color: var(--middle-icon);
+}
+
+.aim-thumb {
+	top: 36px;
+	left: 36px;
+}
+
+.aim-carried {
+	position: absolute;
+	inset: 4px;
+	display: grid;
+	place-items: center;
+	background-color: #5a3d17;
+}
+
+.aim-carried-edge {
+	position: absolute;
+	background-color: var(--text);
+}
+
+.attack-button {
+	right: var(--edge-right);
+	bottom: var(--edge-bottom);
+}

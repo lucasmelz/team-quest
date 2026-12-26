@@ -7,7 +7,6 @@ import type {
 	HeroInput,
 	MatchState,
 } from "../../sim/state";
-import { type LaneMap, laneMapFromTiled } from "../../sim/tiledMap";
 import { StepClock } from "../match/StepClock";
 import { blendStates } from "../match/blendStates";
 import { MatchScene } from "./MatchScene";
@@ -16,7 +15,6 @@ import { PLAYER_TEAM, type PracticeOptions } from "./practiceOptions";
 /** A whole match, with the player as one of the Blue Heroes and five bots. */
 export class Practice extends MatchScene {
 	private readonly options: PracticeOptions;
-	private map!: LaneMap;
 	private simulation!: Simulation;
 	private bots!: Bots;
 	/** Where the bots of this match get their luck from. */
@@ -28,7 +26,7 @@ export class Practice extends MatchScene {
 	private current!: MatchState;
 
 	constructor(options: PracticeOptions) {
-		super(options.onReady);
+		super(options);
 		this.options = options;
 	}
 
@@ -40,7 +38,6 @@ export class Practice extends MatchScene {
 
 	override create() {
 		super.create();
-		this.map = laneMapFromTiled(this.tiled);
 		this.simulation = createSimulation(this.map);
 		this.bots = createBots(this.map);
 		this.clock = new StepClock();
@@ -59,7 +56,7 @@ export class Practice extends MatchScene {
 		for (let i = 0; i < steps; i++) this.step();
 
 		this.drawn = blendStates(this.previous, this.current, blend);
-		this.view.draw(this.drawn);
+		this.drawMatch();
 	}
 
 	private startMatch(heroClass: HeroClass, difficulty: Difficulty) {
@@ -97,7 +94,7 @@ export class Practice extends MatchScene {
 		for (const { id } of this.current.heroes) {
 			inputs[id] =
 				id === this.playerId
-					? this.devices.read(player)
+					? this.readControls(player)
 					: this.bots.chooseInput(
 							this.current,
 							id,

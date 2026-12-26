@@ -29,7 +29,7 @@ export class Online extends MatchScene {
 	private hasEnded = false;
 
 	constructor(options: OnlineOptions) {
-		super(options.onReady);
+		super(options);
 		this.options = options;
 		this.playerId = options.playerId;
 	}
@@ -40,7 +40,7 @@ export class Online extends MatchScene {
 			? this.drawn.heroes.find(({ id }) => id === this.playerId)
 			: undefined;
 		for (const age of this.clock.advance(time).ages) {
-			if (player) this.options.control(this.devices.read(player), age);
+			if (player) this.options.control(this.readControls(player), age);
 		}
 
 		const shown = this.options.look();
@@ -53,7 +53,7 @@ export class Online extends MatchScene {
 			this.showOverlays(() => this.options.getBots().includes(this.playerId));
 		}
 		this.present(events, state);
-		this.view.draw(state, this.options.getBots());
+		this.drawMatch(this.options.getBots());
 
 		if (state.result && !this.hasEnded) {
 			this.hasEnded = true;

@@ -1,5 +1,6 @@
 import * as Phaser from "phaser";
 import type {
+	HeroInput,
 	HeroState,
 	MatchEvent,
 	MatchResult,
@@ -7,11 +8,15 @@ import type {
 } from "../../sim/state";
 import {
 	COLLISION_LAYER,
+	type LaneMap,
 	type TiledMap,
 	laneMapFromTiled,
 } from "../../sim/tiledMap";
 import { DeviceInput } from "../input/DeviceInput";
+import type { HeroControls } from "../input/HeroControls";
+import { AimView } from "../match/AimView";
 import { MatchView } from "../match/MatchView";
+import type { PhoneLink } from "../phoneLink";
 import { SoundPlayer } from "../sound/SoundPlayer";
 import type { HudData } from "./Hud";
 import type { MinimapData } from "./Minimap";
@@ -36,21 +41,31 @@ export type LoadingOptions = {
 	onProgress: (share: number) => void;
 	/** Told once, when the match has drawn its first frame. */
 	onReady: () => void;
+	/** Only on a phone, where the page has the controls. */
+	phone?: PhoneLink | undefined;
 };
 
 /** The map and everything on it, wherever the match itself runs. */
 export abstract class MatchScene extends Phaser.Scene {
 	protected tiled!: TiledMap;
-	protected devices!: DeviceInput;
+	protected map!: LaneMap;
 	protected view!: MatchView;
 	protected playerId!: number;
 	/** What is on the screen. */
 	protected drawn!: MatchState;
+	/** Set on phones only. */
+	protected readonly phone: PhoneLink | undefined;
+	private readonly onReady: () => void;
+	private controls!: HeroControls;
+	/** How the player aims. A mouse shows that itself. */
+	private aim: AimView | undefined;
 	private sounds!: SoundPlayer;
 	private results: Phaser.Time.TimerEvent | undefined;
 
-	constructor(private readonly onReady: () => void) {
+	constructor({ onReady, phone }: LoadingOptions) {
 		super(MATCH_SCENE);
+		this.onReady = onReady;
+		this.phone = phone;
 	}
 
 	create() {
@@ -67,9 +82,32 @@ export abstract class MatchScene extends Phaser.Scene {
 		this.cameras.main.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
 
 		this.tiled = this.cache.tilemap.get("map").data as TiledMap;
-		this.devices = new DeviceInput(this);
+		this.map = laneMapFromTiled(this.tiled);
 		this.view = new MatchView(this);
+		if (this.phone) {
+			this.phone.touch.useMap(this.map);
+			this.controls = this.phone.touch;
+			this.aim = new AimView(this, this.view);
+		} else {
+			this.controls = new DeviceInput(this);
+		}
 		this.sounds = new SoundPlayer(this);
+	}
+
+	/** What the player does in one step, from what they see. */
+	protected readControls(hero: HeroState): HeroInput {
+		return this.controls.read(hero, this.drawn);
+	}
+
+	/** Draws `drawn`. `bots` are the ids of the Heroes that bots play now. */
+	protected drawMatch(bots: readonly number[] = []) {
+		const { drawn: state, phone, map, tiled } = this;
+		this.view.draw(state, bots);
+		const hero = state.heroes.find(({ id }) => id === this.playerId);
+		if (!phone || !hero) return;
+		this.aim?.draw(hero, phone.touch.aiming(hero, state));
+		const isCovered = bots.includes(hero.id);
+		phone.frame.set({ state, hero, isCovered, map, tiled });
 	}
 
 	/** Shows and plays what happened up to `state`, once. */
@@ -90,7 +128,7 @@ export abstract class MatchScene extends Phaser.Scene {
 			getState,
 		};
 		this.scene.launch("Minimap", minimap);
-		const { blue, red } = laneMapFromTiled(this.tiled).teams;
+		const { blue, red } = this.map.teams;
 		const hud: HudData = {
 			getHeroId: () => this.playerId,
 			getState,

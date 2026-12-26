@@ -27,6 +27,8 @@ import { MatchPaused } from "./MatchPaused";
 import { Results } from "./Results";
 import { RoomClosed } from "./RoomClosed";
 import { playerName } from "./names";
+import { MatchOverlay } from "./phone/MatchOverlay";
+import { gameLook, usePhoneLink } from "./phone/usePhoneLink";
 import { PhoneJoinMatch } from "./phone/PhoneJoinMatch";
 import { PhoneLobby } from "./phone/PhoneLobby";
 import { useScreen } from "./phone/useScreen";
@@ -116,6 +118,7 @@ const OnlineMatch = ({
 	const [failed, setFailed] = useState(false);
 	const [ended, setEnded] = useState<EndedMatch | null>(null);
 	const { isLoading, progress, onProgress, onReady } = useLoading();
+	const phone = usePhoneLink();
 
 	useEffect(() => {
 		const parent = parentRef.current;
@@ -134,6 +137,7 @@ const OnlineMatch = ({
 					onEnded: setEnded,
 					onProgress,
 					onReady,
+					phone,
 				});
 			})
 			.catch((error: unknown) => {
@@ -144,7 +148,7 @@ const OnlineMatch = ({
 			left = true;
 			close?.();
 		};
-	}, [session, heroId, loadGame, onProgress, onReady]);
+	}, [session, heroId, loadGame, onProgress, onReady, phone]);
 
 	const { host } = session;
 	useEffect(() => {
@@ -166,7 +170,13 @@ const OnlineMatch = ({
 		ended && Object.fromEntries(ended.heroes.map(({ id }) => [id, nameOf(id)]));
 	return (
 		<>
-			<div ref={parentRef} className="game" />
+			<div ref={parentRef} {...gameLook(phone)} />
+			{phone && (
+				<MatchOverlay
+					link={phone}
+					isBlocked={ended !== null || pause !== null}
+				/>
+			)}
 			{isLoading && !failed && own && (
 				<LoadingScreen
 					team={own.team}
