@@ -1,0 +1,100 @@
+/*
+ * What the screens for phones share. Sizes are in px, because everything on a
+ * phone keeps its size: thumbs don't grow with the text.
+ */
+
+/* Something to tap. With `framed`, like the other buttons. */
+.phone-button {
+	box-sizing: border-box;
+	flex: none;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	gap: 8px;
+	min-width: 44px;
+	height: 44px;
+	padding: 0 16px;
+	border: 0;
+	background-color: var(--raised);
+	color: var(--text);
+	font-family: var(--label);
+	font-weight: 400;
+	font-size: 22px;
+	line-height: 1;
+	text-decoration: none;
+	white-space: nowrap;
+	cursor: pointer;
+	/* No zoom from two quick taps. */
+	touch-action: manipulation;
+}
+
+/* A link would otherwise keep another colour after a tap. */
+.phone-button:hover {
+	color: var(--text);
+}
+
+.phone-button:active:not(:disabled) {
+	transform: translateY(3px);
+}
+
+.phone-button:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+/* What the player most likely wants next. */
+.phone-button.gold,
+.phone-button.gold:hover {
+	background-color: var(--gold);
+	color: var(--on-gold);
+}
+
+.phone-button.gold.framed {
+	--inside: inset 0 4px 0 var(--gold-top), inset 0 -6px 0 var(--gold-bottom);
+}
+
+/* On a background instead of a panel. */
+.phone-button.dark {
+	background-color: var(--panel);
+}
+
+/* Dims all of the screen behind a panel, which is in its middle. */
+.phone-cover {
+	position: fixed;
+	inset: 0;
+	box-sizing: border-box;
+	display: grid;
+	place-items: center;
+	padding: 8px var(--edge-right) 8px var(--edge-left);
+	background-color: rgba(8, 14, 10, 0.72);
+}
+
+/* A box with text and buttons, `framed` as well. It scrolls if it has to. */
+.phone-panel {
+	box-sizing: border-box;
+	width: 440px;
+	max-width: 100%;
+	max-height: calc(100vh - 16px);
+	max-height: calc(100dvh - 16px);
+	overflow: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 14px 18px 18px;
+	background-color: var(--panel);
+	color: var(--text);
+}
+
+.phone-panel :is(h1, h2) {
+	margin: 0;
+	font-family: var(--title);
+	font-weight: 400;
+	font-size: 36px;
+	line-height: 0.85;
+}
+
+.phone-panel p {
+	margin: 0;
+	font-size: 16px;
+	line-height: 1.4;
+}
