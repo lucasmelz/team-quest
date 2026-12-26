@@ -133,6 +133,36 @@
 	transform: translateY(3px);
 }
 
+.round-button:is(.cooling, .off) {
+	--ring: var(--ink);
+	--inside: rgba(43, 29, 20, 0.92);
+}
+
+.round-button.cooling .round-icon {
+	opacity: 0.45;
+}
+
+.round-button.off {
+	--ring: var(--raised-hover);
+}
+
+.round-button.off .round-icon {
+	filter: grayscale(1);
+	opacity: 0.4;
+}
+
+.cross-line {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	fill: var(--quiet);
+}
+
+.cross-edge {
+	fill: var(--ink);
+}
+
 .round-button.away > :is(.round-shadow, .round-face) {
 	visibility: hidden;
 }
@@ -166,6 +196,35 @@
 .round-icon {
 	image-rendering: pixelated;
 	pointer-events: none;
+}
+
+/* It gets lower as the cooldown runs out. */
+.cooldown-shade {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	background-color: rgba(0, 0, 0, 0.55);
+}
+
+.cooldown-seconds,
+.aim-hint {
+	font-family: var(--label);
+	text-shadow:
+		0 2px 0 var(--ink),
+		0 -2px 0 var(--ink),
+		2px 0 0 var(--ink),
+		-2px 0 0 var(--ink);
+}
+
+.cooldown-seconds {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	color: #fff;
+	font-size: 30px;
+	line-height: 1;
 }
 
 /* In the middle of its button. */
@@ -236,4 +295,24 @@
 .attack-button {
 	right: var(--edge-right);
 	bottom: var(--edge-bottom);
+}
+
+.aim-hint {
+	right: 140px;
+	bottom: 8px;
+	color: var(--text);
+	font-size: 17px;
+	line-height: 1.1;
+	text-align: right;
+	white-space: nowrap;
+}
+
+.ability-q {
+	right: calc(var(--edge-right) + 105px);
+	bottom: calc(var(--edge-bottom) + 27px);
+}
+
+.ability-e {
+	right: calc(var(--edge-right) + 42px);
+	bottom: calc(var(--edge-bottom) + 102px);
 }

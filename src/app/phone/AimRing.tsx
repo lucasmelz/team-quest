@@ -15,10 +15,17 @@ type AimRingProps = {
 	icon: string;
 	/** Says what happens back in the middle, where it lights up. */
 	middle: ReactNode;
+	/** Whether nothing happens if the thumb lifts there. It then says so. */
+	cancels?: boolean;
 };
 
 /** Opens around a button while the player aims by hand. */
-export const AimRing = ({ drag, icon, middle }: AimRingProps) => {
+export const AimRing = ({
+	drag,
+	icon,
+	middle,
+	cancels = false,
+}: AimRingProps) => {
 	const stage = useWatched(drag, (value) => value?.stage ?? "pressed");
 	// The thumb moves too often to render for it.
 	const followThumb = useCallback(
@@ -72,6 +79,11 @@ export const AimRing = ({ drag, icon, middle }: AimRingProps) => {
 						className="aim-carried-edge"
 						style={{ clipPath: pixelRing(SIZES.thumb) }}
 					/>
+				</span>
+			)}
+			{cancels && (
+				<span className="aim-hint">
+					{stage === "back" ? "Let go to cancel" : "Back to × to cancel"}
 				</span>
 			)}
 		</span>

@@ -87,7 +87,7 @@ export abstract class MatchScene extends Phaser.Scene {
 		if (this.phone) {
 			this.phone.touch.useMap(this.map);
 			this.controls = this.phone.touch;
-			this.aim = new AimView(this, this.view);
+			this.aim = new AimView(this, this.view, this.map);
 		} else {
 			this.controls = new DeviceInput(this);
 		}

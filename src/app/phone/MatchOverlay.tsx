@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type { PhoneLink } from "../../game/phoneLink";
+import { AbilityButton } from "./AbilityButton";
 import { AttackButton } from "./AttackButton";
 import { JoystickPad } from "./JoystickPad";
 import { useLetGo } from "./useLetGo";
@@ -24,6 +25,8 @@ export const MatchOverlay = ({ link, isBlocked }: MatchOverlayProps) => {
 	return (
 		<div className="match-overlay" inert={isBlocked}>
 			<JoystickPad joystick={link.touch.joystick} />
+			<AbilityButton slot="q" link={link} />
+			<AbilityButton slot="e" link={link} />
 			<AttackButton {...link} />
 		</div>
 	);

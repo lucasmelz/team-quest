@@ -28,6 +28,11 @@ export const abilityReach = {
 	volley: { range: balance.archer.range },
 	fireball: { range: balance.mage.fireball.range },
 } as const satisfies Partial<Record<Ability, Reach>>;
+export type AimedAbility = keyof typeof abilityReach;
+
+/** The others happen around the Hero, or go where it walks. */
+export const isAimed = (ability: Ability): ability is AimedAbility =>
+	ability in abilityReach;
 
 /** An enemy, and the direction to it. */
 export type Target = { fighter: Fighter; angle: number };
