@@ -80,7 +80,7 @@
 	height: 60px;
 }
 
-.control-picture.joystick {
+.control-picture.joystick-picture {
 	--ring: var(--text);
 	--inside-colour: #1f140d;
 }
