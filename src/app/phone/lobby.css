@@ -1,0 +1,503 @@
+/*
+ * The lobby on a phone. It is as high as what the browser's bars leave, and
+ * never scrolls: with less height, the Heroes give way.
+ */
+.phone-lobby {
+	--hero-pixel: 2px;
+	--scenery-pixel: 1px;
+	--stand: 128px;
+	--between: 6px;
+	position: fixed;
+	inset: 0 0 auto;
+	height: 100vh;
+	height: 100dvh;
+	overflow: hidden;
+	display: flex;
+	flex-direction: column;
+}
+
+.phone-lobby.scenery {
+	background-position: center bottom 60px;
+}
+
+.phone-lobby[data-small] {
+	--stand: 114px;
+	--between: 4px;
+}
+
+.phone-lobby[data-large] {
+	--hero-pixel: 3px;
+	--stand: 178px;
+}
+
+/* Over everything here, wherever the button is that opens it. */
+.phone-lobby .phone-cover {
+	z-index: 2;
+}
+
+.phone-lobby header,
+.phone-lobby footer {
+	flex: none;
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	background-color: var(--panel);
+}
+
+.phone-lobby header {
+	gap: 14px;
+	height: 56px;
+	padding: 0 var(--edge-right) 0 var(--edge-left);
+	border-bottom: 4px solid var(--ink);
+}
+
+.phone-lobby header > .phone-button {
+	padding: 0 11px;
+}
+
+.phone-lobby h1 {
+	flex: 1;
+	margin: 0;
+	font-family: var(--title);
+	font-weight: 400;
+	font-size: 40px;
+	line-height: 0.85;
+	white-space: nowrap;
+}
+
+.phone-lobby[data-small] h1 {
+	font-size: 34px;
+}
+
+/* The only part of the bar that gives way, for the longest names. */
+.phone-lobby .phone-name-button {
+	flex: 0 1 auto;
+}
+
+.phone-name-button span {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.phone-lobby .phone-name-button .icon {
+	width: 16.5px;
+	height: 16.5px;
+}
+
+.phone-lobby header > .phone-invite {
+	padding: 0 16px;
+	background-color: var(--raised-hover);
+	font-size: 24px;
+}
+
+/* No link to send now. The text matters, so it isn't faint. */
+.phone-lobby header > .phone-invite:disabled {
+	background-color: var(--panel);
+	color: var(--quiet);
+	font-size: 22px;
+	opacity: 1;
+}
+
+.phone-teams {
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+	display: flex;
+	gap: 24px;
+	padding: 4px var(--edge-right) 0 var(--edge-left);
+}
+
+.phone-lobby[data-small] .phone-teams {
+	gap: 14px;
+	padding-top: 0;
+}
+
+.phone-teams section {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	text-align: center;
+}
+
+.phone-teams h2 {
+	flex: none;
+	display: grid;
+	place-items: center;
+	height: 20px;
+	margin: 0 0 2px;
+	background-color: #1f4fa8;
+	color: #fff;
+	font-family: var(--label);
+	font-weight: 400;
+	font-size: 17px;
+	line-height: 1;
+}
+
+.phone-teams [data-team="red"] h2 {
+	background-color: #a82626;
+}
+
+.phone-lobby[data-small] .phone-teams h2 {
+	height: 15px;
+	margin: 0;
+	font-size: 14px;
+}
+
+/* So little room that the Heroes' heads would cover the names of the teams. */
+@media (max-height: 319.98px) {
+	.phone-teams h2 {
+		position: relative;
+		z-index: 1;
+	}
+}
+
+.phone-teams ul {
+	min-height: 0;
+	display: flex;
+	justify-content: center;
+	gap: var(--between);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* As wide in a small team, which a running match shows without the others. */
+.phone-teams li {
+	position: relative;
+	flex: none;
+	width: calc((100% - 2 * var(--between)) / 3);
+	display: flex;
+}
+
+.phone-lobby .hero-card {
+	gap: 6px;
+	min-height: 0;
+	touch-action: manipulation;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+
+.phone-lobby[data-small] .hero-card {
+	gap: 4px;
+}
+
+/* A Hero of someone who may come back. */
+.phone-lobby .hero-card[data-closed]:not([data-left-out]) {
+	--ring: #8d9c8c;
+	--ring-inside: rgba(0, 0, 0, 0.25);
+	opacity: 1;
+}
+
+.phone-lobby .hero-card[data-closed]:not([data-left-out]) .hero-picture {
+	filter: grayscale(1) brightness(0.6);
+}
+
+.phone-lobby .hero-stand {
+	flex: 0 1 var(--stand);
+	min-height: 0;
+	height: auto;
+}
+
+.phone-lobby .hero-stand::before {
+	width: calc(44 * var(--hero-pixel));
+	height: calc(16 * var(--hero-pixel));
+	margin-left: calc(-22 * var(--hero-pixel));
+	border-width: 3px;
+}
+
+.phone-lobby .hero-stand .hero-picture {
+	bottom: calc(4 * var(--hero-pixel));
+}
+
+/* A finger doesn't hover, but the browser may think so after a tap. */
+.phone-lobby .hero-card:enabled:is(:hover, :focus-visible) .hero-picture {
+	transform: none;
+}
+
+.phone-lobby .hero-plate {
+	flex: none;
+	align-items: center;
+	gap: 3px;
+	width: calc(100% - 8px);
+	height: 78px;
+	margin-bottom: 4px;
+	padding: 6px;
+}
+
+.phone-lobby[data-small] .hero-plate {
+	gap: 2px;
+	height: 66px;
+	padding: 5px 5px 4px;
+}
+
+.phone-lobby .hero-class {
+	font-size: 22px;
+}
+
+.phone-lobby .hero-status {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	max-width: 100%;
+	color: var(--quiet);
+	font-size: 17px;
+}
+
+.phone-lobby [aria-pressed="true"] .hero-status {
+	color: inherit;
+}
+
+.phone-lobby[data-small] .hero-class {
+	font-size: 20px;
+}
+
+.phone-lobby[data-small] .hero-status {
+	font-size: 15px;
+}
+
+/* The longest names take the line that a Hero to take has its button on. */
+.phone-lobby .hero-status span {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	overflow-wrap: anywhere;
+	white-space: normal;
+}
+
+.phone-lobby .hero-status .icon,
+.phone-take .icon {
+	width: 11px;
+	height: 11px;
+}
+
+.phone-lobby .hero-plate > .icon {
+	margin-top: auto;
+}
+
+.phone-lobby[data-small] .hero-plate > .icon {
+	width: 16.5px;
+	height: 16.5px;
+}
+
+.phone-take {
+	align-self: stretch;
+	flex: none;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	gap: 6px;
+	height: 22px;
+	margin-top: auto;
+	background-color: var(--raised-hover);
+	box-shadow:
+		inset 0 2px 0 #9a6f49,
+		inset 0 -3px 0 var(--raised);
+	font-family: var(--label);
+	font-size: 17px;
+	line-height: 1;
+	white-space: nowrap;
+}
+
+.phone-lobby[data-small] .phone-take {
+	height: 19px;
+	font-size: 15px;
+}
+
+.phone-lobby .phone-corner {
+	position: absolute;
+	top: 6px;
+	right: 2px;
+	width: 44px;
+	padding: 0;
+}
+
+.phone-lobby footer {
+	gap: 18px;
+	height: calc(52px + var(--edge-bottom));
+	padding: 0 calc(var(--edge-right) + 4px) var(--edge-bottom)
+		calc(var(--edge-left) + 4px);
+	border-top: 4px solid var(--ink);
+}
+
+.phone-lobby[data-small] footer {
+	gap: 14px;
+}
+
+.phone-lobby footer > p {
+	margin: 0;
+	font-size: 15px;
+	line-height: 1.35;
+}
+
+.phone-lobby footer > .phone-summary {
+	color: var(--quiet);
+	font-family: var(--label);
+	font-size: 22px;
+	line-height: 1;
+	white-space: nowrap;
+}
+
+/* At the right edge, also with nothing before it. */
+.phone-lobby footer > [role="status"],
+.phone-lobby .phone-start-match {
+	margin-left: auto;
+}
+
+.phone-lobby footer > [role="status"] {
+	font-size: 16px;
+	text-align: right;
+}
+
+/* Between the buttons, and in up to three lines on a small phone. */
+.phone-lobby footer > .phone-note {
+	flex: 1;
+	margin: 0;
+	color: var(--quiet);
+	font-size: 13px;
+	line-height: 1.2;
+	text-align: left;
+}
+
+.phone-lobby footer > .phone-note[data-problem] {
+	color: inherit;
+}
+
+.phone-lobby[data-small] footer > .phone-note {
+	font-size: 12px;
+}
+
+.phone-lobby .phone-start-match {
+	padding: 0 36px 4px;
+	font-size: 34px;
+}
+
+.phone-lobby[data-small] .phone-start-match {
+	padding-inline: 20px;
+}
+
+.phone-quiet {
+	color: var(--quiet);
+}
+
+.phone-panel:focus {
+	outline: none;
+}
+
+.phone-panel-top {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+
+.phone-settings .phone-panel {
+	width: 480px;
+}
+
+.phone-choice {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.phone-choice > span {
+	margin-right: auto;
+	font-family: var(--label);
+	font-size: 22px;
+	line-height: 1;
+}
+
+.phone-choice .phone-button {
+	width: 94px;
+	height: 48px;
+	padding: 0;
+	font-size: 24px;
+}
+
+/* The names of the levels are longer than those of the sizes. */
+.phone-choice + .phone-choice .phone-button {
+	width: 118px;
+}
+
+.phone-choice .icon {
+	width: 16.5px;
+	height: 16.5px;
+}
+
+.phone-settings .phone-panel p {
+	color: var(--quiet);
+	font-size: 15px;
+	line-height: 1.35;
+}
+
+.phone-link {
+	display: flex;
+	gap: 16px;
+}
+
+/* Smaller text would make an iPhone zoom in. */
+.phone-panel > input,
+.phone-name .field input {
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	height: 48px;
+	padding: 0 14px;
+	border: 0;
+	background-color: var(--text);
+	color: var(--on-gold);
+	font: inherit;
+	font-size: 18px;
+}
+
+.phone-link .phone-button {
+	flex: 1 0 auto;
+	height: 56px;
+	font-size: 24px;
+}
+
+.phone-link .gold {
+	flex-grow: 2;
+	font-size: 28px;
+}
+
+.phone-name .phone-button {
+	height: 48px;
+}
+
+/* At the top, where the keyboard doesn't reach. */
+.phone-cover.phone-name {
+	align-items: start;
+	padding-inline: calc(var(--edge-left) + 4px) calc(var(--edge-right) + 4px);
+}
+
+.phone-name .phone-panel {
+	width: 100%;
+}
+
+.phone-name form {
+	display: flex;
+	align-items: flex-end;
+	gap: 16px;
+}
+
+.phone-name .field {
+	flex: 1;
+	min-width: 0;
+	gap: 8px;
+}
+
+.phone-name .field label {
+	font-family: var(--label);
+	font-size: 22px;
+	line-height: 1;
+	text-shadow: none;
+}
+
+.phone-name .phone-button {
+	padding: 0 24px;
+	font-size: 26px;
+}

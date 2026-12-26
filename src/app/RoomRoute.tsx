@@ -29,6 +29,10 @@ import { RoomClosed } from "./RoomClosed";
 import { playerName } from "./names";
 import { MatchOverlay } from "./phone/MatchOverlay";
 import { gameLook, usePhoneLink } from "./phone/usePhoneLink";
+import { PhoneJoinMatch } from "./phone/PhoneJoinMatch";
+import { PhoneLobby } from "./phone/PhoneLobby";
+import { useScreen } from "./phone/useScreen";
+import { useScreenOn } from "./phone/wakeLock";
 import { useLoading } from "./useLoading";
 
 export type OpenRoom = (id: string) => Promise<RoomSession>;
@@ -225,6 +229,13 @@ type RoomRouteProps = {
 /** A Room at `#/room/:id`, from entering it to leaving it. */
 const Room = ({ id, openRoom, loadGame }: RoomRouteProps & { id: string }) => {
 	const { session, state } = useRoom(id, openRoom);
+	const { phone } = useScreen();
+	// The match runs on the Host's phone, which stops with its screen.
+	useScreenOn(
+		phone &&
+			session?.host != null &&
+			(state.phase === "lobby" || state.phase === "match"),
+	);
 	const hasGuests = "players" in state && state.players.length > 1;
 	// Whichever way the player leaves, such as with the browser's back button.
 	const blocker = useBlocker(
@@ -265,6 +276,9 @@ const stillTrying = {
 
 /** What the Room shows now. */
 const RoomScreen = ({ id, session, state, loadGame }: RoomScreenProps) => {
+	const { phone } = useScreen();
+	const LobbyHere = phone ? PhoneLobby : Lobby;
+	const JoinMatchHere = phone ? PhoneJoinMatch : JoinMatch;
 	const link = new URL(useHref(`/room/${id}`), window.location.href).href;
 	const rename = (name: string) => {
 		saveName(name);
@@ -300,7 +314,7 @@ const RoomScreen = ({ id, session, state, loadGame }: RoomScreenProps) => {
 		case "lobby":
 			return (
 				session && (
-					<Lobby
+					<LobbyHere
 						{...state}
 						link={link}
 						onSit={session.sit}
@@ -312,7 +326,7 @@ const RoomScreen = ({ id, session, state, loadGame }: RoomScreenProps) => {
 		case "choosing":
 			return (
 				session && (
-					<JoinMatch
+					<JoinMatchHere
 						{...state}
 						name={loadName()}
 						onSit={session.sit}
