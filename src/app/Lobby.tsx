@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type {
 	Player,
@@ -6,25 +6,20 @@ import type {
 	ServerStatus,
 	Settings,
 } from "../online/session/room";
-import { canMoveTo, fits, lineUp, peopleIn, swapFor } from "../online/session/seating";
-import { SEATS, TEAMS, TEAM_SIZES, type TeamSize } from "../sim/seats";
+import { fits } from "../online/session/seating";
+import { TEAMS, TEAM_SIZES } from "../sim/seats";
 import type { Team } from "../sim/state";
 import { HeroCard, TeamSection } from "./HeroCard";
 import { LobbyScreen } from "./LobbyScreen";
 import { MuteButton } from "./MuteButton";
 import { NameField } from "./NameField";
+import { type HeroOption, ofTeam, optionsInLobby } from "./heroOptions";
 import { RemoveIcon, SwapIcon } from "./icons";
-import {
-	DIFFICULTIES,
-	classNames,
-	difficultyNames,
-	joinWords,
-	playerName,
-	sizeName,
-	teamNames,
-} from "./names";
+import { aboutNoLink, useCopy } from "./invite";
+import { WAITING, aboutTeams, sizeProblem } from "./matchSettings";
+import { DIFFICULTIES, difficultyNames, sizeName } from "./names";
 
-type LobbyProps = {
+export type LobbyProps = {
 	players: readonly Player[];
 	/** The player's own id. */
 	playerId: number;
@@ -40,7 +35,7 @@ type LobbyProps = {
 };
 
 const Invite = ({ link }: { link: string }) => {
-	const [copied, setCopied] = useState(false);
+	const { copied, copy } = useCopy(link);
 	return (
 		<div className="field invite">
 			<label htmlFor="invite-link">
@@ -53,16 +48,7 @@ const Invite = ({ link }: { link: string }) => {
 					value={link}
 					onFocus={(event) => event.currentTarget.select()}
 				/>
-				<button
-					type="button"
-					onClick={() => {
-						navigator.clipboard.writeText(link).then(
-							() => setCopied(true),
-							// The link can still be copied by hand.
-							(error: unknown) => console.error(error),
-						);
-					}}
-				>
+				<button type="button" onClick={copy}>
 					{copied ? "Copied" : "Copy link"}
 				</button>
 			</div>
@@ -70,122 +56,39 @@ const Invite = ({ link }: { link: string }) => {
 	);
 };
 
-/** Instead of the link, while nobody could come in with it. */
-const NoInvite = ({
-	server,
-	isAlone,
-	isHost,
-}: {
-	server: Exclude<ServerStatus, "reached">;
-	isAlone: boolean;
-	isHost: boolean;
-}) => (
-	<p role="status" className="no-invite">
-		{server === "connecting" ? (
-			"Getting the link for your friends…"
-		) : (
-			<>
-				The server that connects players isn't answering, so nobody new can join
-				for now.{" "}
-				{isHost &&
-					`You can still ${isAlone ? "play with bots" : "start with everyone who is here"}. `}
-				The link will be here once the server answers.
-			</>
-		)}
-	</p>
-);
+const actionIcons = { remove: <RemoveIcon />, swap: <SwapIcon /> };
 
-type TeamCardsProps = Omit<LobbyProps, "server" | "link" | "onRename"> & {
+type TeamCardsProps = {
 	team: Team;
+	options: readonly HeroOption[];
 };
 
 /** The three Heroes of a team. A click on a free one takes it. */
-const TeamCards = ({
-	team,
-	players,
-	playerId,
-	settings,
-	onSit,
-	host,
-}: TeamCardsProps) => {
-	const inMatch = lineUp(players, settings);
-	return (
-		<TeamSection team={team}>
-			{SEATS.filter((seat) => seat.team === team).map((seat) => {
-				const { id, heroClass } = seat;
-				const player = players.find((each) => each.seat === id);
-				const isOwn = player?.id === playerId;
-				const isFree = canMoveTo(players, settings.teamSize, playerId, id);
-				const isBot = !player && inMatch.some((each) => each.id === id);
-				const other = SEATS.find(
-					(each) => each.id === swapFor(players, settings, id),
-				);
-				const hero = `${teamNames[team]} ${classNames[heroClass]}`;
-				const status = isOwn
-					? "You"
-					: player
-						? playerName(player)
-						: isBot
-							? "Bot"
-							: isFree
-								? "Left out"
-								: "Team full";
-				return (
-					<li key={id}>
-						<HeroCard
-							seat={seat}
-							status={status}
-							isOwn={isOwn}
-							isClosed={!player && !isFree}
-							isLeftOut={!player && !isBot}
-							onTake={isFree ? () => onSit(id) : undefined}
-						/>
-						{host && player && !isOwn && (
-							<button
-								type="button"
-								className="hero-corner"
-								aria-label={`Remove ${playerName(player)}`}
-								title={`Remove ${playerName(player)}`}
-								onClick={() => host.remove(player.id)}
-							>
-								<RemoveIcon />
-							</button>
-						)}
-						{host && other && (
-							<button
-								type="button"
-								className="hero-corner"
-								aria-label={`Swap the bot's ${hero} for the ${classNames[other.heroClass]}`}
-								title={`Swap for the ${classNames[other.heroClass]}`}
-								onClick={() => host.swapBot(id)}
-							>
-								<SwapIcon />
-							</button>
-						)}
-					</li>
-				);
-			})}
-		</TeamSection>
-	);
-};
-
-/** Which Heroes are in the match. */
-const aboutTeams: Record<TeamSize, string> = {
-	1: "Each team has one Hero, so two classes are left out.",
-	2: "Each team has two Heroes, so one class is left out.",
-	3: "Bots play the Heroes that nobody picks.",
-};
-
-/** Why some team sizes can't be picked now, or nothing if they all can. */
-const sizeProblem = (players: readonly Player[]) => {
-	const tooSmall = TEAM_SIZES.filter((size) => !fits(players, size));
-	const reasons = TEAMS.filter(
-		(team) => peopleIn(players, team) > (tooSmall[0] ?? Infinity),
-	).map((team) => `${teamNames[team]} has ${peopleIn(players, team)} people`);
-	return tooSmall.length > 0
-		? `${joinWords(tooSmall.map(sizeName))} ${tooSmall.length > 1 ? "are" : "is"} too small: ${joinWords(reasons)}.`
-		: null;
-};
+const TeamCards = ({ team, options }: TeamCardsProps) => (
+	<TeamSection team={team}>
+		{ofTeam(options, team).map((option) => {
+			const { seat, action } = option;
+			return (
+				<li key={seat.id}>
+					<HeroCard option={option} />
+					{action && (
+						<button
+							// Or the focus would stay when Remove turns into Swap.
+							key={action.kind}
+							type="button"
+							className="hero-corner"
+							aria-label={action.label}
+							title={action.title}
+							onClick={action.onAct}
+						>
+							{actionIcons[action.kind]}
+						</button>
+					)}
+				</li>
+			);
+		})}
+	</TeamSection>
+);
 
 type ChoiceProps<Option> = {
 	name: string;
@@ -230,6 +133,7 @@ export const Lobby = ({ server, link, onRename, ...room }: LobbyProps) => {
 	const { teamSize, difficulty } = settings;
 	const player = players.find(({ id }) => id === playerId);
 	const problem = sizeProblem(players);
+	const options = optionsInLobby(room);
 	return (
 		<LobbyScreen
 			fields={
@@ -238,16 +142,18 @@ export const Lobby = ({ server, link, onRename, ...room }: LobbyProps) => {
 					{server === "reached" ? (
 						<Invite link={link} />
 					) : (
-						<NoInvite
-							server={server}
-							isAlone={players.length === 1}
-							isHost={host !== null}
-						/>
+						<p role="status" className="no-invite">
+							{aboutNoLink({
+								server,
+								isAlone: players.length === 1,
+								isHost: host !== null,
+							})}
+						</p>
 					)}
 				</>
 			}
 			teams={TEAMS.map((team) => (
-				<TeamCards key={team} team={team} {...room} />
+				<TeamCards key={team} team={team} options={options} />
 			))}
 			bar={
 				<>
@@ -282,8 +188,8 @@ export const Lobby = ({ server, link, onRename, ...room }: LobbyProps) => {
 						<p>{aboutTeams[teamSize]}</p>
 						{!host && (
 							<p>
-								{sizeName(teamSize)}, with bots on {difficultyNames[difficulty]}.
-								Waiting for the Host to start the match.
+								{sizeName(teamSize)}, with bots on {difficultyNames[difficulty]}.{" "}
+								{WAITING}
 							</p>
 						)}
 					</div>

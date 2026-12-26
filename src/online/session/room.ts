@@ -115,6 +115,11 @@ export type RoomState =
 			bots: readonly number[];
 			/** Why the match stands still, or null while it goes on. */
 			pause: Pause | null;
+			/**
+			 * Only the Host is told: someone is in the Room who still chooses a Hero,
+			 * so the Host isn't alone.
+			 */
+			isSomeoneChoosing?: boolean;
 	  }
 	| { phase: "closed"; problem: RoomProblem };
 
