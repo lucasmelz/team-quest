@@ -4,7 +4,12 @@ import { PixelIcon } from "../icons";
 type CoverProps = {
 	/** What a screen reader calls it. */
 	label: string;
-	onClose: () => void;
+	/** Without it, only what is in the panel closes it. */
+	onClose?: () => void;
+	/** For a question that needs an answer: `alertdialog`. */
+	role?: "dialog" | "alertdialog";
+	/** The id of the text that says more. */
+	describedBy?: string;
 	/** Only needed for another place or size. */
 	className?: string;
 	children: ReactNode;
@@ -14,7 +19,14 @@ type CoverProps = {
  * A panel over the screen. A tap next to it closes it, and so does Escape. The
  * focus goes into it, and back to where it was.
  */
-export const Cover = ({ label, onClose, className, children }: CoverProps) => {
+export const Cover = ({
+	label,
+	onClose,
+	role = "dialog",
+	describedBy,
+	className,
+	children,
+}: CoverProps) => {
 	const panelRef = useRef<HTMLElement>(null);
 	const [before] = useState(() => document.activeElement);
 
@@ -31,18 +43,19 @@ export const Cover = ({ label, onClose, className, children }: CoverProps) => {
 		<div
 			className={`phone-cover ${className ?? ""}`}
 			onClick={({ target, currentTarget }) => {
-				if (target === currentTarget) onClose();
+				if (target === currentTarget) onClose?.();
 			}}
 			onKeyDown={({ key }) => {
-				if (key === "Escape") onClose();
+				if (key === "Escape") onClose?.();
 			}}
 		>
 			<section
 				ref={panelRef}
 				className="phone-panel framed"
-				role="dialog"
+				role={role}
 				aria-modal
 				aria-label={label}
+				aria-describedby={describedBy}
 				tabIndex={-1}
 			>
 				{children}
@@ -51,7 +64,10 @@ export const Cover = ({ label, onClose, className, children }: CoverProps) => {
 	);
 };
 
-type PanelProps = Omit<CoverProps, "label"> & { title: string };
+type PanelProps = Pick<CoverProps, "className" | "children"> & {
+	title: string;
+	onClose: () => void;
+};
 
 /** A panel with a title, and a button that closes it. */
 export const Panel = ({ title, children, ...cover }: PanelProps) => (

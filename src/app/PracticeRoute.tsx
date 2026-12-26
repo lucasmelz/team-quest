@@ -10,6 +10,7 @@ import { LoadingScreen } from "./LoadingScreen";
 import { MatchControls } from "./MatchControls";
 import { PracticePanel } from "./PracticePanel";
 import { Results } from "./Results";
+import { MatchMenu, useMatchMenu } from "./phone/MatchMenu";
 import { MatchOverlay } from "./phone/MatchOverlay";
 import { gameLook, usePhoneLink } from "./phone/usePhoneLink";
 import { useLoading } from "./useLoading";
@@ -51,6 +52,7 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 	const [difficulty, setDifficulty] = useState<Difficulty>("medium");
 	const difficultyRef = useRef(difficulty);
 	const phone = usePhoneLink();
+	const menu = useMatchMenu();
 
 	useEffect(() => {
 		heroClassRef.current = heroClass;
@@ -93,7 +95,9 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 	return (
 		<main>
 			<div ref={parentRef} {...gameLook(phone)} />
-			{phone && <MatchOverlay link={phone} isBlocked={ended !== null} />}
+			{phone && (
+				<MatchOverlay link={phone} isBlocked={ended !== null || menu.isOpen} />
+			)}
 			{failed && (
 				<p role="alert" className="game-message">
 					The game could not load. Check your connection and reload the page.
@@ -127,7 +131,7 @@ export const PracticeRoute = ({ loadGame }: { loadGame: LoadGame }) => {
 					progress={progress}
 				/>
 			)}
-			<MatchControls />
+			{phone ? <MatchMenu {...menu} /> : <MatchControls />}
 		</main>
 	);
 };

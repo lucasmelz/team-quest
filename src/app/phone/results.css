@@ -34,12 +34,6 @@
 	outline: none;
 }
 
-/* In the corner that the title leaves free. */
-.phone-results ~ .match-controls {
-	top: 12px;
-	left: calc(var(--edge-left) + 4px);
-}
-
 .phone-results h1 {
 	flex: none;
 	margin: 0;

@@ -19,9 +19,7 @@
 .phone-game,
 .phone-game canvas,
 .match-overlay,
-.match-overlay *,
-.match-overlay ~ .match-controls,
-.match-overlay ~ .match-controls * {
+.match-overlay * {
 	touch-action: none;
 	user-select: none;
 	-webkit-user-select: none;
