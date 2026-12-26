@@ -1329,6 +1329,21 @@ describe("pausing", () => {
 		expect(isPaused(host)).toBe(false);
 	});
 
+	it("isn't offered while someone is choosing", () => {
+		const { clock, host, join } = openRoom();
+		host.host?.start();
+		const isSomeoneChoosing = () => {
+			const state = host.getState();
+			return state.phase === "match" && state.isSomeoneChoosing;
+		};
+		expect(isSomeoneChoosing()).toBeFalsy();
+		const { session: late } = join();
+		expect(isSomeoneChoosing()).toBe(true);
+		late.leave();
+		clock.advance(1);
+		expect(isSomeoneChoosing()).toBeFalsy();
+	});
+
 	it("ends when someone comes in or comes back", () => {
 		for (const token of ["guest", "late"]) {
 			const { clock, host, join, play } = openRoom();
