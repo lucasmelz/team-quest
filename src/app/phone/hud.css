@@ -164,5 +164,6 @@
 	.hud-message p {
 		gap: 6px;
 		padding-inline: 8px;
+		font-size: 18px;
 	}
 }
