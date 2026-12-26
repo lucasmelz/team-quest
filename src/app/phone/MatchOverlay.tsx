@@ -1,0 +1,30 @@
+import { useEffect } from "react";
+import type { PhoneLink } from "../../game/phoneLink";
+import { AttackButton } from "./AttackButton";
+import { JoystickPad } from "./JoystickPad";
+import { useLetGo } from "./useLetGo";
+
+type MatchOverlayProps = {
+	link: PhoneLink;
+	/** Whether something covers the match, such as a panel or the results. */
+	isBlocked: boolean;
+};
+
+/** Everything over the game that belongs to a match on a phone. */
+export const MatchOverlay = ({ link, isBlocked }: MatchOverlayProps) => {
+	useLetGo(link.touch.letGo, isBlocked);
+
+	// No menu from a long press, also not on the picture.
+	useEffect(() => {
+		const prevent = (event: Event) => event.preventDefault();
+		document.addEventListener("contextmenu", prevent);
+		return () => document.removeEventListener("contextmenu", prevent);
+	}, []);
+
+	return (
+		<div className="match-overlay" inert={isBlocked}>
+			<JoystickPad joystick={link.touch.joystick} />
+			<AttackButton {...link} />
+		</div>
+	);
+};

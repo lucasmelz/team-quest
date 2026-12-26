@@ -57,6 +57,20 @@ export const aimPoint = (fighter: Fighter, from: Point): Point => {
 	};
 };
 
+/** Whether a shot would get to a fighter, or at least to someone before it. */
+export const isInSight = (grid: TileGrid, from: Point, fighter: Fighter) => {
+	const { x, y } = aimPoint(fighter, from);
+	const [angle, distance] = [
+		Math.atan2(y - from.y, x - from.x),
+		Math.hypot(x - from.x, y - from.y),
+	];
+	// Buildings are walls too, and the place to aim at is inside them.
+	const inside = isBuilding(fighter) ? balance.building.depth * 1.5 : 0;
+	return (
+		distanceToWall(grid, groundBelow(from), angle, distance) >= distance - inside
+	);
+};
+
 /** The part of the map where a shot touches a fighter. */
 const targetArea = (fighter: Fighter): Box => {
 	if (isBuilding(fighter)) {

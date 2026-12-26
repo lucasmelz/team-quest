@@ -2,6 +2,7 @@ import * as Phaser from "phaser";
 import { ABILITY_KEYS } from "../../sim/abilities";
 import { GEAR_SLOTS } from "../../sim/gear";
 import type { AbilityKey, GearSlot, HeroInput } from "../../sim/state";
+import type { HeroControls } from "./HeroControls";
 import { GEAR_KEYS } from "./gearKeys";
 
 const KEYS = {
@@ -18,7 +19,7 @@ const DOWN = Math.PI / 2;
  * Turns the keyboard and mouse into a Hero's input. Nothing else in the match
  * reads them.
  */
-export class DeviceInput {
+export class DeviceInput implements HeroControls {
 	private readonly scene: Phaser.Scene;
 	private readonly keys: Record<Direction, Phaser.Input.Keyboard.Key[]>;
 	private readonly directionsPressed = new Set<Direction>();
