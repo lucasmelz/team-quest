@@ -7,6 +7,7 @@ import type {
 } from "../../sim/state";
 import { StepClock } from "./StepClock";
 import { blendStates } from "./blendStates";
+import { type Hit, hitLook, nextHit } from "./hitLook";
 import { formatMatchTime, stepOfTime } from "./matchTime";
 
 describe("StepClock", () => {
@@ -58,6 +59,39 @@ describe("the time in a match", () => {
 		for (const wrong of [null, "", "soon", "1:75", "-1:00", "123:00"]) {
 			expect(stepOfTime(wrong)).toBe(0);
 		}
+	});
+});
+
+describe("a character that was hit", () => {
+	it("is all white at first, and then has a border that fades", () => {
+		const hit = nextHit(null, 1000);
+		const looks = [1000, 1049, 1050, 1100, 1150, 9000].map((now) =>
+			hitLook(hit, now),
+		);
+
+		expect(looks).toEqual([
+			{ isWhite: true, border: 1 },
+			{ isWhite: true, border: 1 },
+			{ isWhite: false, border: 1 },
+			{ isWhite: false, border: 0.5 },
+			{ isWhite: false, border: 0 },
+			{ isWhite: false, border: 0 },
+		]);
+		expect(hitLook(null, 1000)).toEqual({ isWhite: false, border: 0 });
+	});
+
+	it("shows every hit, but turns white at most three times a second", () => {
+		let hit: Hit | null = null;
+		let flashes = 0;
+		for (let now = 0; now < 3000; now += 100) {
+			hit = nextHit(hit, now);
+			const { isWhite, border } = hitLook(hit, now);
+			expect(border).toBe(1);
+			if (isWhite) flashes++;
+		}
+
+		expect(flashes).toBeGreaterThan(3);
+		expect(flashes).toBeLessThanOrEqual(9);
 	});
 });
 

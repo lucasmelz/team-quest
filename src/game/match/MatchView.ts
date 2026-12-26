@@ -48,6 +48,8 @@ export class MatchView {
 	private readonly characterLayer: Phaser.GameObjects.Layer;
 	private readonly shotLayer: Phaser.GameObjects.Layer;
 	private readonly healthBarLayer: Phaser.GameObjects.Layer;
+	/** The step that was drawn last. */
+	private lastStep = 0;
 
 	constructor(scene: Phaser.Scene) {
 		this.scene = scene;
@@ -70,13 +72,23 @@ export class MatchView {
 		for (const building of state.buildings) {
 			this.buildingOf(building).draw(building, state);
 		}
+		// A minion only leaves a match by dying, unless this is another match. The
+		// event comes too late for this: in a Room, the minion is gone before it.
+		if (state.step >= this.lastStep) {
+			const alive = new Set(state.minions.map(({ id }) => id));
+			for (const [id, minion] of this.minions) if (!alive.has(id)) minion.die();
+		}
+		this.lastStep = state.step;
 		removeMissing(this.buildings, state.buildings);
 		removeMissing(this.characters, state.heroes);
 		removeMissing(this.minions, state.minions);
 		removeMissing(this.shots, state.shots);
 	}
 
-	/** Shows what happened in the step that ended in `state`, once. */
+	/**
+	 * Shows what happened up to `state`, once. If it comes before that state is
+	 * drawn, hits show at once, and not a frame later.
+	 */
 	play(events: readonly MatchEvent[], state: MatchState) {
 		for (const event of events) {
 			if (event.type === "fireball-exploded") {
@@ -86,6 +98,9 @@ export class MatchView {
 				const mage = state.heroes.find(({ id }) => id === event.heroId);
 				if (mage) showFrost(this.scene, this.groundLayer, mage);
 			}
+			// Nobody sees a hit on someone who has not been drawn yet.
+			if (event.type === "hero-hit") this.characters.get(event.heroId)?.hit();
+			if (event.type === "minion-hit") this.minions.get(event.minionId)?.hit();
 		}
 	}
 

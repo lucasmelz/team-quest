@@ -4,6 +4,7 @@ import { maxHealth } from "../../sim/gear";
 import type { HeroState } from "../../sim/state";
 import { EffectsView, SLOWED_TINT } from "../match/EffectsView";
 import { HealthBar } from "../match/HealthBar";
+import { HitView } from "../match/HitView";
 import { teamColors } from "../match/teamColors";
 import { gearListOf } from "./gear";
 import { type LayerFrame, facingOf, layerFrames, poseOf, rollAngle } from "./pose";
@@ -32,6 +33,7 @@ export class CharacterView {
 	private readonly healthBar: HealthBar;
 	private readonly botLabel: Phaser.GameObjects.Text;
 	private readonly effects: EffectsView;
+	private readonly hitView: HitView;
 	private readonly characters: Phaser.GameObjects.Layer;
 	/** Where the last copy of a dashing Hero was left. */
 	private lastCopy: { x: number; y: number } | null = null;
@@ -43,7 +45,8 @@ export class CharacterView {
 	constructor(scene: Phaser.Scene, { ground, characters, healthBars }: Layers) {
 		this.scene = scene;
 		this.ring = scene.add.ellipse(0, RING.y, RING.width, RING.height);
-		this.container = scene.add.container(0, 0, [this.ring]);
+		this.hitView = new HitView(scene);
+		this.container = scene.add.container(0, 0, [this.ring, this.hitView.border]);
 		this.characters = characters;
 		characters.add(this.container);
 		this.healthBar = new HealthBar(scene, HEALTH_BAR);
@@ -62,6 +65,11 @@ export class CharacterView {
 			.setOrigin(0.5);
 		healthBars.add(this.botLabel);
 		this.effects = new EffectsView(scene, { ground, above: healthBars });
+	}
+
+	/** Shows that the Hero was hit just now. */
+	hit() {
+		this.hitView.hit();
 	}
 
 	/** `now` is the time in the match, in seconds. */
@@ -87,6 +95,7 @@ export class CharacterView {
 			if (isSlowed) image.setTint(SLOWED_TINT);
 			else image.clearTint();
 		});
+		this.hitView.draw(this.images);
 		this.leaveTrail(hero, frames, rotation);
 		this.effects.draw(hero, now);
 
