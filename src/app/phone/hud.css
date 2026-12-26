@@ -158,3 +158,11 @@
 	color: var(--quiet);
 	font-size: 17px;
 }
+
+/* The widest messages would reach over the minimap here. */
+@media (max-width: 739.98px) {
+	.hud-message p {
+		gap: 6px;
+		padding-inline: 8px;
+	}
+}
