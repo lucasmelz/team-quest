@@ -89,6 +89,92 @@ describe("the controls of a phone", () => {
 		expect(attack()).toHaveClass("ready");
 	});
 
+	it("have the abilities of the Hero's class, in all their states", () => {
+		const { link } = renderOverlay();
+		const show = (changes: Partial<typeof hero>) =>
+			act(() => link.frame.set({ ...frame, hero: { ...hero, ...changes } }));
+		// The match asks for both before every frame.
+		const draw = (changes: Partial<typeof hero> = {}) => {
+			link.touch.aiming({ ...hero, ...changes }, state);
+			show(changes);
+		};
+		draw();
+		const fireball = screen.getByRole("button", { name: "Fireball" });
+		const frost = screen.getByRole("button", { name: "Frost" });
+		expect(fireball).toHaveClass("ready");
+		expect(fireball.querySelector("img")).toHaveAttribute(
+			"src",
+			"assets/ui/ability/fireball.png",
+		);
+
+		fireEvent.pointerDown(fireball, { ...RIGHT, clientX: 650, clientY: 310 });
+		expect(fireball).toHaveClass("pressed");
+		fireEvent.pointerMove(fireball, { ...RIGHT, clientX: 650, clientY: 210 });
+		expect(fireball).toHaveClass("away");
+		expect(fireball).toHaveTextContent("Back to × to cancel");
+		fireEvent.pointerMove(fireball, { ...RIGHT, clientX: 650, clientY: 305 });
+		expect(fireball).toHaveTextContent("Let go to cancel");
+		fireEvent.pointerUp(fireball, RIGHT);
+		expect(read(link).buttons).toMatchObject({ q: false });
+
+		// It never opens a ring, because it doesn't wait for one.
+		fireEvent.pointerDown(frost, { ...RIGHT, clientX: 720, clientY: 230 });
+		fireEvent.pointerMove(frost, { ...RIGHT, clientX: 720, clientY: 130 });
+		expect(frost).toHaveClass("pressed");
+		expect(read(link).buttons).toMatchObject({ e: true });
+		fireEvent.pointerUp(frost, RIGHT);
+
+		draw({ cooldowns: { q: 0, e: 181 } });
+		expect(frost).toHaveClass("cooling");
+		expect(frost).toHaveTextContent("7");
+		const shade = frost.querySelector<HTMLElement>(".cooldown-shade");
+		expect(shade?.style.height).toBe("50%");
+		draw({ cooldowns: { q: 0, e: 90 } });
+		expect(frost).toHaveTextContent("3");
+		expect(shade?.style.height).toBe("25%");
+		fireEvent.pointerDown(frost, { ...RIGHT, clientX: 720, clientY: 230 });
+		expect(link.touch.abilities.e.view.get()).toBeNull();
+		fireEvent.pointerUp(frost, RIGHT);
+		expect(fireball).toHaveClass("ready");
+	});
+
+	it("are crossed out while the Hero is stunned or dead", () => {
+		const { link } = renderOverlay();
+		const buttons = () =>
+			["Attack", "Fireball", "Frost"].map((name) =>
+				screen.getByRole("button", { name }),
+			);
+		for (const changes of [
+			{ effects: [{ kind: "stun", remaining: 9 }] },
+			{ death: { elapsed: 0, duration: 99 } },
+		] satisfies Partial<typeof hero>[]) {
+			act(() => link.frame.set({ ...frame, hero: { ...hero, ...changes } }));
+			for (const button of buttons()) {
+				expect(button).toHaveClass("off");
+				expect(button.querySelector(".cross-line")).toBeInTheDocument();
+			}
+			act(() => link.frame.set(frame));
+			for (const button of buttons()) {
+				expect(button).toHaveClass("ready");
+				expect(button.querySelector(".cross-line")).toBeNull();
+			}
+		}
+	});
+
+	it("take the ring of Attack away for as long as a stun", () => {
+		const { link } = renderOverlay();
+		act(() => link.frame.set(frame));
+		fireEvent.pointerDown(attack(), { ...RIGHT, clientX: 750, clientY: 325 });
+		fireEvent.pointerMove(attack(), { ...RIGHT, clientX: 750, clientY: 225 });
+		const ring = () => document.querySelector(".aim-ring");
+		expect(ring()).toBeInTheDocument();
+		const stunned = { ...hero, effects: [{ kind: "stun", remaining: 9 }] } as const;
+		act(() => link.frame.set({ ...frame, hero: stunned }));
+		expect(ring()).toBeNull();
+		act(() => link.frame.set(frame));
+		expect(ring()).toBeInTheDocument();
+	});
+
 	it("let go when the player can't mean it any more", () => {
 		for (const interrupt of [
 			() => showOn({ width: 390, height: 844, touch: true }),
