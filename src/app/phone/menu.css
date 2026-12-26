@@ -1,0 +1,91 @@
+/* The menu of a match on a phone, and messages in the middle of the screen. */
+
+/* Around them, without a box of its own. */
+.match-panels {
+	display: contents;
+}
+
+.match-panels * {
+	/* A panel may have to scroll, but nothing zooms. */
+	touch-action: pan-y;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+/* In the same place in every phase of a match, open or closed. */
+.phone-button.menu-button {
+	position: fixed;
+	top: 12px;
+	right: calc(var(--edge-right) + 4px);
+	padding: 0 11px;
+}
+
+/* Hangs from its button, at the right edge. */
+.phone-cover.match-menu {
+	place-items: start end;
+	padding-top: 72px;
+	padding-right: calc(var(--edge-right) + 4px);
+}
+
+.match-menu .phone-panel {
+	width: 220px;
+	max-height: calc(100vh - 84px);
+	max-height: calc(100dvh - 84px);
+	padding: 16px;
+}
+
+.match-menu .phone-panel > .phone-button:not(.menu-button) {
+	justify-content: flex-start;
+	gap: 12px;
+	height: 48px;
+	padding: 0 14px;
+	font-size: 24px;
+}
+
+.phone-cover.phone-message {
+	background-color: rgba(8, 14, 10, 0.78);
+}
+
+.phone-cover.phone-message .phone-panel {
+	align-items: center;
+	gap: 20px;
+	padding: 24px 24px 26px;
+	text-align: center;
+}
+
+.phone-cover.phone-message.short .phone-panel {
+	width: 380px;
+	gap: 16px;
+}
+
+.phone-message .phone-panel h1 {
+	font-size: 52px;
+}
+
+.phone-message .phone-panel p {
+	margin-top: 16px;
+}
+
+.phone-answers {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 16px 20px;
+}
+
+.phone-answers .phone-button {
+	height: 48px;
+	padding: 0 20px;
+	font-size: 24px;
+}
+
+.phone-message.short .phone-button {
+	height: 56px;
+}
+
+.phone-answers .phone-button.gold {
+	padding: 0 30px;
+	font-size: 30px;
+}

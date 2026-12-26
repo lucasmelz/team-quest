@@ -30,11 +30,6 @@
 	--stand: 178px;
 }
 
-/* Over everything here, wherever the button is that opens it. */
-.phone-lobby .phone-cover {
-	z-index: 2;
-}
-
 .phone-lobby header,
 .phone-lobby footer {
 	flex: none;
@@ -381,16 +376,6 @@
 
 .phone-quiet {
 	color: var(--quiet);
-}
-
-.phone-panel:focus {
-	outline: none;
-}
-
-.phone-panel-top {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
 }
 
 .phone-settings .phone-panel {
