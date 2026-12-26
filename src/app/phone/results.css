@@ -278,9 +278,21 @@
 	}
 }
 
-/* Room for the names on the smallest phones, where the class says who it is. */
+/* No faces on the smallest phones, where the class says enough. */
 @media (max-width: 639.98px) {
 	.phone-results {
 		--face: 0px;
+		--gap: 4px;
+		--large-text: 16px;
+		--kills: 26px;
+		--deaths: 40px;
+		--damage: 46px;
+		--gear: 100px;
+	}
+
+	.phone-results thead th:first-child {
+		padding-left: 3px;
+		font-size: 13px;
+		white-space: nowrap;
 	}
 }
