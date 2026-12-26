@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	within,
+} from "@testing-library/react";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadName } from "../../online/profile";
@@ -74,7 +81,7 @@ const renderRoom = async (isHost: boolean, state: RoomState) => {
 	render(<RouterProvider router={router} />);
 	const set = (next: RoomState) => act(async () => store.set(next));
 	await set(state);
-	return { set, host, sit, rename };
+	return { set, host, sit, rename, router };
 };
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
@@ -218,33 +225,258 @@ describe("the lobby on a phone", () => {
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
-	it("has the link behind Invite, or why there is none", async () => {
-		const writeText = vi
-			.spyOn(navigator.clipboard, "writeText")
-			.mockResolvedValue();
-		const { set } = await renderRoom(true, lobby(0, [HOST]));
-		fireEvent.click(button("Invite"));
-		await act(async () => {
-			fireEvent.click(button("Copy link"));
-		});
-		expect(writeText).toHaveBeenCalledExactlyOnceWith(
-			expect.stringMatching(/\/room\/teamquest-1$/),
-		);
-		expect(button("Copied")).toBeInTheDocument();
-
-		await set(lobby(0, [HOST], {}, { server: "unreachable" }));
-		expect(screen.queryByRole("button", { name: /^Cop/ })).toBeNull();
-		expect(screen.getByRole("status")).toHaveTextContent(
-			/isn't answering, .* You can still play with bots\./,
-		);
-	});
-
 	it("shows only the icon of Leave where there is little room", async () => {
 		await renderRoom(true, lobby(0));
 		const leave = screen.getByRole("link", { name: "Leave" });
 		expect(leave).toHaveTextContent("Leave");
 		showOn({ ...PHONE, width: 667, height: 331 });
 		expect(leave).toHaveTextContent("");
+	});
+});
+
+/** Gives the browser something that it doesn't have in these tests. */
+const give = (name: "share" | "wakeLock", value: unknown) =>
+	Object.defineProperty(navigator, name, { value, configurable: true });
+const takeBack = () => {
+	for (const name of ["share", "wakeLock"]) Reflect.deleteProperty(navigator, name);
+};
+
+describe("inviting friends on a phone", () => {
+	afterEach(takeBack);
+
+	const openPanel = async (state = lobby(0, [HOST])) => {
+		const room = await renderRoom(true, state);
+		fireEvent.click(button("Invite"));
+		return room;
+	};
+	const tap = (name: string) =>
+		act(async () => {
+			fireEvent.click(button(name));
+		});
+	const linkField = () => screen.queryByLabelText("Link to this Room");
+	const refuse = (name: string) =>
+		vi.fn(async () => {
+			throw new DOMException("No", name);
+		});
+
+	it("shares the link with the phone's own menu", async () => {
+		const share = vi.fn(async () => {});
+		give("share", share);
+		await openPanel();
+		await tap("Share link");
+		expect(share).toHaveBeenCalledExactlyOnceWith({
+			title: "Team Quest",
+			url: expect.stringMatching(/\/room\/teamquest-1$/),
+		});
+		expect(button("Share link")).toHaveClass("gold");
+		expect(button("Copy link")).not.toHaveClass("gold");
+		expect(linkField()).toBeNull();
+	});
+
+	it("takes a menu closed without sending for no error", async () => {
+		const onError = vi.spyOn(console, "error").mockReturnValue();
+		give("share", refuse("AbortError"));
+		await openPanel();
+		await tap("Share link");
+		expect(button("Share link")).toBeEnabled();
+		expect(onError).not.toHaveBeenCalled();
+	});
+
+	it("goes on with Copy link when the menu doesn't work", async () => {
+		const onError = vi.spyOn(console, "error").mockReturnValue();
+		give("share", refuse("NotAllowedError"));
+		await openPanel();
+		await tap("Share link");
+		expect(onError).toHaveBeenCalledOnce();
+		expect(screen.queryByRole("button", { name: "Share link" })).toBeNull();
+		expect(button("Copy link")).toHaveClass("gold");
+	});
+
+	it("copies the link where there is no such menu, and says so", async () => {
+		const writeText = vi
+			.spyOn(navigator.clipboard, "writeText")
+			.mockResolvedValue();
+		await openPanel();
+		expect(screen.queryByRole("button", { name: "Share link" })).toBeNull();
+		expect(button("Copy link")).toHaveClass("gold");
+		await tap("Copy link");
+		expect(writeText).toHaveBeenCalledExactlyOnceWith(
+			expect.stringMatching(/\/room\/teamquest-1$/),
+		);
+		expect(button("Copied")).toBeInTheDocument();
+	});
+
+	it("shows the link when it can't be copied", async () => {
+		vi.spyOn(console, "error").mockReturnValue();
+		vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("No"));
+		give("share", async () => {});
+		await openPanel();
+		await tap("Copy link");
+		expect(screen.getByRole("alert")).toHaveTextContent(/by hand/);
+		expect(linkField()).toHaveValue(
+			new URL("/room/teamquest-1", window.location.href).href,
+		);
+	});
+
+	it("says when the link isn't there yet, or can't be", async () => {
+		const { set, host } = await renderRoom(
+			true,
+			lobby(0, [HOST], {}, { server: "connecting" }),
+		);
+		const note = () => screen.getByRole("status").textContent;
+		expect(button("Getting link…")).toBeDisabled();
+		expect(note()).toMatch(/^Keep this page open and your screen on\./);
+
+		await set(lobby(0, [HOST], {}, { server: "unreachable" }));
+		expect(button("No link")).toBeDisabled();
+		expect(note()).toMatch(/isn't answering, .* You can still play with bots\.$/);
+		fireEvent.click(button("Start"));
+		expect(host.start).toHaveBeenCalledOnce();
+
+		await set(lobby(0, BOTH, {}, { server: "unreachable" }));
+		expect(note()).toMatch(/You can still start with everyone who is here\.$/);
+
+		await set(lobby(0, [HOST]));
+		expect(button("Invite")).toBeEnabled();
+		expect(note()).toMatch(/The match runs on your phone\.$/);
+	});
+
+	it("tells a Guest why there is no link, but nothing about hosting", async () => {
+		const { set } = await renderRoom(false, lobby(1));
+		const note = () => screen.getByRole("status");
+		expect(note()).toHaveTextContent(/^Waiting for the Host/);
+		await set(lobby(1, BOTH, {}, { server: "unreachable" }));
+		expect(note()).toHaveTextContent(
+			/isn't answering, so nobody new can join for now\. Waiting for the Host/,
+		);
+	});
+
+	it("keeps an open panel when the server stops answering", async () => {
+		const { set } = await openPanel();
+		await set(lobby(0, [HOST], {}, { server: "unreachable" }));
+		const panel = within(screen.getByRole("dialog"));
+		expect(panel.queryByRole("button", { name: "Copy link" })).toBeNull();
+		expect(panel.getByRole("status")).toHaveTextContent(
+			/The link will be here once the server answers\.$/,
+		);
+		await set(lobby(0, [HOST]));
+		expect(panel.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
+	});
+});
+
+describe("the screen of a Host's phone", () => {
+	/** A stand-in for the browser's wake lock. */
+	const giveWakeLock = () => {
+		const locks: { released: boolean; release: () => Promise<void> }[] = [];
+		const request = vi.fn(async () => {
+			const lock = {
+				released: false,
+				release: async () => void (lock.released = true),
+			};
+			locks.push(lock);
+			return lock;
+		});
+		give("wakeLock", { request });
+		const held = () => locks.filter(({ released }) => !released).length;
+		return { request, locks, held };
+	};
+	let visibility: DocumentVisibilityState;
+	const show = (next: DocumentVisibilityState) =>
+		act(async () => {
+			visibility = next;
+			document.dispatchEvent(new Event("visibilitychange"));
+		});
+	const match: RoomState = {
+		phase: "match",
+		players: BOTH,
+		playerId: 0,
+		match: 1,
+		bots: [1, 2, 4, 5],
+		pause: null,
+	};
+
+	beforeEach(() => {
+		visibility = "visible";
+		vi.spyOn(document, "visibilityState", "get").mockImplementation(
+			() => visibility,
+		);
+	});
+	afterEach(takeBack);
+
+	it("stays on from the lobby until they leave", async () => {
+		const { request, held } = giveWakeLock();
+		const { set, router } = await renderRoom(true, lobby(0, [HOST]));
+		expect(held()).toBe(1);
+		await set(match);
+		await set(lobby(0, [HOST]));
+		expect(held()).toBe(1);
+		expect(request).toHaveBeenCalledExactlyOnceWith("screen");
+
+		await act(() => router.navigate("/"));
+		expect(held()).toBe(0);
+		await show("visible");
+		expect(held()).toBe(0);
+	});
+
+	it("stays on again after they were in another app", async () => {
+		const { locks, held } = giveWakeLock();
+		const { set } = await renderRoom(true, lobby(0));
+		await set(match);
+		// The browser takes it back.
+		for (const lock of locks) lock.released = true;
+		await show("hidden");
+		expect(held()).toBe(0);
+		await show("visible");
+		expect(held()).toBe(1);
+	});
+
+	it("may turn off once the Room is closed", async () => {
+		const { held } = giveWakeLock();
+		const { set } = await renderRoom(true, lobby(0));
+		await set({ phase: "closed", problem: "over" });
+		expect(held()).toBe(0);
+	});
+
+	it("lets go of a wake lock that comes after they have left", async () => {
+		const { request, held } = giveWakeLock();
+		const make = request.getMockImplementation()!;
+		let answer = () => {};
+		request.mockImplementation(async () => {
+			await new Promise<void>((resolve) => (answer = resolve));
+			return make();
+		});
+		const { router } = await renderRoom(true, lobby(0, [HOST]));
+		await act(() => router.navigate("/"));
+		await act(async () => answer());
+		expect(held()).toBe(0);
+	});
+
+	it("asks again with the next tap if the browser refuses", async () => {
+		const { request, held } = giveWakeLock();
+		request.mockRejectedValueOnce(new DOMException("No", "NotAllowedError"));
+		await renderRoom(true, lobby(0));
+		expect(held()).toBe(0);
+		await act(async () => {
+			fireEvent.click(button("Mute sounds"));
+		});
+		expect(held()).toBe(1);
+	});
+
+	it("does without in a browser that has no wake lock", async () => {
+		const { set } = await renderRoom(true, lobby(0));
+		await set(match);
+		await show("visible");
+		await set(lobby(0));
+		expect(button("Start")).toBeInTheDocument();
+	});
+
+	it("isn't kept on for a Guest, or on a computer", async () => {
+		const { request } = giveWakeLock();
+		await renderRoom(false, lobby(1));
+		cleanup();
+		showOn({ width: 1440, height: 900, touch: false });
+		await renderRoom(true, lobby(0));
+		expect(request).not.toHaveBeenCalled();
 	});
 });
 
