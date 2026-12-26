@@ -17,6 +17,13 @@
 	/* How large a pixel of the art is: always a whole number. */
 	--scenery-pixel: 2px;
 	--hero-pixel: 3px;
+	/*
+	 * How far controls and text on a phone stay from its edges: clear of the notch
+	 * and the home bar. Backgrounds go all the way.
+	 */
+	--edge-left: max(12px, env(safe-area-inset-left, 0px));
+	--edge-right: max(12px, env(safe-area-inset-right, 0px));
+	--edge-bottom: max(12px, env(safe-area-inset-bottom, 0px));
 }
 
 @media (min-width: 1800px) and (min-height: 961px) {
