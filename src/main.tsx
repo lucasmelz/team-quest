@@ -9,6 +9,7 @@ import "@fontsource/atkinson-hyperlegible/700.css";
 import "@fontsource/jersey-10/400.css";
 import "@fontsource/jersey-20/400.css";
 import "./index.css";
+import "./app/phone/phone.css";
 
 const router = createHashRouter(
 	appRoutes({
