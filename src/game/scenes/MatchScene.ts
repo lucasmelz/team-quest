@@ -15,6 +15,7 @@ import {
 import { DeviceInput } from "../input/DeviceInput";
 import type { HeroControls } from "../input/HeroControls";
 import { AimView } from "../match/AimView";
+import { GreyPicture } from "../match/GreyPicture";
 import { MatchView } from "../match/MatchView";
 import type { PhoneLink } from "../phoneLink";
 import { SoundPlayer } from "../sound/SoundPlayer";
@@ -59,6 +60,8 @@ export abstract class MatchScene extends Phaser.Scene {
 	private controls!: HeroControls;
 	/** How the player aims. A mouse shows that itself. */
 	private aim: AimView | undefined;
+	/** Shown while the player is dead. On a computer, the HUD is enough. */
+	private grey: GreyPicture | undefined;
 	private sounds!: SoundPlayer;
 	private results: Phaser.Time.TimerEvent | undefined;
 
@@ -88,6 +91,7 @@ export abstract class MatchScene extends Phaser.Scene {
 			this.phone.touch.useMap(this.map);
 			this.controls = this.phone.touch;
 			this.aim = new AimView(this, this.view);
+			this.grey = new GreyPicture(this);
 		} else {
 			this.controls = new DeviceInput(this);
 		}
@@ -106,6 +110,7 @@ export abstract class MatchScene extends Phaser.Scene {
 		const hero = state.heroes.find(({ id }) => id === this.playerId);
 		if (!phone || !hero) return;
 		this.aim?.draw(hero, phone.touch.aiming(hero, state));
+		this.grey?.show(hero.death !== null);
 		const isCovered = bots.includes(hero.id);
 		phone.frame.set({ state, hero, isCovered, map, tiled });
 	}
@@ -118,9 +123,11 @@ export abstract class MatchScene extends Phaser.Scene {
 
 	/**
 	 * Shows the minimap and the HUD. There has to be a match by then. `isCovered`
-	 * is whether a bot plays the player's Hero now.
+	 * is whether a bot plays the player's Hero now. On a phone, the page has both.
 	 */
 	protected showOverlays(isCovered: () => boolean = () => false) {
+		this.game.events.once(Phaser.Core.Events.POST_RENDER, this.onReady);
+		if (this.phone) return;
 		const getState = () => this.drawn;
 		const minimap: MinimapData = {
 			map: this.tiled,
@@ -136,7 +143,6 @@ export abstract class MatchScene extends Phaser.Scene {
 			bases: { blue: blue.base, red: red.base },
 		};
 		this.scene.launch("Hud", hud);
-		this.game.events.once(Phaser.Core.Events.POST_RENDER, this.onReady);
 	}
 
 	/** Tells `onEnded` about the end of a match, a moment later. */

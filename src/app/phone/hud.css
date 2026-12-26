@@ -1,0 +1,170 @@
+/*
+ * What a player reads during a match on a phone. All of it is at the top, where
+ * no thumb is, and touches go through it. Sizes are in px, as on the other
+ * screens for phones, and frames lie outside of them.
+ */
+
+.hud {
+	color: var(--text);
+	font-family: var(--label);
+	line-height: 1;
+	white-space: nowrap;
+	/* Safari would make some of the text larger on a phone that lies down. */
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+
+.hud [data-team="blue"] {
+	--team: #3b82f6;
+	--team-light: #8bb8ff;
+	--team-dark: #1f4fa8;
+}
+
+.hud [data-team="red"] {
+	--team: #ef4444;
+	--team-light: #ff9c9c;
+	--team-dark: #a82626;
+}
+
+/* Readable on any ground. */
+.hud-outlined {
+	text-shadow:
+		0 2px 0 var(--ink),
+		0 -2px 0 var(--ink),
+		2px 0 0 var(--ink),
+		-2px 0 0 var(--ink);
+}
+
+.hud-health {
+	position: absolute;
+	top: 12px;
+	left: calc(var(--edge-left) + 4px);
+	width: 168px;
+	height: 24px;
+	background-color: var(--panel);
+	color: #fff;
+	font-size: 20px;
+	line-height: 23px;
+	text-align: center;
+}
+
+.hud-health > span {
+	position: absolute;
+	inset: 0;
+}
+
+/* What is left. Its width is in the page. */
+.hud-health > span:first-child {
+	right: auto;
+	background-color: var(--team);
+	box-shadow:
+		inset 0 4px 0 var(--team-light),
+		inset 0 -4px 0 var(--team-dark);
+}
+
+.hud-gold {
+	position: absolute;
+	top: 46px;
+	left: calc(var(--edge-left) + 4px);
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	height: 24px;
+}
+
+.hud-gold > span {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	color: var(--bright-gold);
+	font-size: 24px;
+}
+
+.hud-gold > .hud-hint {
+	gap: 6px;
+	height: 22px;
+	padding: 0 8px;
+	background-color: #5a3d17;
+	font-size: 16px;
+}
+
+.hud .hud-hint .icon {
+	width: 11px;
+	height: 11px;
+}
+
+.hud-score {
+	position: absolute;
+	top: 4px;
+	left: calc(50% - 80px);
+	display: grid;
+	grid-template-columns: 42px 1fr 42px;
+	width: 160px;
+	height: 32px;
+	background-color: var(--panel);
+	font-size: 26px;
+	line-height: 30px;
+	text-align: center;
+}
+
+.hud-score [data-team] {
+	background-color: var(--team-dark);
+	color: #fff;
+}
+
+/* The menu button is to the right of it. */
+.hud-minimap {
+	position: absolute;
+	top: 12px;
+	right: calc(var(--edge-right) + 66px);
+}
+
+.hud-message {
+	position: absolute;
+	top: 52px;
+	right: 0;
+	left: 0;
+	display: flex;
+	justify-content: center;
+}
+
+.hud-message p {
+	box-sizing: border-box;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	gap: 10px;
+	max-width: 240px;
+	margin: 0;
+	padding: 7px 14px 9px;
+	background-color: var(--panel);
+	font-size: 20px;
+	text-align: center;
+	/* Longer ones go on in a second line. */
+	white-space: normal;
+	text-wrap: balance;
+}
+
+.hud-message p > span > * {
+	display: block;
+}
+
+.hud-message .large {
+	font-size: 24px;
+}
+
+.hud-message small {
+	margin-top: 3px;
+	color: var(--quiet);
+	font-size: 17px;
+}
+
+/*
+ * Until the menu button is there, Leave and Mute go under the minimap, so that
+ * they don't cover the health.
+ */
+.match-overlay:has(.hud) ~ .match-controls {
+	top: 80px;
+	right: calc(var(--edge-right) + 4px);
+	left: auto;
+}

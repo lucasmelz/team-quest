@@ -12,6 +12,7 @@ import "./index.css";
 import "./app/phone/phone.css";
 import "./app/phone/screens.css";
 import "./app/phone/match.css";
+import "./app/phone/hud.css";
 
 const router = createHashRouter(
 	appRoutes({
