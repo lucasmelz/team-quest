@@ -10,6 +10,7 @@ import "@fontsource/jersey-10/400.css";
 import "@fontsource/jersey-20/400.css";
 import "./index.css";
 import "./app/phone/phone.css";
+import "./app/phone/screens.css";
 import "./app/phone/match.css";
 
 const router = createHashRouter(

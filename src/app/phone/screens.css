@@ -1,0 +1,220 @@
+/* The start menu, "Turn your phone", and the plain screens with only text. */
+
+/* Around every screen, without a box of its own. */
+.app {
+	display: contents;
+}
+
+/*
+ * Beneath "Turn your phone". Whatever is too wide for an upright phone would make
+ * the browser zoom out.
+ */
+.app[inert] {
+	display: block;
+	overflow-x: clip;
+}
+
+.phone-start {
+	--scenery-pixel: 1px;
+	position: relative;
+	box-sizing: border-box;
+	min-height: 100vh;
+	/* The part that the browser's bars leave free. */
+	min-height: 100dvh;
+	padding: 26px var(--edge-right) var(--edge-bottom) var(--edge-left);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+}
+
+.phone-start h1,
+.turn-game {
+	margin: 0;
+	font-family: var(--title);
+	font-weight: 400;
+	font-size: 104px;
+	line-height: 0.85;
+	white-space: nowrap;
+	text-shadow:
+		0 4px 0 #c98a2b,
+		0 8px 0 #5a3218,
+		0 12px 0 #0a120d;
+}
+
+.phone-start p {
+	margin: 26px 0 0;
+	font-size: 15px;
+	line-height: 1.3;
+	text-shadow:
+		0 2px 0 var(--ink),
+		0 -2px 0 var(--ink),
+		2px 0 0 var(--ink),
+		-2px 0 0 var(--ink);
+}
+
+.phone-start > .phone-button {
+	width: 168px;
+	height: 60px;
+	margin-top: 20px;
+	padding-bottom: 4px;
+	font-size: 40px;
+}
+
+.phone-corners {
+	position: absolute;
+	right: var(--edge-right);
+	bottom: calc(var(--edge-bottom) + 4px);
+	left: var(--edge-left);
+	display: flex;
+	justify-content: space-between;
+}
+
+/* Above everything else, also "Leave the Room?". */
+.turn-phone {
+	--scenery-pixel: 2px;
+	position: fixed;
+	inset: 0;
+	z-index: 10;
+	box-sizing: border-box;
+	overflow: hidden;
+	/* The page beneath doesn't scroll along. */
+	touch-action: pinch-zoom;
+	padding: min(96px, 11.4vh) 28px 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.turn-game {
+	font-size: min(72px, 18.5vw);
+}
+
+.turn-panel {
+	box-sizing: border-box;
+	width: 306px;
+	max-width: 100%;
+	margin-top: min(56px, 7vh);
+	padding: 28px 20px 24px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 22px;
+	background-color: var(--panel);
+}
+
+.turn-panel h1 {
+	margin: 0;
+	font-family: var(--title);
+	font-weight: 400;
+	font-size: 44px;
+	line-height: 0.85;
+}
+
+.turn-panel p {
+	margin: 0;
+	font-size: 16px;
+	line-height: 1.4;
+}
+
+.turn-panel .turn-help {
+	color: var(--quiet);
+	font-size: 14px;
+}
+
+.turn-picture {
+	display: flex;
+	align-items: center;
+	gap: 24px;
+}
+
+.turn-picture .icon {
+	width: 33px;
+	height: 33px;
+	transform: rotate(90deg);
+}
+
+/* Two phones, whose border is the case around the screen. */
+.turn-before,
+.turn-after {
+	box-sizing: border-box;
+	border: solid;
+}
+
+.turn-before {
+	width: 52px;
+	height: 92px;
+	border-color: var(--raised);
+	border-width: 16px 8px;
+	background-color: var(--page);
+}
+
+.turn-after {
+	width: 92px;
+	height: 52px;
+	border-color: var(--gold);
+	border-width: 8px 16px;
+	background-color: var(--bright-gold);
+}
+
+/* Connecting, and why someone can't get in. */
+.on-phone .screen {
+	min-height: 100vh;
+	min-height: 100dvh;
+	gap: 16px;
+	padding: 12px var(--edge-right) var(--edge-bottom) var(--edge-left);
+}
+
+.on-phone :is(.screen, .credits) h1 {
+	font-size: 52px;
+	line-height: 0.85;
+}
+
+.on-phone .screen p {
+	max-width: 520px;
+	font-size: 16px;
+}
+
+.on-phone .screen .button {
+	display: flex;
+	align-items: center;
+	min-height: 48px;
+	padding: 0 24px 2px;
+	font-size: 26px;
+}
+
+.on-phone .credits {
+	min-height: 100dvh;
+	padding: 12px max(var(--edge-right), 50vw - 24rem) calc(var(--edge-bottom) + 12px)
+		max(var(--edge-left), 50vw - 24rem);
+}
+
+.on-phone .credits h1 {
+	margin: 12px 0 16px;
+}
+
+/* Links and summaries are large enough for a thumb. */
+.on-phone :is(.screen, .credits) > a:not(.button),
+.on-phone .credits dd li {
+	display: flex;
+	align-items: center;
+	width: fit-content;
+	min-height: 44px;
+}
+
+.on-phone .credits dd a,
+.on-phone .credits summary {
+	padding-block: 10px;
+}
+
+/* In one line with the first of the links next to it. */
+.on-phone .credits dt {
+	padding-top: 10px;
+}
+
+.on-phone .credits dt:first-child {
+	padding-top: 0;
+}

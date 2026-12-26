@@ -1,6 +1,7 @@
 import { Navigate, type RouteObject } from "react-router";
 import { CreditsRoute, type LoadCredits } from "./CreditsRoute";
 import { type LoadGame, PracticeRoute } from "./PracticeRoute";
+import { PhoneFrame } from "./phone/PhoneFrame";
 import { type LoadOnlineGame, type OpenRoom, RoomRoute } from "./RoomRoute";
 import { StartMenu } from "./StartMenu";
 
@@ -31,14 +32,19 @@ export const appRoutes = ({
 	openRoom,
 	loadCredits = loadAllCredits,
 }: AppOptions): RouteObject[] => [
-	{ path: "/", element: <StartMenu /> },
 	{
-		path: "/room/:id",
-		element: <RoomRoute openRoom={openRoom} loadGame={loadOnlineGame} />,
+		element: <PhoneFrame />,
+		children: [
+			{ path: "/", element: <StartMenu /> },
+			{
+				path: "/room/:id",
+				element: <RoomRoute openRoom={openRoom} loadGame={loadOnlineGame} />,
+			},
+			{ path: "/credits", element: <CreditsRoute loadCredits={loadCredits} /> },
+			...(loadGame
+				? [{ path: "/practice", element: <PracticeRoute loadGame={loadGame} /> }]
+				: []),
+			{ path: "*", element: <Navigate to="/" replace /> },
+		],
 	},
-	{ path: "/credits", element: <CreditsRoute loadCredits={loadCredits} /> },
-	...(loadGame
-		? [{ path: "/practice", element: <PracticeRoute loadGame={loadGame} /> }]
-		: []),
-	{ path: "*", element: <Navigate to="/" replace /> },
 ];

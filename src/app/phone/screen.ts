@@ -35,8 +35,20 @@ const QUERIES = {
 const matches = (query: keyof typeof QUERIES) =>
 	window.matchMedia(QUERIES[query]).matches;
 
+/**
+ * A tablet, also while its keyboard leaves less than 500 px of the page. A
+ * browser that doesn't tell the size counts as a phone.
+ */
+const isLargeDevice = () => {
+	const { width, height } = window.screen;
+	return Math.min(width, height) >= 500;
+};
+
 const measure = (): Screen => {
-	const phone = matches("coarse") && (matches("narrow") || matches("low"));
+	const phone =
+		matches("coarse") &&
+		(matches("narrow") || matches("low")) &&
+		!isLargeDevice();
 	if (!phone) return NOT_A_PHONE;
 	return {
 		phone,
