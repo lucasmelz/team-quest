@@ -38,7 +38,7 @@ export const ButtonPicture = ({ children }: { children: ReactNode }) => (
 
 /** What the joystick of a match looks like, at half its size. */
 export const JoystickPicture = () => (
-	<span className="control-picture joystick" aria-hidden>
+	<span className="control-picture joystick-picture" aria-hidden>
 		<svg viewBox="0 0 30 30" shapeRendering="crispEdges">
 			<path className="ring" d={JOYSTICK.ring} />
 			<path className="inside" d={JOYSTICK.inside} />
