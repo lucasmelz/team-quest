@@ -4,11 +4,14 @@ const PIXEL = 4;
 /** The corners of a circle, clockwise from the right end of its top row. */
 const cornersOf = (size: number, inset: number) => {
 	const radius = size / PIXEL / 2;
+	/** With an odd number of squares, one is right in the middle of a row. */
+	const middle = Number.isInteger(radius) ? 0 : 0.5;
 	/** How far each row begins from the left side, from the top to the middle. */
 	const starts = Array.from({ length: Math.ceil(radius) }, (_, row) => {
 		const up = radius - row - 0.5;
 		// A square belongs to the circle if its middle is inside.
-		const half = Math.floor(Math.sqrt(radius ** 2 - up ** 2) + 0.5);
+		const reach = Math.sqrt(radius ** 2 - up ** 2);
+		const half = Math.floor(reach + 0.5 - middle) + middle;
 		return (radius - half) * PIXEL;
 	});
 	const topRight = starts.flatMap((start, row) => [
