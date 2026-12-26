@@ -19,6 +19,8 @@ export type Drag = {
 };
 
 type Handlers = {
+	/** Asked first. If not, the button ignores the whole touch. */
+	canPress?: () => boolean;
 	down?: () => void;
 	/** The thumb was lifted. `drag` is what it was doing until then. */
 	up?: (drag: Drag) => void;
@@ -42,7 +44,7 @@ export class DragButton implements TouchTarget {
 	}
 
 	down(id: number, at: Point) {
-		if (this.touch) return;
+		if (this.touch || this.handlers.canPress?.() === false) return;
 		this.touch = { id, from: at, wasFar: false };
 		this.view.set({ stage: "pressed", x: 0, y: 0 });
 		this.handlers.down?.();

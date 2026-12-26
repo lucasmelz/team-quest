@@ -1,8 +1,11 @@
 import { useEffect } from "react";
 import type { PhoneLink } from "../../game/phoneLink";
+import { AbilityButton } from "./AbilityButton";
 import { AttackButton } from "./AttackButton";
 import { JoystickPad } from "./JoystickPad";
+import { MatchHud } from "./MatchHud";
 import { useLetGo } from "./useLetGo";
+import { useWatched } from "./useWatched";
 
 type MatchOverlayProps = {
 	link: PhoneLink;
@@ -13,6 +16,7 @@ type MatchOverlayProps = {
 /** Everything over the game that belongs to a match on a phone. */
 export const MatchOverlay = ({ link, isBlocked }: MatchOverlayProps) => {
 	useLetGo(link.touch.letGo, isBlocked);
+	const isDead = useWatched(link.frame, (shown) => Boolean(shown?.hero.death));
 
 	// No menu from a long press, also not on the picture.
 	useEffect(() => {
@@ -23,7 +27,10 @@ export const MatchOverlay = ({ link, isBlocked }: MatchOverlayProps) => {
 
 	return (
 		<div className="match-overlay" inert={isBlocked}>
-			<JoystickPad joystick={link.touch.joystick} />
+			<MatchHud {...link} />
+			{!isDead && <JoystickPad joystick={link.touch.joystick} />}
+			<AbilityButton slot="q" link={link} />
+			<AbilityButton slot="e" link={link} />
 			<AttackButton {...link} />
 		</div>
 	);

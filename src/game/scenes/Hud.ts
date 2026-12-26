@@ -1,12 +1,11 @@
 import * as Phaser from "phaser";
 import { ABILITY_KEYS } from "../../sim/abilities";
-import { hasEffect } from "../../sim/effects";
 import { GEAR_SLOTS, maxHealth } from "../../sim/gear";
-import { STEPS_PER_SECOND } from "../../sim/simulation";
 import { teamScore } from "../../sim/result";
-import type { HeroState, MatchState, Team } from "../../sim/state";
+import type { MatchState, Team } from "../../sim/state";
 import type { Rect } from "../../sim/tileGrid";
 import { GEAR_KEYS } from "../input/gearKeys";
+import { coveredText, healthText, whyHelpless } from "../match/heroTexts";
 import { formatMatchTime } from "../match/matchTime";
 import { teamColors } from "../match/teamColors";
 import { ABILITY_BOX, AbilityBox } from "./AbilityBox";
@@ -21,7 +20,7 @@ const SCORE = { y: 3, height: 34, points: 44, time: 80, textSize: 27 };
 /** Under the score. */
 const COVERED = {
 	y: 56,
-	text: "A bot is playing for you. Move or attack to take over.",
+	text: `${coveredText.what} ${coveredText.todo}`,
 };
 
 export type HudData = {
@@ -105,14 +104,12 @@ export class Hud extends Phaser.Scene {
 		const hero = this.findHero();
 		if (!hero) return;
 
-		const full = maxHealth(hero);
-		this.drawHealth(hero.team, hero.health / full);
-		// Rounded up, so that only the dead have none.
-		this.healthText.setText(`${Math.ceil(hero.health)} / ${full}`);
+		this.drawHealth(hero.team, hero.health / maxHealth(hero));
+		this.healthText.setText(healthText(hero));
 
 		for (const ability of this.abilities) ability.draw(hero);
 		this.gear.draw(hero, this.hudData.bases[hero.team]);
-		this.helplessText.setText(this.whyHelpless(hero));
+		this.helplessText.setText(whyHelpless(hero) ?? "");
 	}
 
 	private addHealthBar(x: number, y: number) {
@@ -160,15 +157,6 @@ export class Hud extends Phaser.Scene {
 	private findHero() {
 		const { getHeroId, getState } = this.hudData;
 		return getState().heroes.find(({ id }) => id === getHeroId());
-	}
-
-	private whyHelpless(hero: HeroState) {
-		if (hero.death) {
-			const { elapsed, duration } = hero.death;
-			const seconds = Math.ceil((duration - elapsed) / STEPS_PER_SECOND);
-			return `Respawning in ${seconds}`;
-		}
-		return hasEffect(hero, "stun") ? "Stunned" : "";
 	}
 
 	private addText(x: number, y: number, size: number, stroke = 0) {

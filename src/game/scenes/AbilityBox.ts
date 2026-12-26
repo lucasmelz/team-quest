@@ -1,10 +1,10 @@
 import type * as Phaser from "phaser";
 import { abilitiesOf, cooldownSteps } from "../../sim/abilities";
-import { hasEffect } from "../../sim/effects";
 import { STEPS_PER_SECOND } from "../../sim/simulation";
 import type { AbilityKey, HeroState } from "../../sim/state";
 import { abilityNames } from "../abilityNames";
 import { abilityIcons } from "../icons";
+import { isHelpless } from "../isHelpless";
 import { PixelBox } from "./PixelBox";
 import {
 	type AddText,
@@ -88,8 +88,8 @@ export class AbilityBox {
 		const ability = abilitiesOf[hero.heroClass][this.key];
 		const cooldown = hero.cooldowns[this.key];
 		const isReady = cooldown === 0;
-		const isHelpless = Boolean(hero.death) || hasEffect(hero, "stun");
-		const canUse = isReady && !isHelpless;
+		const helpless = isHelpless(hero);
+		const canUse = isReady && !helpless;
 
 		this.box.setColors(
 			canUse ? COLORS.ready : COLORS.panel,
@@ -97,7 +97,7 @@ export class AbilityBox {
 		);
 		const icon = abilityIcons[ability];
 		this.icon
-			.setTexture(isHelpless ? greyOf(this.scene, icon) : icon)
+			.setTexture(helpless ? greyOf(this.scene, icon) : icon)
 			.setAlpha(canUse ? 1 : FAINT);
 		this.shade.setScale(1, cooldown / cooldownSteps(ability));
 		this.secondsText

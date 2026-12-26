@@ -1,14 +1,16 @@
 import type * as Phaser from "phaser";
-import {
-	GEAR_SLOTS,
-	type BuyProblem,
-	buyProblem,
-	nextPrice,
-} from "../../sim/gear";
+import { GEAR_SLOTS, buyProblem } from "../../sim/gear";
 import type { GearSlot, HeroState } from "../../sim/state";
 import type { Rect } from "../../sim/tileGrid";
 import { gearIconOf } from "../icons";
 import { GEAR_KEYS } from "../input/gearKeys";
+import {
+	PROBLEM_MS,
+	explainProblem,
+	gearNames,
+	gearOffer,
+	whereToBuy,
+} from "../match/gearTexts";
 import { PixelBox } from "./PixelBox";
 import {
 	type AddText,
@@ -28,14 +30,11 @@ const TIER = { count: 3, size: 7, gap: 2, fromRight: 6 };
 /** From the boxes up to the middle of the gold. */
 const GOLD_ABOVE = 20;
 
-const NAMES: Record<GearSlot, string> = {
-	weapon: "Weapon",
-	armour: "Armour",
-	boots: "Boots",
+/** What to do next, if there is something to buy. */
+const HINTS = {
+	here: "Press 1, 2 or 3 to buy",
+	base: "You can afford gear. Buy in your base",
 };
-
-/** How long the answer to a key that bought nothing stays, in ms. */
-const PROBLEM_MS = 2500;
 
 /** One slot: what the Hero wears, its key, its tier and what the next one costs. */
 class GearBox {
@@ -76,7 +75,7 @@ class GearBox {
 		const addLeft = (fromTop: number) =>
 			addText(x + TEXT.x, y + fromTop, TEXT.size).setOrigin(0, 0.5);
 		this.keyText = addLeft(TEXT.nameY).setText(GEAR_KEYS[slot].label);
-		const nameText = addLeft(TEXT.nameY).setText(NAMES[slot]);
+		const nameText = addLeft(TEXT.nameY).setText(gearNames[slot]);
 		placeInRow([this.keyText, nameText], x + TEXT.x, TEXT.gap);
 		this.priceText = addLeft(TEXT.priceY);
 
@@ -94,9 +93,8 @@ class GearBox {
 	}
 
 	draw(hero: HeroState, base: Rect) {
-		const price = nextPrice(hero, this.slot);
-		const canBuy = buyProblem(hero, this.slot, base) === null;
-		const isEnough = price !== null && hero.gold >= price;
+		const { price, missing, canBuy } = gearOffer(hero, this.slot, base);
+		const isEnough = price !== null && missing === 0;
 		this.box.setColors(COLORS.panel, canBuy ? COLORS.gold : COLORS.ink);
 		this.icon.setTexture(gearIconOf(hero.heroClass, this.slot, hero.gear));
 		this.tiers.forEach((tier, index) =>
@@ -147,7 +145,9 @@ export class GearPanel {
 		for (const box of this.boxes) box.draw(hero, base);
 		this.goldText.setText(`${hero.gold} gold`);
 		const isProblem = this.scene.time.now < this.problem.until;
-		this.hintText.setText(isProblem ? this.problem.text : hintFor(hero, base));
+		const where = whereToBuy(hero, base);
+		const hint = where ? HINTS[where] : "";
+		this.hintText.setText(isProblem ? this.problem.text : hint);
 		setTextColor(this.hintText, isProblem ? COLORS.problem : COLORS.text);
 		// It ends with the boxes, unless there is a lot of gold.
 		const { x, width } = this.goldText;
@@ -161,34 +161,9 @@ export class GearPanel {
 		const problem = buyProblem(hero, slot, base);
 		this.problem = problem
 			? {
-					text: explain(problem, hero, slot),
+					text: explainProblem(problem, hero, slot),
 					until: this.scene.time.now + PROBLEM_MS,
 				}
 			: { text: "", until: 0 };
 	}
 }
-
-const explain = (problem: BuyProblem, hero: HeroState, slot: GearSlot) => {
-	switch (problem) {
-		case "dead":
-			return "You can't buy while you are dead";
-		case "complete":
-			return `You have the best ${NAMES[slot].toLowerCase()}`;
-		case "away":
-			return "You can only buy in your base";
-		case "gold":
-			return `You need ${(nextPrice(hero, slot) ?? 0) - hero.gold} more gold`;
-	}
-};
-
-/** What to do next, if there is something to buy. */
-const hintFor = (hero: HeroState, base: Rect) => {
-	const problems = GEAR_SLOTS.map((slot) => buyProblem(hero, slot, base));
-	if (problems.includes(null)) return "Press 1, 2 or 3 to buy";
-	const isEnough = GEAR_SLOTS.some(
-		(slot) => hero.gold >= (nextPrice(hero, slot) ?? Infinity),
-	);
-	return isEnough && problems.includes("away") 
-		? "You can afford gear. Buy in your base"
-		: "";
-};

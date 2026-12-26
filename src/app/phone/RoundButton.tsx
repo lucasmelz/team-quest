@@ -3,8 +3,14 @@ import type { TouchTarget } from "../../game/input/touches";
 import { pixelCircle, pixelRing } from "./pixelCircle";
 import { useTouches } from "./useTouches";
 
-/** `away` while the thumb carries the icon, so that only a ring is there. */
-export type RoundButtonState = "ready" | "pressed" | "away";
+export type RoundButtonState =
+	| "ready"
+	| "pressed"
+	/** The thumb carries the icon, so that only a ring is there. */
+	| "away"
+	| "cooling"
+	/** Nothing works while the Hero is stunned or dead. It is crossed out. */
+	| "off";
 
 type RoundButtonProps = {
 	label: string;
@@ -19,6 +25,28 @@ type RoundButtonProps = {
 	children?: ReactNode;
 	/** What is around it, such as an `AimRing`. It never gets a touch. */
 	around?: ReactNode;
+};
+
+/** Goes over a whole button, from the bottom left to the top right. */
+const CrossLine = ({ size }: { size: number }) => {
+	const squares = size / 4;
+	/** One piece in each column. `up` and `height` are in squares. */
+	const line = (up: number, height: number) =>
+		Array.from({ length: squares - 4 }, (_, index) => {
+			const x = index + 2;
+			return `M${x} ${squares - up - x}h1v${height}h-1z`;
+		}).join("");
+	return (
+		<svg
+			className="cross-line"
+			aria-hidden
+			viewBox={`0 0 ${squares} ${squares}`}
+			shapeRendering="crispEdges"
+		>
+			<path className="cross-edge" d={line(2, 3)} />
+			<path d={line(1, 1)} />
+		</svg>
+	);
 };
 
 /** A button for a thumb. It works by touch alone, from when it is touched. */
@@ -47,6 +75,7 @@ export const RoundButton = ({
 				{children}
 			</span>
 			<span className="round-ring" style={{ clipPath: pixelRing(size) }} />
+			{state === "off" && <CrossLine size={size} />}
 		</span>
 		{around}
 	</button>

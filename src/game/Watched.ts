@@ -27,3 +27,26 @@ export class Watched<Value> {
 		for (const listener of this.listeners) listener();
 	}
 }
+
+/** Something that is there for `ms` after it is shown, and then it is null. */
+export class ShownForMoment<Value> extends Watched<Value | null> {
+	private readonly ms: number;
+	private timer: ReturnType<typeof setTimeout> | undefined;
+
+	constructor(ms: number) {
+		super(null);
+		this.ms = ms;
+	}
+
+	/** Takes the place of what was shown before, for the full time. */
+	show(value: Value) {
+		this.clear();
+		this.set(value);
+		this.timer = setTimeout(() => this.set(null), this.ms);
+	}
+
+	clear() {
+		clearTimeout(this.timer);
+		this.set(null);
+	}
+}
