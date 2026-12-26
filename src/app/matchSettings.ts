@@ -20,3 +20,5 @@ export const sizeProblem = (players: readonly Player[]) => {
 		? `${joinWords(tooSmall.map(sizeName))} ${tooSmall.length > 1 ? "are" : "is"} too small: ${joinWords(reasons)}.`
 		: null;
 };
+
+export const WAITING = "Waiting for the Host to start the match.";

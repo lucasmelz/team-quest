@@ -16,7 +16,7 @@ import { NameField } from "./NameField";
 import { type HeroOption, ofTeam, optionsInLobby } from "./heroOptions";
 import { RemoveIcon, SwapIcon } from "./icons";
 import { aboutNoLink, useCopy } from "./invite";
-import { aboutTeams, sizeProblem } from "./matchSettings";
+import { WAITING, aboutTeams, sizeProblem } from "./matchSettings";
 import { DIFFICULTIES, difficultyNames, sizeName } from "./names";
 
 export type LobbyProps = {
@@ -188,8 +188,8 @@ export const Lobby = ({ server, link, onRename, ...room }: LobbyProps) => {
 						<p>{aboutTeams[teamSize]}</p>
 						{!host && (
 							<p>
-								{sizeName(teamSize)}, with bots on {difficultyNames[difficulty]}.
-								Waiting for the Host to start the match.
+								{sizeName(teamSize)}, with bots on {difficultyNames[difficulty]}.{" "}
+								{WAITING}
 							</p>
 						)}
 					</div>
