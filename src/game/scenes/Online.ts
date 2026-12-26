@@ -52,8 +52,8 @@ export class Online extends MatchScene {
 			this.view.follow(this.cameras.main, this.playerId);
 			this.showOverlays(() => this.options.getBots().includes(this.playerId));
 		}
-		this.view.draw(state, this.options.getBots());
 		this.present(events, state);
+		this.view.draw(state, this.options.getBots());
 
 		if (state.result && !this.hasEnded) {
 			this.hasEnded = true;
