@@ -5,7 +5,8 @@ import { balance } from "../../sim/balance";
 import { createSimulation } from "../../sim/simulation";
 import type { HeroInput, MatchState } from "../../sim/state";
 import { DragButton } from "./DragButton";
-import { KEEPS_AIM, TouchInput } from "./TouchInput";
+import { KEEPS_AIM } from "./KeptAim";
+import { TouchInput } from "./TouchInput";
 import { minion, testMap, testMatch } from "./testMatch";
 
 const LEFT = 11;

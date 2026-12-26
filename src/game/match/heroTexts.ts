@@ -1,7 +1,7 @@
-import { hasEffect } from "../../sim/effects";
 import { maxHealth } from "../../sim/gear";
 import type { HeroState } from "../../sim/state";
 import { STEPS_PER_SECOND } from "../../sim/time";
+import { isHelpless } from "../isHelpless";
 
 /** What the HUD says about the player's Hero, on a computer and on a phone. */
 
@@ -13,12 +13,11 @@ export const coveredText = {
 
 /** Why the player can't do anything, or null if they can. */
 export const whyHelpless = (hero: HeroState) => {
-	if (hero.death) {
-		const { elapsed, duration } = hero.death;
-		const seconds = Math.ceil((duration - elapsed) / STEPS_PER_SECOND);
-		return `Respawning in ${seconds}`;
-	}
-	return hasEffect(hero, "stun") ? "Stunned" : null;
+	if (!isHelpless(hero)) return null;
+	if (!hero.death) return "Stunned";
+	const { elapsed, duration } = hero.death;
+	const seconds = Math.ceil((duration - elapsed) / STEPS_PER_SECOND);
+	return `Respawning in ${seconds}`;
 };
 
 /** Rounded up, so that only the dead have none. */

@@ -2,6 +2,7 @@ import { gearIconOf } from "../../game/icons";
 import type { PhoneLink } from "../../game/phoneLink";
 import { AimRing } from "./AimRing";
 import { RoundButton, RoundIcon } from "./RoundButton";
+import { useIsHelpless } from "./useIsHelpless";
 import { useWatched } from "./useWatched";
 
 /** The same corners as around an enemy, because auto-aim is back there. */
@@ -21,6 +22,7 @@ const AutoAimIcon = () => (
 export const AttackButton = ({ touch, frame }: PhoneLink) => {
 	const { attack } = touch;
 	const stage = useWatched(attack.view, (drag) => drag?.stage ?? null);
+	const isHelpless = useIsHelpless(frame);
 	/** What the Hero carries. Nothing until there is a match. */
 	const weapon = useWatched(
 		frame,
@@ -33,12 +35,20 @@ export const AttackButton = ({ touch, frame }: PhoneLink) => {
 			label="Attack"
 			size={88}
 			state={
-				stage === null ? "ready" : stage === "pressed" ? "pressed" : "away"
+				isHelpless
+					? "off"
+					: stage === null
+						? "ready"
+						: stage === "pressed"
+							? "pressed"
+							: "away"
 			}
 			className="attack-button"
 			target={attack}
 			around={
-				weapon && (
+				// It comes back after a stun, if the thumb is still there.
+				weapon &&
+				!isHelpless && (
 					<AimRing drag={attack.view} icon={weapon} middle={<AutoAimIcon />} />
 				)
 			}
