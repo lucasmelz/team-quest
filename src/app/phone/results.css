@@ -1,0 +1,286 @@
+/*
+ * The results on a phone, which fill the screen. All six Heroes fit without
+ * scrolling, but it can scroll on a phone that is even smaller.
+ */
+.phone-results {
+	--scenery-pixel: 1px;
+	--outline:
+		0 2px 0 var(--ink), 0 -2px 0 var(--ink), 2px 0 0 var(--ink),
+		-2px 0 0 var(--ink);
+	--row: 56px;
+	--face: 48px;
+	/* From the face to the text. */
+	--gap: 8px;
+	--large-text: 20px;
+	--name: 13px;
+	/* How wide the columns are. The Hero gets the rest. */
+	--kills: 34px;
+	--deaths: 46px;
+	--damage: 54px;
+	--gear: 108px;
+	position: fixed;
+	inset: 0 0 auto;
+	height: 100vh;
+	height: 100dvh;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	/* The frames are 4 px, and stay clear of the edges as well. */
+	padding: 12px calc(var(--edge-right) + 4px) calc(var(--edge-bottom) + 4px)
+		calc(var(--edge-left) + 4px);
+	overflow: hidden auto;
+	text-align: center;
+	outline: none;
+}
+
+/* In the corner that the title leaves free. */
+.phone-results ~ .match-controls {
+	top: 12px;
+	left: calc(var(--edge-left) + 4px);
+}
+
+.phone-results h1 {
+	flex: none;
+	margin: 0;
+	font-family: var(--title);
+	font-weight: 400;
+	font-size: 56px;
+	line-height: 0.85;
+	text-shadow: var(--outline);
+}
+
+.phone-results p {
+	flex: none;
+	margin: 0;
+	font-size: 16px;
+	line-height: 1.2;
+	text-shadow: var(--outline);
+}
+
+.phone-results h1 + p {
+	margin-top: 10px;
+}
+
+.result-tables {
+	flex: none;
+	align-self: stretch;
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 16px;
+	/* The rest of the height goes above and below. */
+	margin: auto 0;
+	padding: 6px 0 12px;
+}
+
+.result-tables table {
+	flex: 1;
+	width: 0;
+	table-layout: fixed;
+	border-spacing: 0 3px;
+	background-color: var(--ink);
+	font-variant-numeric: tabular-nums;
+}
+
+.result-tables :is(th, td) {
+	position: relative;
+	padding: 0;
+	font-weight: 400;
+}
+
+.result-tables thead tr {
+	height: 24px;
+	background-color: #1f4fa8;
+	color: #fff;
+}
+
+.result-tables [data-team="red"] thead tr {
+	background-color: #a82626;
+}
+
+.result-tables thead th {
+	font-size: 12px;
+	line-height: 1;
+}
+
+.result-tables thead th:first-child {
+	padding-left: 8px;
+	font-family: var(--label);
+	font-size: 18px;
+	text-align: left;
+}
+
+.result-tables th:nth-child(2) {
+	width: var(--kills);
+}
+
+.result-tables th:nth-child(3) {
+	width: var(--deaths);
+}
+
+.result-tables th:nth-child(4) {
+	width: var(--damage);
+}
+
+.result-tables th:nth-child(5) {
+	width: var(--gear);
+}
+
+.result-tables tbody tr {
+	--mark: var(--bright-gold);
+	--no-mark: var(--raised-hover);
+	height: var(--row);
+	background-color: var(--panel);
+}
+
+.result-tables tbody [data-own] {
+	--mark: var(--on-gold);
+	--no-mark: #c98a2b;
+	background-color: var(--gold);
+	color: var(--on-gold);
+}
+
+/*
+ * The class and the numbers share a line. The player's name is under all of
+ * them, up to the gear, because it can be much wider than the class.
+ */
+.result-tables tbody td:not(:last-child) {
+	padding-bottom: 17px;
+	font-family: var(--label);
+	font-size: var(--large-text);
+	line-height: 1;
+}
+
+.result-tables :is(.hero-class, .player) {
+	position: absolute;
+	left: calc(var(--face) + var(--gap));
+}
+
+.result-tables .hero-class {
+	bottom: calc(50% - 1px);
+	font-size: var(--large-text);
+}
+
+.result-tables .player {
+	z-index: 1;
+	top: calc(50% + 5px);
+	width: calc(100% - var(--face) - var(--gap) - 2px + var(--kills) + var(--deaths) + var(--damage));
+	overflow: hidden;
+	color: var(--quiet);
+	font-size: var(--name);
+	line-height: 1.25;
+	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.result-tables [data-own] .player {
+	color: inherit;
+}
+
+/* Only the face. */
+.result-tables .hero-picture {
+	--hero-pixel: 2px;
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: var(--face);
+	height: var(--row);
+}
+
+.result-tables .hero-picture span {
+	top: calc(50% + 14px);
+}
+
+.result-tables td div {
+	display: flex;
+	justify-content: center;
+	gap: 3px;
+}
+
+.result-tables [role="img"] {
+	display: grid;
+	grid-template-columns: repeat(3, 8px);
+	justify-content: center;
+	gap: 3px 2px;
+	width: 32px;
+}
+
+.result-tables img {
+	grid-column: 1 / -1;
+	justify-self: center;
+	width: 32px;
+	height: 32px;
+	background-color: var(--raised);
+	image-rendering: pixelated;
+}
+
+.result-tables i {
+	height: 6px;
+	background-color: var(--no-mark);
+}
+
+.result-tables i[data-bought] {
+	background-color: var(--mark);
+}
+
+.phone-results .button {
+	flex: none;
+	height: 48px;
+	padding: 0 32px 4px;
+	font-size: 28px;
+}
+
+.phone-results .button:active {
+	transform: translateY(3px);
+}
+
+/* Smaller, where six Heroes would be too high or too wide. */
+@media (max-width: 739.98px), (max-height: 379.98px) {
+	.phone-results {
+		--row: 45px;
+		--face: 36px;
+		--gap: 6px;
+		--large-text: 18px;
+		--name: 12px;
+		--kills: 28px;
+		--deaths: 41px;
+		--damage: 48px;
+		--gear: 103px;
+		padding-top: 10px;
+	}
+
+	.phone-results h1 {
+		font-size: 48px;
+	}
+
+	.phone-results h1 + p {
+		margin-top: 7px;
+		font-size: 14px;
+	}
+
+	.phone-results .result-tables {
+		gap: 12px;
+	}
+
+	.phone-results thead tr {
+		height: 20px;
+	}
+
+	.phone-results td div {
+		gap: 1px;
+	}
+
+	.phone-results .button {
+		height: 44px;
+		font-size: 26px;
+	}
+}
+
+/* Room for the names on the smallest phones, where the class says who it is. */
+@media (max-width: 639.98px) {
+	.phone-results {
+		--face: 0px;
+	}
+}
