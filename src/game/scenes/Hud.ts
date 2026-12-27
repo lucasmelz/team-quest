@@ -5,7 +5,7 @@ import { teamScore } from "../../sim/result";
 import type { MatchState, Team } from "../../sim/state";
 import type { Rect } from "../../sim/tileGrid";
 import { GEAR_KEYS } from "../input/gearKeys";
-import { boxAt, drawBrackets } from "../match/brackets";
+import { drawMouse } from "../match/brackets";
 import { coveredText, healthText, whyHelpless } from "../match/heroTexts";
 import { formatMatchTime } from "../match/matchTime";
 import { teamColors } from "../match/teamColors";
@@ -125,7 +125,7 @@ export class Hud extends Phaser.Scene {
 		const { activePointer: pointer, isOver } = this.input;
 		// Until the mouse moves over the game, nobody knows where it is.
 		const isKnown = pointer.moveTime !== 0 || pointer.downTime !== 0;
-		if (isOver && isKnown) drawBrackets(this.cursor, boxAt(pointer));
+		if (isOver && isKnown) drawMouse(this.cursor, pointer);
 	}
 
 	private addHealthBar(x: number, y: number) {

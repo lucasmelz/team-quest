@@ -4,16 +4,18 @@ import type { Point } from "../../sim/tileGrid";
 const COLORS = { gold: 0xffcf66, ink: 0x120b06 };
 /** The golden corners, and the ink around them. */
 const BRACKETS = { arm: 14, width: 4, edge: 3 };
+/** Half of that around the mouse, in whole pixels. */
+const MOUSE_BRACKETS: typeof BRACKETS = { arm: 7, width: 2, edge: 2 };
 
 export type Box = { left: number; right: number; top: number; bottom: number };
 
 /** How far the brackets are from a Hero's position. */
 export const AROUND_HERO: Box = { left: -34, right: 34, top: -34, bottom: 36 };
 
-/** As large as the one around a Hero, with `x` and `y` right in the middle. */
-export const boxAt = ({ x, y }: Point): Box => {
-	const width = AROUND_HERO.right - AROUND_HERO.left;
-	const height = AROUND_HERO.bottom - AROUND_HERO.top;
+/** Half as large as the one around a Hero, with the mouse right in the middle. */
+export const boxAroundMouse = ({ x, y }: Point): Box => {
+	const width = (AROUND_HERO.right - AROUND_HERO.left) / 2;
+	const height = (AROUND_HERO.bottom - AROUND_HERO.top) / 2;
 	return {
 		left: x - width / 2,
 		right: x + width / 2,
@@ -22,15 +24,14 @@ export const boxAt = ({ x, y }: Point): Box => {
 	};
 };
 
-/**
- * Four golden corners: around whoever auto-aim has chosen on a phone, and around
- * the mouse on a computer.
- */
+type Brush = Pick<Phaser.GameObjects.Graphics, "fillStyle" | "fillRect">;
+
+/** Four golden corners, around whoever auto-aim has chosen on a phone. */
 export const drawBrackets = (
-	graphics: Pick<Phaser.GameObjects.Graphics, "fillStyle" | "fillRect">,
+	graphics: Brush,
 	{ left, right, top, bottom }: Box,
+	{ arm, width, edge } = BRACKETS,
 ) => {
-	const { arm, width, edge } = BRACKETS;
 	/** All of them, larger by `more` on every side. */
 	const drawAll = (more: number) => {
 		for (const [x, across] of [
@@ -60,3 +61,7 @@ export const drawBrackets = (
 	graphics.fillStyle(COLORS.gold);
 	drawAll(0);
 };
+
+/** The same corners, but smaller, around the mouse on a computer. */
+export const drawMouse = (graphics: Brush, mouse: Point) =>
+	drawBrackets(graphics, boxAroundMouse(mouse), MOUSE_BRACKETS);
