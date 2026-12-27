@@ -58,7 +58,7 @@ export abstract class MatchScene extends Phaser.Scene {
 	protected readonly phone: PhoneLink | undefined;
 	private readonly onReady: () => void;
 	private controls!: HeroControls;
-	/** How the player aims. A mouse shows that itself. */
+	/** How the player aims, on phones only. On a computer, the HUD shows the mouse. */
 	private aim: AimView | undefined;
 	/** Shown while the player is dead. On a computer, the HUD is enough. */
 	private grey: GreyPicture | undefined;
