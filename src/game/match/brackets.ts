@@ -4,18 +4,27 @@ import type { Point } from "../../sim/tileGrid";
 const COLORS = { gold: 0xffcf66, ink: 0x120b06 };
 /** The golden corners, and the ink around them. */
 const BRACKETS = { arm: 14, width: 4, edge: 3 };
-/** Half of that around the mouse, in whole pixels. */
-const MOUSE_BRACKETS: typeof BRACKETS = { arm: 7, width: 2, edge: 2 };
+/** How large those around the mouse are, next to those around a Hero. */
+const MOUSE_SCALE = 0.375;
+/** Smaller to match, in whole pixels. */
+const MOUSE_BRACKETS: typeof BRACKETS = { arm: 5, width: 2, edge: 1 };
 
 export type Box = { left: number; right: number; top: number; bottom: number };
 
 /** How far the brackets are from a Hero's position. */
 export const AROUND_HERO: Box = { left: -34, right: 34, top: -34, bottom: 36 };
 
-/** Half as large as the one around a Hero, with the mouse right in the middle. */
+/**
+ * Smaller than the one around a Hero, with the mouse right in the middle. Its
+ * sides are whole pixels, so that it keeps its size while the mouse moves.
+ */
 export const boxAroundMouse = ({ x, y }: Point): Box => {
-	const width = (AROUND_HERO.right - AROUND_HERO.left) / 2;
-	const height = (AROUND_HERO.bottom - AROUND_HERO.top) / 2;
+	const width = Math.round(
+		(AROUND_HERO.right - AROUND_HERO.left) * MOUSE_SCALE,
+	);
+	const height = Math.round(
+		(AROUND_HERO.bottom - AROUND_HERO.top) * MOUSE_SCALE,
+	);
 	return {
 		left: x - width / 2,
 		right: x + width / 2,
