@@ -5,11 +5,11 @@ import type { MatchMap } from "../../sim/simulation";
 import type { HeroState } from "../../sim/state";
 import type { Point } from "../../sim/tileGrid";
 import type { AimMarker, Aiming } from "../input/TouchInput";
+import { AROUND_HERO, type Box, drawBrackets } from "./brackets";
 import { type Reach, createReach } from "./reach";
 
 const COLORS = {
 	light: 0xffe09a,
-	gold: 0xffcf66,
 	ink: 0x120b06,
 	cross: 0xfff6dc,
 };
@@ -43,13 +43,8 @@ const FEET = 27;
 /** While auto-aim chooses the angle. */
 const NOT_BY_HAND = 0.75;
 
-/** The four corners around whoever auto-aim has chosen. */
-const BRACKETS = { arm: 14, width: 4, edge: 3 };
-/** How far they are from a Hero's position, and from a minion's. */
-const AROUND = {
-	hero: { left: -34, right: 34, top: -34, bottom: 36 },
-	minion: { left: -26, right: 26, top: -18, bottom: 36 },
-};
+/** How far the brackets are from a minion's position. */
+const AROUND_MINION = { left: -26, right: 26, top: -18, bottom: 36 };
 /** Around the ground of a building, and up its walls. */
 const BUILDING = { side: 6, up: 72 };
 
@@ -58,7 +53,7 @@ type Layers = {
 	healthBarLayer: Phaser.GameObjects.Layer;
 };
 
-const boxAround = (fighter: Fighter) => {
+const boxAround = (fighter: Fighter): Box => {
 	if (isBuilding(fighter)) {
 		const { x, y, width, height } = fighter.ground;
 		const { side, up } = BUILDING;
@@ -70,7 +65,7 @@ const boxAround = (fighter: Fighter) => {
 		};
 	}
 	const { x, y } = fighter;
-	const around = "heroClass" in fighter ? AROUND.hero : AROUND.minion;
+	const around = "heroClass" in fighter ? AROUND_HERO : AROUND_MINION;
 	return {
 		left: x + around.left,
 		right: x + around.right,
@@ -102,7 +97,7 @@ export class AimView {
 		this.marker.clear().setPosition(hero.x, hero.y).setRotation(0).setAlpha(1);
 		if (marker) this.drawMarker(hero, marker);
 		this.brackets.clear();
-		if (target) this.drawBrackets(target.fighter);
+		if (target) drawBrackets(this.brackets, boxAround(target.fighter));
 	}
 
 	/** Only a Volley's is not turned, so all others point to the right. */
@@ -253,38 +248,5 @@ export class AimView {
 				from.y + y * end,
 			);
 		}
-	}
-
-	private drawBrackets(fighter: Fighter) {
-		const { left, right, top, bottom } = boxAround(fighter);
-		const { arm, width, edge } = BRACKETS;
-		/** All of them, larger by `more` on every side. */
-		const drawAll = (more: number) => {
-			for (const [x, across] of [
-				[left, 1],
-				[right, -1],
-			] as const) {
-				for (const [y, down] of [
-					[top, 1],
-					[bottom, -1],
-				] as const) {
-					const box = (long: number, high: number) => {
-						const [endX, endY] = [x + across * long, y + down * high];
-						this.brackets.fillRect(
-							Math.round(Math.min(x, endX)) - more,
-							Math.round(Math.min(y, endY)) - more,
-							long + more * 2,
-							high + more * 2,
-						);
-					};
-					box(arm, width);
-					box(width, arm);
-				}
-			}
-		};
-		this.brackets.fillStyle(COLORS.ink);
-		drawAll(edge);
-		this.brackets.fillStyle(COLORS.gold);
-		drawAll(0);
 	}
 }

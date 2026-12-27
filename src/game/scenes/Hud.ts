@@ -5,6 +5,7 @@ import { teamScore } from "../../sim/result";
 import type { MatchState, Team } from "../../sim/state";
 import type { Rect } from "../../sim/tileGrid";
 import { GEAR_KEYS } from "../input/gearKeys";
+import { boxAt, drawBrackets } from "../match/brackets";
 import { coveredText, healthText, whyHelpless } from "../match/heroTexts";
 import { formatMatchTime } from "../match/matchTime";
 import { teamColors } from "../match/teamColors";
@@ -33,7 +34,7 @@ export type HudData = {
 	bases: Record<Team, Rect>;
 };
 
-/** Over the match: the timer, the score, and the player's own state. */
+/** Over the match: the timer, the score, the player's own state, and the mouse. */
 export class Hud extends Phaser.Scene {
 	private hudData!: HudData;
 	/** What is left: the light on top, the colour of the team, the shade below. */
@@ -49,6 +50,8 @@ export class Hud extends Phaser.Scene {
 	private gear!: GearPanel;
 	private timeText!: Phaser.GameObjects.Text;
 	private scoreTexts!: Record<Team, Phaser.GameObjects.Text>;
+	/** In place of the browser's cursor, where the player aims. */
+	private cursor!: Phaser.GameObjects.Graphics;
 
 	constructor() {
 		super("Hud");
@@ -91,9 +94,14 @@ export class Hud extends Phaser.Scene {
 		}
 
 		this.addScore(width / 2);
+
+		// The last, so that it is over everything else.
+		this.cursor = this.add.graphics();
+		this.input.setDefaultCursor("none");
 	}
 
 	override update() {
+		this.drawCursor();
 		const { step, heroes, result } = this.hudData.getState();
 		this.coveredText.setVisible(!result && this.hudData.isCovered());
 		this.timeText.setText(formatMatchTime(step));
@@ -110,6 +118,14 @@ export class Hud extends Phaser.Scene {
 		for (const ability of this.abilities) ability.draw(hero);
 		this.gear.draw(hero, this.hudData.bases[hero.team]);
 		this.helplessText.setText(whyHelpless(hero) ?? "");
+	}
+
+	private drawCursor() {
+		this.cursor.clear();
+		const { activePointer: pointer, isOver } = this.input;
+		// Until the mouse moves over the game, nobody knows where it is.
+		const isKnown = pointer.moveTime !== 0 || pointer.downTime !== 0;
+		if (isOver && isKnown) drawBrackets(this.cursor, boxAt(pointer));
 	}
 
 	private addHealthBar(x: number, y: number) {

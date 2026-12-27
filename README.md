@@ -18,7 +18,7 @@ Both teams send waves of minions down the lane, slimes and eyeballs, which fight
 You win by destroying the enemy Core, which nothing can hurt until its Tower has fallen. The Tower attacks your minions first, so let them go ahead, and it turns on you if you hit an enemy Hero near it. At 12:00 the match ends, and the healthier Core wins, then the healthier Tower, then the team with the higher score. The score is at the top of the screen: a team gets a point whenever an enemy Hero dies, whatever killed them.
 
 - **Move:** WASD or the arrow keys
-- **Aim:** the mouse
+- **Aim:** the mouse. Four golden corners show where it is
 - **Attack:** click, or Space. Hold it to keep attacking
 - **Abilities:** Q and E. Each has a cooldown, shown on its icon at the bottom left. A golden frame means that it is ready
 - **Gear:** 1, 2 and 3 buy a better weapon, armour or boots while you are in your base. The boxes at the bottom show what you wear, and get a golden frame when you can buy the next one
